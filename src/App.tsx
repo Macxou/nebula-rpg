@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
-import { advanceCombat, createCombatState, type CombatState } from "./domain/combat/combat";
+import { createCombatState, type CombatState } from "./domain/combat/combat";
+import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
+import { arcanistSkills } from "./content/classes/arcanist";
 import { bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { createCharacterState, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
@@ -38,11 +40,14 @@ interface EquipmentGameSaveState extends LegacyGameSaveState {
 interface LootGameSaveState extends EquipmentGameSaveState {
   loot: LootState;
 }
-interface GameSaveState {
+interface PreviousGameSaveState {
   combat: CombatState;
   character: CharacterState;
   inventory: EquipmentState;
   loot: LootState;
+}
+interface GameSaveState extends PreviousGameSaveState {
+  skillCombat: SkillCombatState;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -101,7 +106,7 @@ function isBigValue(value: unknown): value is BigValue {
     Number.isFinite(value.mantissa) &&
     Number.isSafeInteger(value.exponent);
 }
-function isBigCombatGameSaveState(value: unknown): value is GameSaveState {
+function isBigCombatGameSaveState(value: unknown): value is PreviousGameSaveState {
   if (!isRecord(value) || !isRecord(value.combat)) return false;
   const combat = value.combat;
   return ["elapsedMs", "attacksPerSecond", "nextAttackAtMs", "attackCount"]
@@ -110,13 +115,34 @@ function isBigCombatGameSaveState(value: unknown): value is GameSaveState {
     ["playerHp", "playerMaxHp", "enemyHp", "enemyMaxHp", "playerDamage", "enemyDamage"]
       .every(key => isBigValue(combat[key]));
 }
-function isGameSaveState(value: unknown): value is GameSaveState {
+function isPreviousGameSaveState(value: unknown): value is PreviousGameSaveState {
   if (!isRecord(value) || !isBigCombatGameSaveState(value)) return false;
   const record = value as Record<string, unknown>;
   return isRecord(record.inventory) &&
     Array.isArray(record.inventory.items) &&
     isRecord(record.inventory.equippedBySlot) &&
     isLootState(record.loot);
+}
+function isSkillCombatState(value: unknown): value is SkillCombatState {
+  return isRecord(value) &&
+    isBigValue(value.resource) &&
+    isBigValue(value.maxResource) &&
+    isBigValue(value.regenerationPerSecond) &&
+    isBigValue(value.shield) &&
+    isRecord(value.nextReadyAtBySkill) &&
+    Object.values(value.nextReadyAtBySkill).every(item => typeof item === "number" && Number.isFinite(item) && item >= 0) &&
+    typeof value.shieldExpiresAtMs === "number" && Number.isFinite(value.shieldExpiresAtMs) &&
+    typeof value.enemyAttacksPerSecond === "number" && Number.isFinite(value.enemyAttacksPerSecond) && value.enemyAttacksPerSecond > 0 &&
+    typeof value.nextEnemyAttackAtMs === "number" && Number.isFinite(value.nextEnemyAttackAtMs) &&
+    typeof value.playerDefeated === "boolean" &&
+    Number.isSafeInteger(value.eventSequence) && (value.eventSequence as number) >= 1 &&
+    Number.isSafeInteger(value.enemyAttackCount) && (value.enemyAttackCount as number) >= 0 &&
+    Number.isSafeInteger(value.skillCastCount) && (value.skillCastCount as number) >= 0 &&
+    typeof value.started === "boolean";
+}
+function isGameSaveState(value: unknown): value is GameSaveState {
+  if (!isPreviousGameSaveState(value)) return false;
+  return isSkillCombatState((value as unknown as Record<string, unknown>).skillCombat);
 }
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {
@@ -140,15 +166,28 @@ export default function App() {
   const latestCharacter = useRef<CharacterState>(createCharacterState());
   const latestInventory = useRef<EquipmentState>(createStarterEquipmentState());
   const latestLoot = useRef<LootState>(createLootState());
+  const latestSkillCombat = useRef<SkillCombatState>(createSkillCombatState());
+  const latestSkillLoadout = useRef<{ skillId: string; priority: number; enabled: boolean }[]>([]);
   const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState(), createStarterEquipmentState(), ["arcanist"]));
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
   const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
   const [loot, setLoot] = useState<LootState>(() => createLootState());
+  const [skillCombat, setSkillCombat] = useState<SkillCombatState>(() => createSkillCombatState());
   const [screen, setScreen] = useState<Screen>("combat");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
-  const activeClassIds = character.builds[character.activeBuildId]?.classIds ?? ["arcanist"];
+  const activeBuild = character.builds[character.activeBuildId];
+  const activeClassIds = activeBuild?.classIds ?? ["arcanist"];
+  const configuredSkillIds = activeBuild?.skillSlots ?? [];
+  const selectedSkillIds = configuredSkillIds.some(Boolean)
+    ? configuredSkillIds
+    : activeClassIds.includes("arcanist")
+      ? ["astral-projectile", "astral-barrier", "unstable-nova"]
+      : [];
+  latestSkillLoadout.current = selectedSkillIds
+    .map((skillId, priority) => skillId ? { skillId, priority, enabled: true } : null)
+    .filter((entry): entry is { skillId: string; priority: number; enabled: boolean } => entry !== null);
   const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
 
   function updateEquipment(nextInventory: EquipmentState) {
@@ -195,6 +234,8 @@ export default function App() {
         latestInventory.current = starterInventory;
         latestLoot.current = createLootState();
         setLoot(latestLoot.current);
+        latestSkillCombat.current = createSkillCombatState();
+        setSkillCombat(latestSkillCombat.current);
       } else if (envelope?.schemaVersion === 2 && isEquipmentGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
@@ -209,6 +250,8 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = createLootState();
         setLoot(latestLoot.current);
+        latestSkillCombat.current = createSkillCombatState();
+        setSkillCombat(latestSkillCombat.current);
       } else if (envelope?.schemaVersion === 3 && isLootGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
@@ -223,7 +266,9 @@ export default function App() {
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
-      } else if (envelope?.schemaVersion === 4 && isGameSaveState(envelope.state)) {
+        latestSkillCombat.current = createSkillCombatState();
+        setSkillCombat(latestSkillCombat.current);
+      } else if (envelope?.schemaVersion === 4 && isPreviousGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -237,6 +282,24 @@ export default function App() {
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
+        latestSkillCombat.current = createSkillCombatState();
+        setSkillCombat(latestSkillCombat.current);
+      } else if (envelope?.schemaVersion === 5 && isGameSaveState(envelope.state)) {
+        const restoredCharacter = {
+          ...envelope.state.character,
+          level: levelForExperience(envelope.state.character.experience)
+        };
+        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
+        setCharacter(restoredCharacter);
+        setInventory(envelope.state.inventory);
+        setLoot(envelope.state.loot);
+        setSkillCombat(envelope.state.skillCombat);
+        latestCombat.current = restoredCombat;
+        latestCharacter.current = restoredCharacter;
+        latestInventory.current = envelope.state.inventory;
+        latestLoot.current = envelope.state.loot;
+        latestSkillCombat.current = envelope.state.skillCombat;
       }
       setSaveStatus("saved");
       setIsLoaded(true);
@@ -253,6 +316,7 @@ export default function App() {
   useEffect(() => { latestCharacter.current = character; }, [character]);
   useEffect(() => { latestInventory.current = inventory; }, [inventory]);
   useEffect(() => { latestLoot.current = loot; }, [loot]);
+  useEffect(() => { latestSkillCombat.current = skillCombat; }, [skillCombat]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -266,8 +330,9 @@ export default function App() {
           combat: latestCombat.current,
           character: latestCharacter.current,
           inventory: latestInventory.current,
-          loot: latestLoot.current
-        }, 4);
+          loot: latestLoot.current,
+          skillCombat: latestSkillCombat.current
+        }, 5);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -302,9 +367,17 @@ export default function App() {
       if (accumulator >= 50) {
         const elapsed = Math.floor(accumulator / 50) * 50;
         accumulator %= 50;
-        const result = advanceCombat(latestCombat.current, elapsed);
-        latestCombat.current = result.state;
-        setCombat(result.state);
+        const result = advanceCombatWithSkills(
+          latestCombat.current,
+          latestSkillCombat.current,
+          elapsed,
+          latestSkillLoadout.current,
+          arcanistSkills
+        );
+        latestCombat.current = result.combat;
+        latestSkillCombat.current = result.skills;
+        setCombat(result.combat);
+        setSkillCombat(result.skills);
         const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
         if (defeatedEvents.length > 0) {
           const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents);
@@ -357,7 +430,7 @@ export default function App() {
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>Arcaniste · Destruction</p></div>
         <div className="orb"><span>✦</span></div>
-        <div className="resource"><span>ÉNERGIE ASTRALE</span><strong>74 <small>/ 100</small></strong><div className="meter"><i style={{ width: "74%" }} /></div></div>
+        <div className="resource"><span>ÉNERGIE ASTRALE</span><strong>{formatBigValue(skillCombat.resource)} <small>/ {formatBigValue(skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.resource, skillCombat.maxResource) * 100) + "%" }} /></div></div>
         <div className="xp-progress">
           <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+35 XP / ÉLITE</strong></div>
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
@@ -368,12 +441,18 @@ export default function App() {
         <section className="combat-card">
           <div className="section-heading"><div><span className="eyebrow">ZONE 01 · FAILLE</span><h2>Sanctuaire oublié</h2></div><span className="live"><i /> AUTO</span></div>
           <div className="arena" ref={arenaHost} />
-          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
+          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : skillCombat.playerDefeated ? "Héros vaincu" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
           <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {combat.defeated && <button className="next" onClick={() => { const nextCombat = createCombatState(); latestCombat.current = applyEquipmentStatsToCombat(nextCombat, inventory, activeClassIds); setCombat(latestCombat.current); }}>Nouvel affrontement <span>↗</span></button>}
+          {(combat.defeated || skillCombat.playerDefeated) && <button className="next" onClick={() => {
+            const nextCombat = createCombatState();
+            latestCombat.current = applyEquipmentStatsToCombat(nextCombat, inventory, activeClassIds);
+            latestSkillCombat.current = createSkillCombatState();
+            setCombat(latestCombat.current);
+            setSkillCombat(latestSkillCombat.current);
+          }}>{combat.defeated ? "Nouvel affrontement" : "Recommencer"} <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
         <section className="inventory-card">
