@@ -49,6 +49,13 @@ describe("inventory and equipment", () => {
     expect(stats.attackSpeed).toEqual(bigValue("1.30"));
   });
 
+  it("disables class-restricted base stats after switching to an incompatible class", () => {
+    let state = addOwnedItem(createEquipmentState(), { instanceId: "focus-1", definitionId: "arcanist-astral-focus" }, equipmentCatalog);
+    state = equipItem(state, "focus-1", ["arcanist"], equipmentCatalog);
+    expect(getEquipmentBonuses(state, equipmentCatalog, ["arcanist"]).attackDamage).toEqual(bigValue(8));
+    expect(getEquipmentBonuses(state, equipmentCatalog, ["guardian"]).attackDamage).toEqual(bigValue(0));
+  });
+
   it("adds rolled affixes to the equipment stat totals", () => {
     let state = addOwnedItem(createEquipmentState(), {
       instanceId: "affixed-ring",
