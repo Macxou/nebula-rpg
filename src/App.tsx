@@ -8,6 +8,8 @@ import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/cl
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
+import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, setBuildPassives } from "./domain/character/passives";
+import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
@@ -219,7 +221,13 @@ export default function App() {
   );
   const activeSpecializationName = activeSpecialization?.name ?? "Sans spécialisation";
   const activeArcanistSkills = getArcanistSkillsForSpecialization(activeClassProgress?.activeSpecializationId);
-  latestCombatModifiers.current = activeSpecialization?.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS;
+  const passiveIdsForDisplay = activeBuild?.passiveIds ?? [];
+  const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, arcanistPassives);
+  const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, arcanistPassives);
+  latestCombatModifiers.current = combineCombatModifiers(
+    activeSpecialization?.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
+    passiveModifiers
+  );
   const defaultSkillSlots = activeClassIds.includes("arcanist")
     ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
     : [null, null, null, null, null, null];
@@ -242,6 +250,15 @@ export default function App() {
     const nextSlots = [...skillSlotsForDisplay];
     nextSlots[slotIndex] = skillId;
     const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, arcanistSkills);
+    latestCharacter.current = nextCharacter;
+    setCharacter(nextCharacter);
+  }
+
+  function onPassiveToggle(passiveId: string, selected: boolean) {
+    const nextPassiveIds = selected
+      ? [...passiveIdsForDisplay, passiveId]
+      : passiveIdsForDisplay.filter(id => id !== passiveId);
+    const nextCharacter = setBuildPassives(character, character.activeBuildId, nextPassiveIds, arcanistPassives);
     latestCharacter.current = nextCharacter;
     setCharacter(nextCharacter);
   }
@@ -724,6 +741,27 @@ export default function App() {
                 return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(primaryClassId, specialization.id)}>
                   <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
                   <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
+                </button>;
+              })}
+            </div>
+          </div>
+          <div className="passive-section">
+            <div className="passive-heading">
+              <div><span className="eyebrow">ARBRE DE TALENTS · ARCANISTE</span><strong>Passifs du build</strong></div>
+              <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
+            </div>
+            <div className="passive-list">
+              {arcanistPassives.filter(passive => activeClassIds.includes(passive.classId)).map(passive => {
+                const selected = passiveIdsForDisplay.includes(passive.id);
+                const prerequisitesMet = (passive.prerequisiteIds ?? []).every(id => passiveIdsForDisplay.includes(id));
+                const hasSelectedDependents = arcanistPassives.some(other =>
+                  passiveIdsForDisplay.includes(other.id) && (other.prerequisiteIds ?? []).includes(passive.id)
+                );
+                const disabled = selected ? hasSelectedDependents : !prerequisitesMet || passivePointsAvailable < passive.pointCost;
+                return <button key={passive.id} className={`passive-card ${selected ? "active" : ""} ${disabled ? "locked" : ""}`}
+                  disabled={disabled} onClick={() => onPassiveToggle(passive.id, !selected)}>
+                  <span><strong>{passive.name}</strong><small>{passive.description}</small></span>
+                  <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : passive.pointCost + " POINT"}</em>
                 </button>;
               })}
             </div>

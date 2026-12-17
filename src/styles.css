@@ -58,3 +58,15 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .offline-report strong{font-size:9px;color:#b8e4ed}
 .offline-report span{font-size:8px;line-height:1.5;color:#aaa6c7}
 .offline-report small{font-size:8px;color:#e3a8b8}
+
+.passive-section{margin:14px 0;padding:12px;border:1px solid #34334e;border-radius:10px;background:rgba(15,18,34,.72)}
+.passive-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+.passive-heading strong{display:block;margin-top:3px;font-size:11px;color:#e4dcff}
+.passive-heading>span{font-size:7px;letter-spacing:.7px;color:#8fd7e5;text-align:right}
+.passive-list{display:grid;grid-template-columns:1fr;gap:6px}
+.passive-card{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:9px;border:1px solid #41405b;border-radius:7px;background:#1a1b31;color:#ddd8f5;text-align:left}
+.passive-card.active{border-color:#8b6ed0;background:#29213f}
+.passive-card.locked{opacity:.45}
+.passive-card strong{display:block;font-size:9px}
+.passive-card small{display:block;margin-top:3px;font-size:7px;line-height:1.4;color:#aaa6c7}
+.passive-card em{flex-shrink:0;font-size:7px;font-style:normal;letter-spacing:.5px;color:#b9a2f5}
