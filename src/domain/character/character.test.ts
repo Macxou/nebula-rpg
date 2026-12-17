@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
-import { createCharacterState, createBuild, grantSharedExperience, unlockClass, setActiveBuild, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockSpecialization, unlockAvailableSpecializations } from "./character";
+import { createCharacterState, createBuild, grantSharedExperience, unlockClass, unlockAvailableClasses, getMaxActiveClasses, setActiveBuild, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockSpecialization, unlockAvailableSpecializations } from "./character";
 
 describe("shared character progression and class switching", () => {
   it("switches class without spending or resetting shared progression", () => {
@@ -106,4 +106,30 @@ describe("shared character progression and class switching", () => {
     expect(character.classProgress.arcanist.activeSpecializationId).toBe("destruction");
     expect(character.classProgress.technomancer.activeSpecializationId).toBe("drones");
   });
+
+  it("unlocks classes from shared hero levels and never resets class mastery", () => {
+    const levelSeven = { ...createCharacterState(), level: 7 };
+    expect(unlockAvailableClasses(levelSeven).unlockedClassIds).toEqual(["arcanist"]);
+    const levelEight = unlockAvailableClasses({ ...levelSeven, level: 8 });
+    expect(levelEight.unlockedClassIds).toEqual(["arcanist", "technomancer"]);
+    const levelFifteen = unlockAvailableClasses({ ...levelEight, level: 15 });
+    expect(levelFifteen.unlockedClassIds).toEqual(["arcanist", "technomancer", "guardian"]);
+    expect(levelFifteen.classProgress.arcanist).toEqual(levelEight.classProgress.arcanist);
+  });
+
+  it("automatically unlocks level-qualified classes when shared experience raises the hero level", () => {
+    const character = grantSharedExperience(createCharacterState(), bigValue(2800));
+    expect(character.level).toBe(8);
+    expect(character.unlockedClassIds).toContain("technomancer");
+  });
+
+  it("unlocks one, two and three class slots at configured milestones", () => {
+    expect(getMaxActiveClasses(1)).toBe(1);
+    expect(getMaxActiveClasses(19)).toBe(1);
+    expect(getMaxActiveClasses(20)).toBe(2);
+    expect(getMaxActiveClasses(39)).toBe(2);
+    expect(getMaxActiveClasses(40)).toBe(3);
+    expect(() => getMaxActiveClasses(0)).toThrow("positive safe integer");
+  });
+
 });
