@@ -8,7 +8,7 @@ import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/cl
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
-import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, setBuildPassives } from "./domain/character/passives";
+import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, setBuildPassives } from "./domain/character/passives";
 import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
@@ -528,7 +528,8 @@ export default function App() {
               world: latestWorldState.current,
               loadout: latestSkillLoadout.current,
               combatModifiers: latestCombatModifiers.current,
-              skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId)
+              skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
+              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -585,7 +586,8 @@ export default function App() {
             elapsed,
             latestSkillLoadout.current,
             getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
-            latestCombatModifiers.current
+            latestCombatModifiers.current,
+            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;

@@ -1,5 +1,6 @@
 import type { CharacterState } from "./character";
 import type { ClassId } from "../../content/classes/catalog";
+import type { ProcDefinition } from "../combat/events";
 import {
   DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
   type CombatSpecializationModifiers
@@ -13,6 +14,7 @@ export interface PassiveDefinition {
   pointCost: number;
   prerequisiteIds?: string[];
   modifiers: Partial<CombatSpecializationModifiers>;
+  procDefinitions?: ProcDefinition[];
 }
 
 export function getAvailablePassivePoints(
@@ -104,4 +106,18 @@ export function combineCombatModifiers(
     combined[key] = value;
   }
   return combined;
+}
+
+export function getBuildProcDefinitions(
+  character: CharacterState,
+  buildId: string,
+  catalog: readonly PassiveDefinition[]
+): ProcDefinition[] {
+  const build = character.builds[buildId];
+  if (!build) throw new Error("Unknown build: " + buildId);
+  return build.passiveIds.flatMap(passiveId => {
+    const passive = catalog.find(item => item.id === passiveId);
+    if (!passive) throw new Error("Unknown selected passive: " + passiveId);
+    return build.classIds.includes(passive.classId) ? passive.procDefinitions ?? [] : [];
+  });
 }
