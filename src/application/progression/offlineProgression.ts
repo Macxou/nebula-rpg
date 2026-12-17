@@ -3,6 +3,7 @@ import { createCombatState } from "../../domain/combat/combat";
 import { advanceCombatWithSkills, createSkillCombatState } from "../../domain/skills/skillCombat";
 import type { SkillDefinition, SkillLoadoutEntry } from "../../domain/skills/automaticSkill";
 import type { ProcDefinition } from "../../domain/combat/events";
+import type { SummonScalingModifiers } from "../../domain/summons/summons";
 import { grantCombatExperienceRewards } from "../../domain/progression/combatRewards";
 import { unlockAvailableSpecializations } from "../../domain/character/character";
 import { rollLoot, type LootState } from "../../domain/loot/loot";
@@ -29,6 +30,7 @@ export interface OfflineProgressInput {
   combatModifiers?: CombatSpecializationModifiers;
   skills?: readonly SkillDefinition[];
   procDefinitions?: readonly ProcDefinition[];
+  summonScaling?: SummonScalingModifiers;
 }
 export interface OfflineProgressReport {
   elapsedMsConsumed: number;
@@ -101,7 +103,8 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
       input.skills ?? getArcanistSkillsForSpecialization(character.classProgress.arcanist.activeSpecializationId),
       input.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
       input.procDefinitions ?? [],
-      activeEnemy.bossPhases ?? []
+      activeEnemy.bossPhases ?? [],
+      input.summonScaling
     );
     const consumed = result.combat.elapsedMs - combat.elapsedMs;
     if (!Number.isFinite(consumed) || consumed < 0 || consumed > remainingMs) {
