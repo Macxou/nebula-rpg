@@ -1,6 +1,6 @@
 import { bigValue, addBigValues, type BigValue } from "../combat/bigValue";
 import { levelForExperience } from "../progression/experience";
-import { classCatalog, type ClassDefinition, type ClassId } from "../../content/classes/catalog";
+import { classCatalog, classSlotProgression, type ClassDefinition, type ClassId } from "../../content/classes/catalog";
 import type { SkillDefinition } from "../skills/automaticSkill";
 
 export interface ClassProgress { unlockedSpecializationIds: string[]; activeSpecializationId?: string; }
@@ -35,8 +35,52 @@ export function createCharacterState(): CharacterState {
 export function grantSharedExperience(character: CharacterState, amount: BigValue): CharacterState {
   if (amount.mantissa < 0) throw new RangeError("Experience gain cannot be negative");
   const experience = addBigValues(character.experience, amount);
-  return { ...character, experience, level: levelForExperience(experience) };
+  return unlockAvailableClasses({ ...character, experience, level: levelForExperience(experience) });
 }
+
+/** Unlocks classes from the shared hero level; class-specific mastery remains independent. */
+export function unlockAvailableClasses(
+  character: CharacterState,
+  catalog: readonly ClassDefinition[] = classCatalog
+): CharacterState {
+  const unlocked = new Set(character.unlockedClassIds);
+  for (const definition of catalog) {
+    if (definition.unlockLevel !== undefined && character.level >= definition.unlockLevel) unlocked.add(definition.id);
+  }
+  if (unlocked.size === character.unlockedClassIds.length) return character;
+  return {
+    ...character,
+    unlockedClassIds: [
+      ...character.unlockedClassIds,
+      ...catalog.filter(definition => unlocked.has(definition.id) && !character.unlockedClassIds.includes(definition.id)).map(definition => definition.id)
+    ]
+  };
+}
+
+/** Returns the active class-slot count unlocked by the shared hero level. */
+export function getMaxActiveClasses(
+  level: number,
+  progression: readonly { level: number; slots: number }[] = classSlotProgression
+): number {
+  if (!Number.isSafeInteger(level) || level < 1) throw new RangeError("Character level must be a positive safe integer");
+  if (progression.length === 0) throw new RangeError("Class slot progression cannot be empty");
+  let previousLevel = 0;
+  let previousSlots = 0;
+  let result = 1;
+  for (const milestone of progression) {
+    if (!Number.isSafeInteger(milestone.level) || milestone.level <= previousLevel ||
+        !Number.isInteger(milestone.slots) || milestone.slots < 1 || milestone.slots > 3 ||
+        milestone.slots <= previousSlots) {
+      throw new RangeError("Class slot milestones must have increasing levels and slot counts from one to three");
+    }
+    if (previousLevel === 0 && milestone.slots !== 1) throw new RangeError("The first class slot milestone must unlock one slot");
+    if (level >= milestone.level) result = milestone.slots;
+    previousLevel = milestone.level;
+    previousSlots = milestone.slots;
+  }
+  return result;
+}
+
 export function unlockClass(character: CharacterState, classId: ClassId): CharacterState {
   if (character.unlockedClassIds.includes(classId)) return character;
   return { ...character, unlockedClassIds: [...character.unlockedClassIds, classId] };

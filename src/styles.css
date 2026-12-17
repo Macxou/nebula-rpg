@@ -83,3 +83,13 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .hero-avatar svg{display:block;width:100%;max-width:160px;height:auto;filter:drop-shadow(0 0 13px #8e6be866)}
 .hero-avatar-caption{margin-top:-2px;color:#b9a2f5;font-size:7px;letter-spacing:1.4px;text-align:center}
 @media(max-width:360px){.hero-equipment-layout{grid-template-columns:minmax(0,.95fr) minmax(95px,1fr) minmax(0,.95fr);gap:4px;padding:10px 3px}.hero-slot{min-height:58px;padding:6px 5px}.hero-slot .item-name{font-size:7px}}
+
+.class-selection-section{margin:14px 0;padding:12px;border:1px solid #34334e;border-radius:10px;background:rgba(15,18,34,.72)}
+.class-selection-list{display:grid;grid-template-columns:1fr;gap:6px;margin-top:8px}
+.class-selection-card{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px;border:1px solid #41405b;border-radius:7px;background:#1a1b31;color:#ddd8f5;text-align:left}
+.class-selection-card.active{border-color:#8b6ed0;background:#29213f}
+.class-selection-card.locked{opacity:.5}
+.class-selection-card strong{display:block;font-size:9px}
+.class-selection-card small{display:block;margin-top:3px;font-size:7px;color:#aaa6c7}
+.class-selection-card em{flex-shrink:0;font-size:7px;font-style:normal;letter-spacing:.5px;color:#b9a2f5;text-align:right}
+.class-progression-note{margin:9px 0 0;color:#918eae;font-size:8px;line-height:1.5}
