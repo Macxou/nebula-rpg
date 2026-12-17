@@ -243,7 +243,7 @@ export function advanceCombatWithSkills(
 
   if (!combat.defeated && !skills.playerDefeated && combat.elapsedMs < targetElapsedMs) {
     const delta = targetElapsedMs - combat.elapsedMs;
-    skills = regenerateResource(skills, delta);
+    skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
     const baseStep = advanceCombat(combat, delta);
     combat = baseStep.state;
     for (const event of baseStep.events) {
