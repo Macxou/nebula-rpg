@@ -15,7 +15,7 @@ describe("arena summon presentation", () => {
       group("a", "9007199254740993"),
       group("b", "100000000000000000000"),
       group("c", "7")
-    ])).toBe("100009007199254740000");
+    ])).toBe("100009007199254741000");
   });
 
   it("returns zero when no summon groups are active", () => {
