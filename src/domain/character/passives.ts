@@ -1,6 +1,8 @@
 import type { CharacterState } from "./character";
 import type { ClassId } from "../../content/classes/catalog";
 import type { ProcDefinition } from "../combat/events";
+import { multiplyBigValues } from "../combat/bigValue";
+import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
 import {
   DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
   type CombatSpecializationModifiers
@@ -15,6 +17,7 @@ export interface PassiveDefinition {
   prerequisiteIds?: string[];
   modifiers: Partial<CombatSpecializationModifiers>;
   procDefinitions?: ProcDefinition[];
+  summonModifiers?: Partial<SummonScalingModifiers>;
 }
 
 export function getAvailablePassivePoints(
@@ -108,6 +111,47 @@ export function combineCombatModifiers(
   return combined;
 }
 
+
+export function getBuildSummonModifiers(
+  character: CharacterState,
+  buildId: string,
+  catalog: readonly PassiveDefinition[]
+): SummonScalingModifiers {
+  const build = character.builds[buildId];
+  if (!build) throw new Error("Unknown build: " + buildId);
+  const result = { ...DEFAULT_SUMMON_SCALING };
+  for (const passiveId of build.passiveIds) {
+    const passive = catalog.find(item => item.id === passiveId);
+    if (!passive) throw new Error("Unknown selected passive: " + passiveId);
+    if (!build.classIds.includes(passive.classId) || !passive.summonModifiers) continue;
+    const bonus = passive.summonModifiers;
+    if (bonus.additionalCount !== undefined) {
+      if (!/^(0|[1-9]\d*)$/.test(bonus.additionalCount)) throw new RangeError("Summon additionalCount must be a non-negative integer string");
+      result.additionalCount = (BigInt(result.additionalCount) + BigInt(bonus.additionalCount)).toString();
+    }
+    if (bonus.countMultiplier !== undefined) {
+      if (!/^[1-9]\d*$/.test(bonus.countMultiplier)) throw new RangeError("Summon countMultiplier must be a positive integer string");
+      result.countMultiplier = (BigInt(result.countMultiplier) * BigInt(bonus.countMultiplier)).toString();
+    }
+    for (const key of ["healthMultiplier", "damageMultiplier", "defenseMultiplier"] as const) {
+      const multiplier = bonus[key];
+      if (multiplier === undefined) continue;
+      if (!Number.isFinite(multiplier.mantissa) || !Number.isSafeInteger(multiplier.exponent) || multiplier.mantissa <= 0) {
+        throw new RangeError("Summon stat multiplier must be positive and finite");
+      }
+      result[key] = multiplyBigValues(result[key], multiplier);
+    }
+    if (bonus.attackSpeedMultiplier !== undefined) {
+      if (!Number.isFinite(bonus.attackSpeedMultiplier) || bonus.attackSpeedMultiplier <= 0) {
+        throw new RangeError("Summon attack speed multiplier must be positive and finite");
+      }
+      result.attackSpeedMultiplier *= bonus.attackSpeedMultiplier;
+      if (!Number.isFinite(result.attackSpeedMultiplier)) throw new RangeError("Summon attack speed multiplier overflow");
+    }
+  }
+  return result;
+}
+
 export function getBuildProcDefinitions(
   character: CharacterState,
   buildId: string,
@@ -121,3 +165,5 @@ export function getBuildProcDefinitions(
     return build.classIds.includes(passive.classId) ? passive.procDefinitions ?? [] : [];
   });
 }
+
+

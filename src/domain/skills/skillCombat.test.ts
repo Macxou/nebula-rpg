@@ -91,6 +91,72 @@ describe("automatic skill combat integration", () => {
     expect(migrated.classResources?.guardian?.current).toEqual(bigValue(0));
   });
 
+  it("summons an aggregate group that attacks on its own cadence", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(0) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const skills = { ...createSkillCombatState(), criticalChance: 0 };
+    const result = advanceCombatWithSkills(
+      combat, skills, 1000,
+      [{ skillId: skill.id, priority: 0, enabled: true }],
+      [skill]
+    );
+    expect(result.skills.summons).toHaveLength(1);
+    expect(result.skills.summons?.[0]?.count).toBe("1");
+    expect(result.skills.summons?.[0]?.instanceId).toBe("astral-familiar:1");
+    expect(result.combat.enemyHp).toEqual(bigValue(9982));
+    expect(result.skills.skillCastCount).toBe("1");
+  });
+
+  it("schedules summon attacks at their own cadence across simulation slices", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(0) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const skills = { ...createSkillCombatState(0.1), criticalChance: 0 };
+    const loadout = [{ skillId: skill.id, priority: 0, enabled: true }];
+    const uninterrupted = advanceCombatWithSkills(combat, skills, 900, loadout, [skill]);
+    const firstSlice = advanceCombatWithSkills(combat, skills, 500, loadout, [skill]);
+    const resumed = advanceCombatWithSkills(firstSlice.combat, firstSlice.skills, 400, [], [skill]);
+    expect(uninterrupted.combat.enemyHp).toEqual(bigValue(9982));
+    expect(resumed.combat).toEqual(uninterrupted.combat);
+    expect(resumed.skills).toEqual(uninterrupted.skills);
+  });
+
+  it("applies summon count and stat bonuses independently to combat output", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(0) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const result = advanceCombatWithSkills(
+      combat, { ...createSkillCombatState(), criticalChance: 0 }, 1000,
+      [{ skillId: skill.id, priority: 0, enabled: true }], [skill],
+      undefined, [], [],
+      { additionalCount: "1", countMultiplier: "2", healthMultiplier: bigValue(2), damageMultiplier: bigValue(2), defenseMultiplier: bigValue(1), attackSpeedMultiplier: 1 }
+    );
+    expect(result.skills.summons?.[0]?.count).toBe("4");
+    expect(result.skills.summons?.[0]?.statsPerUnit.health).toEqual(bigValue(240));
+    expect(result.combat.enemyHp).toEqual(bigValue(9856));
+  });
+
+  it("restores active summon groups identically after JSON save", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(0) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const first = advanceCombatWithSkills(combat, createSkillCombatState(), 100, [{ skillId: skill.id, priority: 0, enabled: true }], [skill]);
+    const restoredSkills = JSON.parse(JSON.stringify(first.skills)) as typeof first.skills;
+    const resumed = advanceCombatWithSkills(first.combat, restoredSkills, 1000, [], [skill]);
+    const uninterrupted = advanceCombatWithSkills(combat, createSkillCombatState(), 1100, [{ skillId: skill.id, priority: 0, enabled: true }], [skill]);
+    expect(resumed.skills).toEqual(uninterrupted.skills);
+    expect(resumed.combat).toEqual(uninterrupted.combat);
+  });
+
   it("spends the resource pool owned by the casting class", () => {
     const skills = createSkillCombatState(0.625, ["arcanist", "technomancer"]);
     const techSkill = {

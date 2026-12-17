@@ -69,6 +69,28 @@ describe("offline progression", () => {
     expect(result.skillCombat.eventState?.queue).toHaveLength(0);
   });
 
+  it("runs active summons during offline progression with the same combat cadence", () => {
+    const input = createInput(1000);
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const result = simulateOfflineProgress({
+      ...input,
+      combat: { ...input.combat, playerDamage: bigValue(0), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000), nextAttackAtMs: 10000 },
+      skillCombat: { ...input.skillCombat, nextEnemyAttackAtMs: 10000, criticalChance: 0 },
+      loadout: [{ skillId: skill.id, priority: 0, enabled: true }],
+      skills: [skill],
+      summonScaling: {
+        additionalCount: "1", countMultiplier: "2", healthMultiplier: bigValue(1),
+        damageMultiplier: bigValue(1), defenseMultiplier: bigValue(1), attackSpeedMultiplier: 1
+      }
+    });
+    expect(result.skillCombat.summons?.[0]?.count).toBe("4");
+    expect(result.combat.enemyHp).toEqual(bigValue(928));
+    expect(result.report.elapsedMsConsumed).toBe(1000);
+  });
+
   it("uses only the active specialization skills during offline simulation", () => {
     const input = createInput(1);
     const result = simulateOfflineProgress({
