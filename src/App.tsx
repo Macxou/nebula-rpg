@@ -9,7 +9,7 @@ import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/cl
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
-import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonScalingModifiers, setBuildPassives } from "./domain/character/passives";
+import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
@@ -604,8 +604,7 @@ export default function App() {
               combatModifiers: latestCombatModifiers.current,
               skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
               procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
-              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
-              summonScaling: getBuildSummonScalingModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -665,7 +664,7 @@ export default function App() {
             latestCombatModifiers.current,
             getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
             latestEnemy.current.bossPhases ?? [],
-            getBuildSummonScalingModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+            getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;
