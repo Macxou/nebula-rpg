@@ -18,13 +18,13 @@ describe("equipment combat integration", () => {
     expect(bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp)).toBeCloseTo(0.5);
   });
 
-  it("keeps equipment damage above Number.MAX_VALUE intact", () => {
-    const equipment = createStarterEquipmentState();
-    const combat = applyEquipmentStatsToCombat(
-      { ...createCombatState(), playerDamage: bigValue("9e400") },
-      equipment,
-      ["arcanist"]
-    );
-    expect(combat.playerDamage).toEqual(bigValue(57));
+  it("preserves current HP ratios for values above Number.MAX_VALUE", () => {
+    const base = {
+      ...createCombatState(),
+      playerHp: bigValue("5e400"),
+      playerMaxHp: bigValue("1e401")
+    };
+    const combat = applyEquipmentStatsToCombat(base, createStarterEquipmentState(), ["arcanist"]);
+    expect(bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp)).toBeCloseTo(0.5);
   });
 });
