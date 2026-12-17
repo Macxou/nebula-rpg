@@ -173,6 +173,21 @@ describe("automatic skill combat integration", () => {
     expect(result.events.find(event => event.type === "enemy-hit")?.targetId).toBe("summon:astral-guardian:1");
   });
 
+  it("does not redirect enemy attacks to non-guardian summons", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(25) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const result = advanceCombatWithSkills(
+      combat, { ...createSkillCombatState(), criticalChance: 0 }, 1600,
+      [{ skillId: skill.id, priority: 0, enabled: true }], [skill]
+    );
+    expect(result.combat.playerHp).toEqual(bigValue(95));
+    expect(result.skills.summons?.[0]?.count).toBe("1");
+    expect(result.events.find(event => event.type === "enemy-hit")?.targetId).toBe("hero");
+  });
+
   it("loses one unit from an aggregated guard group before exposing the hero", () => {
     const skill = {
       id: "call-guardian", classId: "arcanist", cooldownMs: 26000, resourceCost: bigValue(50),
