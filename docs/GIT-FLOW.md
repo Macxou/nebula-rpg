@@ -5,8 +5,8 @@
 - `develop` : branche d'intégration des prochaines évolutions.
 
 ## Branches temporaires
-- `feature/<sujet>` : une évolution fonctionnelle indépendante, créée depuis `develop`, fusionnée dans `develop` par Pull Request.
-- `fix/<sujet>` : correction non urgente, créée depuis `develop`, fusionnée dans `develop`.
+- `feature/<sujet>` ou `feat/<sujet>` : une évolution fonctionnelle indépendante, créée depuis `develop`, fusionnée dans `develop` par Pull Request.
+- `fix/<sujet>` ou `bugfix/<sujet>` : correction non urgente, créée depuis `develop`, fusionnée dans `develop`.
 - `release/<version>` : stabilisation d'une version, créée depuis `develop`, fusionnée dans `main` puis réintégrée dans `develop`.
 - `hotfix/<sujet>` : correction urgente de production, créée depuis `main`, fusionnée dans `main` et `develop`.
 
@@ -17,10 +17,10 @@
 4. Ouvrir une Pull Request vers `develop`. La CI doit réussir avant fusion.
 5. Utiliser Squash merge pour garder un historique lisible par évolution.
 6. Ne pas pousser directement sur `main` ou `develop` hors opération de maintenance exceptionnelle.
-7. Les branches `feature/*`, `fix/*`, `chore/*`, `refactor/*` et `docs/*` sont supprimées automatiquement après fusion dans `develop`.
+7. Les branches `feature/*`, `feat/*`, `fix/*`, `bugfix/*`, `chore/*`, `refactor/*` et `docs/*` sont supprimées automatiquement après fusion dans `develop`.
 8. Les branches `release/*` sont supprimées automatiquement après fusion dans `main`. Les branches `hotfix/*` sont conservées jusqu'à la fin de leur double intégration.
 
-La suppression automatique ne concerne que les branches du même dépôt. Les branches permanentes `main` et `develop`, les branches de fork et les branches non fusionnées ne sont jamais supprimées.
+La suppression automatique ne concerne que les branches du même dépôt. Avant suppression, le workflow vérifie que la tête de branche correspond exactement au commit de la PR fusionnée et qu’aucune PR n’est encore ouverte depuis cette branche. Si de nouveaux commits ont été ajoutés après la fusion, la branche est conservée. Les branches permanentes `main` et `develop`, les branches de fork et les branches non fusionnées ne sont jamais supprimées.
 
 ## Publication
 - Une version candidate est préparée sur `release/x.y.z`.
