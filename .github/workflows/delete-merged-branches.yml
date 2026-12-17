@@ -38,7 +38,7 @@ jobs:
                 echo "Hotfix branch must be integrated into develop before deletion."
                 exit 0
               fi
-              MAIN_MERGED="$(gh pr list --state merged --head "$BRANCH" --json baseRefName --jq 'any(.[]; .baseRefName == "main")')"
+              MAIN_MERGED="$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --head "$BRANCH" --json baseRefName --jq 'any(.[]; .baseRefName == "main")')"
               if [[ "$MAIN_MERGED" != "true" ]]; then
                 echo "Hotfix is not yet merged into main; keeping it."
                 exit 0
