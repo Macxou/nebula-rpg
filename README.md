@@ -12,7 +12,9 @@ RPG idle science-fantasy pensé pour mobile, avec combat automatique, classes in
 - Chaque proc s'active au plus une fois par racine ; les marqueurs sont nettoyés à la fin de la chaîne.
 - Aucun plafond global de gameplay sur les frappes ou procs.
 - Sélection automatique d'une compétence par priorité, conditions, coût en ressource et cooldown.
-- Premières données de compétences Arcaniste : projectile, barrière et nova (équilibrage provisoire).
+- Classes Arcaniste, Technomancien et Gardien définies avec leurs spécialisations.
+- Progression XP partagée au niveau du héros ; spécialisations et builds conservés séparément.
+- Changement de classe gratuit et multiclassage jusqu'à trois emplacements, capacité fournie par la progression (seuils non fixés).
 
 ## Développement
 - Installer Node.js 22+
@@ -24,4 +26,4 @@ RPG idle science-fantasy pensé pour mobile, avec combat automatique, classes in
 - npm run build
 
 ## État
-Moteur de combat et sélection automatique des compétences en cours d'intégration. Multiclassage, équipement, loot, sauvegarde IndexedDB, progression hors ligne et déploiement restent à construire.
+Fondation de combat, compétences automatiques et modèle de classes en place. Intégration de la progression, équipement, loot, sauvegarde IndexedDB, progression hors ligne et déploiement restent à construire.
