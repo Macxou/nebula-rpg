@@ -21,7 +21,10 @@ export interface SkillCombatState {
   started: boolean;
 }
 
-export function createSkillCombatState(): SkillCombatState {
+export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillCombatState {
+  if (!Number.isFinite(enemyAttacksPerSecond) || enemyAttacksPerSecond <= 0) {
+    throw new RangeError("enemyAttacksPerSecond must be positive and finite");
+  }
   return {
     resource: bigValue(100),
     maxResource: bigValue(100),
@@ -29,8 +32,8 @@ export function createSkillCombatState(): SkillCombatState {
     nextReadyAtBySkill: {},
     shield: BIG_ZERO,
     shieldExpiresAtMs: 0,
-    enemyAttacksPerSecond: 0.625,
-    nextEnemyAttackAtMs: 1600,
+    enemyAttacksPerSecond,
+    nextEnemyAttackAtMs: 1000 / enemyAttacksPerSecond,
     playerDefeated: false,
     eventSequence: 1,
     enemyAttackCount: 0,

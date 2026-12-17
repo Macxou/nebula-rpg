@@ -1,5 +1,10 @@
 import { BIG_ZERO, bigValue, compareBigValues, subtractBigValues, type BigValue } from "./bigValue";
 
+export interface EnemyCombatProfile {
+  health: BigValue;
+  damage: BigValue;
+}
+
 export interface CombatState {
   elapsedMs: number;
   playerHp: BigValue;
@@ -22,15 +27,15 @@ export interface CombatEvent {
   skillId?: string;
 }
 
-export function createCombatState(): CombatState {
+export function createCombatState(enemy: EnemyCombatProfile = { health: bigValue(900), damage: bigValue(25) }): CombatState {
   return {
     elapsedMs: 0,
     playerHp: bigValue(120),
     playerMaxHp: bigValue(120),
-    enemyHp: bigValue(900),
-    enemyMaxHp: bigValue(900),
+    enemyHp: enemy.health,
+    enemyMaxHp: enemy.health,
     playerDamage: bigValue(42),
-    enemyDamage: bigValue(25),
+    enemyDamage: enemy.damage,
     attacksPerSecond: 1.25,
     nextAttackAtMs: 800,
     attackCount: 0,
