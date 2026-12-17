@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
 import { createCombatState, type CombatState } from "./domain/combat/combat";
+import { isCombatEventState } from "./domain/combat/events";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
@@ -150,7 +151,18 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     Number.isSafeInteger(value.eventSequence) && (value.eventSequence as number) >= 1 &&
     Number.isSafeInteger(value.enemyAttackCount) && (value.enemyAttackCount as number) >= 0 &&
     Number.isSafeInteger(value.skillCastCount) && (value.skillCastCount as number) >= 0 &&
-    typeof value.started === "boolean";
+    typeof value.started === "boolean" &&
+    (value.eventState === undefined || isCombatEventState(value.eventState)) &&
+    (value.criticalChance === undefined ||
+      (typeof value.criticalChance === "number" && Number.isFinite(value.criticalChance) && value.criticalChance >= 0 && value.criticalChance <= 1)) &&
+    (value.criticalMultiplier === undefined ||
+      (isBigValue(value.criticalMultiplier) && value.criticalMultiplier.mantissa > 0)) &&
+    (value.criticalRandomState === undefined ||
+      (Number.isInteger(value.criticalRandomState) && (value.criticalRandomState as number) >= 0 && (value.criticalRandomState as number) <= 0xFFFFFFFF)) &&
+    (value.enemyDamageMultiplier === undefined ||
+      (typeof value.enemyDamageMultiplier === "number" && Number.isFinite(value.enemyDamageMultiplier) && value.enemyDamageMultiplier > 0)) &&
+    (value.enemyDamageReductionExpiresAtMs === undefined ||
+      (typeof value.enemyDamageReductionExpiresAtMs === "number" && Number.isFinite(value.enemyDamageReductionExpiresAtMs) && value.enemyDamageReductionExpiresAtMs >= 0));
 }
 function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   if (!isPreviousGameSaveState(value)) return false;
