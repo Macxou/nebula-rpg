@@ -1022,7 +1022,7 @@ export default function App() {
                 <p>{zone.description}</p>
                 <div className="zone-enemies">{zone.enemyIds.map(enemyId => {
                   const enemy = enemyCatalog.find(item => item.id === enemyId)!;
-                  return <span key={enemy.id} className={`enemy-chip ${enemy.rarity}`}>{activeEnemy.name}</span>;
+                  return <span key={enemy.id} className={`enemy-chip ${enemy.rarity}`}>{enemy.name}</span>;
                 })}</div>
                 <button className="small-action zone-action" disabled={!unlocked || active} onClick={() => onSelectZone(zone.id)}>{active ? "Zone actuelle" : unlocked ? "Explorer cette zone" : "Niveau " + zone.requiredLevel + " requis"}</button>
               </article>;
