@@ -25,6 +25,14 @@ export const DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS: CombatSpecializationModifi
   cooldownMultiplier: 1
 };
 
+export interface ScheduledMultiHit {
+  id: string;
+  skillId: string;
+  remainingHits: string;
+  nextAtMs: number;
+  intervalMs: number;
+  damage: BigValue;
+}
 export interface SkillCombatState {
   resource: BigValue;
   maxResource: BigValue;
@@ -48,6 +56,8 @@ export interface SkillCombatState {
   bossPhaseId?: string;
   bossPhaseDamageMultiplier?: number;
   bossPhaseAttackSpeedMultiplier?: number;
+  scheduledHits?: ScheduledMultiHit[];
+  nextScheduledHitSequence?: string;
 }
 
 export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillCombatState {
@@ -72,8 +82,15 @@ export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillComb
     started: false,
     criticalChance: 0.05,
     criticalMultiplier: bigValue("1.5"),
-    criticalRandomState: 0xA341316C
+    criticalRandomState: 0xA341316C,
+    scheduledHits: [],
+    nextScheduledHitSequence: "1"
   };
+}
+
+function incrementDecimalSequence(value: string): string {
+  if (!/^[1-9]\\d*$/.test(value)) throw new Error("Scheduled hit sequence must be a positive decimal string");
+  return (BigInt(value) + 1n).toString();
 }
 
 function clampToZero(value: BigValue): BigValue {
@@ -174,7 +191,9 @@ export function advanceCombatWithSkills(
     enemyDamageReductionExpiresAtMs: initialSkills.enemyDamageReductionExpiresAtMs ?? 0,
     criticalChance: initialSkills.criticalChance ?? 0.05,
     criticalMultiplier: initialSkills.criticalMultiplier ?? bigValue("1.5"),
-    criticalRandomState: initialSkills.criticalRandomState ?? 0xA341316C
+    criticalRandomState: initialSkills.criticalRandomState ?? 0xA341316C,
+    scheduledHits: [...(initialSkills.scheduledHits ?? [])],
+    nextScheduledHitSequence: initialSkills.nextScheduledHitSequence ?? "1"
   };
   const events: CombatEvent[] = [];
   let eventState = skills.eventState ?? createCombatEventState({
@@ -227,6 +246,30 @@ export function advanceCombatWithSkills(
       });
     }
   };
+  const processDueScheduledHits = (): boolean => {
+    let processedAny = false;
+    while (!combat.defeated && !skills.playerDefeated) {
+      const due = [...(skills.scheduledHits ?? [])]
+        .filter(hit => hit.nextAtMs <= combat.elapsedMs)
+        .sort((a, b) => a.nextAtMs - b.nextAtMs || (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0))[0];
+      if (!due) break;
+      const remaining = BigInt(due.remainingHits) - 1n;
+      const scheduledHits = (skills.scheduledHits ?? []).filter(hit => hit.id !== due.id);
+      if (remaining > 0n) {
+        const nextAtMs = due.nextAtMs + due.intervalMs;
+        if (!Number.isFinite(nextAtMs) || nextAtMs <= due.nextAtMs) throw new RangeError("Multi-hit interval is below simulation time resolution");
+        scheduledHits.push({ ...due, remainingHits: remaining.toString(), nextAtMs });
+      }
+      skills = { ...skills, scheduledHits };
+      const criticalHit = rollCritical(due.damage);
+      eventState = enqueueRootHit(eventState, { sourceId: "hero", targetId: "enemy", damage: criticalHit.damage, critical: criticalHit.critical });
+      skills = { ...skills, eventState };
+      processQueuedEvents();
+      processedAny = true;
+    }
+    return processedAny;
+  };
+
   skills = updateBossPhase(combat, skills, bossPhases);
   const targetElapsedMs = combat.elapsedMs + elapsedMs;
   if (!Number.isFinite(targetElapsedMs)) throw new RangeError("Combat elapsed time overflow");
@@ -269,6 +312,22 @@ export function advanceCombatWithSkills(
         skillId: decision.skill.id
       });
       processQueuedEvents();
+    } else if (decision.skill.effect.kind === "multi-hit") {
+      const effect = decision.skill.effect;
+      if (!/^[1-9]\\d*$/.test(effect.hitCount)) throw new RangeError("Multi-hit count must be a positive decimal integer string");
+      if (!Number.isFinite(effect.intervalMs) || effect.intervalMs <= 0) throw new RangeError("Multi-hit interval must be positive and finite");
+      if (compareBigValues(effect.baseDamage, BIG_ZERO) < 0 || compareBigValues(effect.damageCoefficient, BIG_ZERO) <= 0) {
+        throw new RangeError("Multi-hit damage and coefficient are invalid");
+      }
+      const damage = multiplyBigValues(multiplyBigValues(effect.baseDamage, bigValue(modifiers.skillDamageMultiplier)), effect.damageCoefficient);
+      const sequence = skills.nextScheduledHitSequence ?? "1";
+      const scheduled: ScheduledMultiHit = { id: sequence, skillId: decision.skill.id, remainingHits: effect.hitCount, nextAtMs: combat.elapsedMs, intervalMs: effect.intervalMs, damage };
+      skills = { ...skills, nextScheduledHitSequence: incrementDecimalSequence(sequence), scheduledHits: [...(skills.scheduledHits ?? []), scheduled] };
+      eventState = enqueueRootSkillCast(eventState, { sourceId: "hero", skillId: decision.skill.id, targetId: "enemy", damage });
+      skills = { ...skills, eventState };
+      skills = emit(skills, events, { type: "skill-cast", damage, atMs: combat.elapsedMs, skillId: decision.skill.id });
+      processQueuedEvents();
+      processDueScheduledHits();
     } else if (decision.skill.effect.kind === "shield") {
       const activeShield = combat.elapsedMs >= skills.shieldExpiresAtMs ? BIG_ZERO : skills.shield;
       const expiresAt = combat.elapsedMs + decision.skill.effect.durationMs;
@@ -321,6 +380,7 @@ export function advanceCombatWithSkills(
   };
 
   if (eventState.queue.length > 0) processQueuedEvents();
+  processDueScheduledHits();
   if (!combat.defeated && !skills.playerDefeated && !skills.started) {
     skills = { ...skills, started: true };
     attemptSkill();
@@ -329,7 +389,8 @@ export function advanceCombatWithSkills(
   while (!combat.defeated && !skills.playerDefeated && combat.elapsedMs < targetElapsedMs) {
     const playerAttackAt = Math.max(combat.elapsedMs, combat.nextAttackAtMs);
     const enemyAttackAt = Math.max(combat.elapsedMs, skills.nextEnemyAttackAtMs);
-    const nextAt = Math.min(playerAttackAt, enemyAttackAt, targetElapsedMs);
+    const scheduledHitAt = Math.min(...(skills.scheduledHits ?? []).map(hit => hit.nextAtMs), Number.POSITIVE_INFINITY);
+    const nextAt = Math.min(playerAttackAt, enemyAttackAt, scheduledHitAt, targetElapsedMs);
     const delta = nextAt - combat.elapsedMs;
     skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
 
@@ -351,7 +412,9 @@ export function advanceCombatWithSkills(
       processQueuedEvents();
     }
     if (combat.defeated) break;
-    if (baseStep.events.length > 0) attemptSkill();
+    const scheduledHitProcessed = processDueScheduledHits();
+    if (combat.defeated) break;
+    if (baseStep.events.length > 0 || scheduledHitProcessed) attemptSkill();
     if (combat.defeated) break;
 
     if (skills.nextEnemyAttackAtMs <= combat.elapsedMs && skills.nextEnemyAttackAtMs <= targetElapsedMs) {
