@@ -21,3 +21,6 @@ describe("BigValue", () => {
     expect(compareBigValues(bigValue("1e1000"), bigValue("9e999"))).toBe(1);
   });
 });
+it("normalizes floating-point addition to the documented significant-digit precision", () => {
+  expect(addBigValues(bigValue("1.25"), bigValue("0.05"))).toEqual(bigValue("1.3"));
+});
