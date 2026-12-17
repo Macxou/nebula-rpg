@@ -56,7 +56,7 @@ export const technomancerPassives: PassiveDefinition[] = [
     description: "+15 % d'efficacité aux boucliers et -5 % aux dégâts ennemis.",
     pointCost: 1,
     modifiers: { shieldStrengthMultiplier: 1.15, enemyDamageMultiplier: 0.95 }
-  }
+  },
   {
     id: "autonomous-targeting",
     classId: "technomancer",
