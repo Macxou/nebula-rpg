@@ -45,18 +45,18 @@ function pushEvent(state: CombatEventState, input: Omit<HitEvent, "id"> | Omit<S
 
 export function enqueueRootHit(
   state: CombatEventState,
-  input: Omit<HitEvent, "id" | "rootId">
+  input: Omit<HitEvent, "id" | "rootId" | "kind">
 ): CombatEventState {
   const rootId = state.nextEventId;
-  return pushEvent(state, { ...input, rootId });
+  return pushEvent(state, { kind: "hit", ...input, rootId });
 }
 
 export function enqueueRootSkillCast(
   state: CombatEventState,
-  input: Omit<SkillCastEvent, "id" | "rootId">
+  input: Omit<SkillCastEvent, "id" | "rootId" | "kind">
 ): CombatEventState {
   const rootId = state.nextEventId;
-  return pushEvent(state, { ...input, rootId });
+  return pushEvent(state, { kind: "skill-cast", ...input, rootId });
 }
 
 function matchesTrigger(event: CombatEvent, trigger: ProcTrigger): boolean {
