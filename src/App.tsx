@@ -40,10 +40,11 @@ function isLegacyGameSaveState(value: unknown): value is LegacyGameSaveState {
 }
 
 function isGameSaveState(value: unknown): value is GameSaveState {
-  return isLegacyGameSaveState(value) &&
-    isRecord(value.inventory) &&
-    Array.isArray(value.inventory.items) &&
-    isRecord(value.inventory.equippedBySlot);
+  return isRecord(value) &&
+    isLegacyGameSaveState(value) &&
+    isRecord(value["inventory"]) &&
+    Array.isArray(value["inventory"].items) &&
+    isRecord(value["inventory"].equippedBySlot);
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
