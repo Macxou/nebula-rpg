@@ -91,6 +91,22 @@ describe("automatic skill combat integration", () => {
     expect(migrated.classResources?.guardian?.current).toEqual(bigValue(0));
   });
 
+  it("generates Guardian rage when enemy attacks and enables its invocation skill", () => {
+    const skill = {
+      id: "oath-sentinel-call", classId: "guardian", cooldownMs: 18000, resourceCost: bigValue(30),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "oath-sentinel" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(10) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const skills = { ...createSkillCombatState(1, ["guardian"]), nextEnemyAttackAtMs: 0, criticalChance: 0 };
+    const result = advanceCombatWithSkills(
+      combat, skills, 3000,
+      [{ skillId: skill.id, priority: 0, enabled: true }],
+      [skill]
+    );
+    expect(result.skills.summons?.some(group => group.definitionId === "oath-sentinel")).toBe(true);
+    expect(result.skills.classResources?.guardian?.current.mantissa).toBeGreaterThan(0);
+  });
+
   it("summons an aggregate group that attacks on its own cadence", () => {
     const skill = {
       id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
