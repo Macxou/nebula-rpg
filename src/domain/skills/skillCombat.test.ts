@@ -4,6 +4,8 @@ import { createCombatState } from "../combat/combat";
 import { arcanistSkills } from "../../content/classes/arcanist";
 import { createSkillCombatState, advanceCombatWithSkills } from "./skillCombat";
 import type { SkillLoadoutEntry } from "./automaticSkill";
+import { bigValue as makeBigValue } from "../combat/bigValue";
+import type { ProcDefinition } from "../combat/events";
 
 const defaultLoadout: SkillLoadoutEntry[] = [
   { skillId: "astral-projectile", priority: 0, enabled: true },
@@ -98,4 +100,25 @@ describe("automatic skill combat integration", () => {
     expect(aSkills).toEqual(b.skills);
     expect(aEvents).toEqual(b.events);
   });
+
+  it("resolves on-hit and on-skill-cast procs through the live combat engine", () => {
+    const procs: ProcDefinition[] = [
+      { id: "echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: makeBigValue(0.25) }] },
+      { id: "cast-surge", trigger: "on-skill-cast", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: makeBigValue(0.2) }] }
+    ];
+    const result = advanceCombatWithSkills(
+      createCombatState(),
+      createSkillCombatState(),
+      0,
+      [{ skillId: "astral-projectile", priority: 0, enabled: true }],
+      arcanistSkills,
+      undefined,
+      procs
+    );
+    expect(result.skills.skillCastCount).toBe(1);
+    // BigValue stores two significant digits: 813 is represented as 8.1e2.
+    expect(result.combat.enemyHp).toEqual(bigValue(810));
+    expect(result.skills.eventState?.queue).toHaveLength(0);
+  });
+
 });

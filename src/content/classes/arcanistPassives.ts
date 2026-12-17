@@ -7,7 +7,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     procDefinitions: [{ id: "astral-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.25) }] }],
     classId: "arcanist",
     name: "Accord astral",
-    description: "Augmente de 5 % les dégâts des compétences.",
+    description: "Chaque frappe déclenche un écho infligeant 25 % de ses dégâts. +5 % aux dégâts des compétences.",
     pointCost: 1,
     modifiers: { skillDamageMultiplier: 1.05 }
   },
@@ -16,7 +16,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     procDefinitions: [{ id: "overload-critical", trigger: "on-critical", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.5) }] }],
     classId: "arcanist",
     name: "Maîtrise de surcharge",
-    description: "Augmente encore de 10 % les dégâts des compétences.",
+    description: "Un coup critique déclenche une frappe supplémentaire à 50 % de dégâts. +10 % aux dégâts des compétences.",
     pointCost: 1,
     prerequisiteIds: ["astral-attunement"],
     modifiers: { skillDamageMultiplier: 1.1 }
@@ -26,7 +26,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     procDefinitions: [{ id: "mana-surge", trigger: "on-skill-cast", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.2) }] }],
     classId: "arcanist",
     name: "Flux de mana",
-    description: "Augmente de 10 % la régénération d'énergie astrale.",
+    description: "Chaque compétence déclenche une décharge à 20 % de ses dégâts. +10 % de régénération astrale.",
     pointCost: 1,
     modifiers: { resourceRegenerationMultiplier: 1.1 }
   },
@@ -35,7 +35,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     procDefinitions: [{ id: "barrier-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.1) }] }],
     classId: "arcanist",
     name: "Barrière résonante",
-    description: "Renforce de 10 % les boucliers et de 5 % la régénération.",
+    description: "Chaque frappe déclenche un écho à 10 % de dégâts. +10 % aux boucliers et +5 % de régénération.",
     pointCost: 1,
     prerequisiteIds: ["mana-flow"],
     modifiers: { shieldStrengthMultiplier: 1.1, resourceRegenerationMultiplier: 1.05 }
@@ -45,7 +45,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     procDefinitions: [{ id: "temporal-critical", trigger: "on-critical", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.25) }] }],
     classId: "arcanist",
     name: "Discipline temporelle",
-    description: "Réduit de 5 % les temps de recharge des compétences.",
+    description: "Un coup critique déclenche une frappe supplémentaire à 25 % de dégâts. -5 % aux temps de recharge.",
     pointCost: 1,
     modifiers: { cooldownMultiplier: 0.95 }
   },
@@ -54,7 +54,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     procDefinitions: [{ id: "weakening-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.15) }] }],
     classId: "arcanist",
     name: "Champ d'affaiblissement",
-    description: "Réduit de 5 % les dégâts infligés par les ennemis.",
+    description: "Chaque frappe déclenche un écho à 15 % de dégâts. -5 % aux dégâts ennemis.",
     pointCost: 1,
     prerequisiteIds: ["temporal-discipline"],
     modifiers: { enemyDamageMultiplier: 0.95 }

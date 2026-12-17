@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "./bigValue";
-import { createCombatEventState, enqueueRootHit, processNextCombatEvent, type ProcDefinition } from "./events";
+import { createCombatEventState, enqueueRootHit, processNextCombatEvent, isCombatEventState, type ProcDefinition } from "./events";
 
 describe("combat event queue", () => {
   it("runs hit procs in FIFO order and consumes each proc once per root", () => {
@@ -58,4 +58,13 @@ describe("combat event queue", () => {
     const restored = JSON.parse(JSON.stringify(state)) as typeof state;
     expect(processNextCombatEvent(restored, []).state.targets.enemy?.hp.mantissa).toBe(9);
   });
+
+  it("validates the serializable queue and rejects malformed pending events", () => {
+    let state = createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) } });
+    state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(10), critical: false });
+    expect(isCombatEventState(JSON.parse(JSON.stringify(state)))).toBe(true);
+    expect(isCombatEventState({ ...state, nextEventId: "not-a-number" })).toBe(false);
+    expect(isCombatEventState({ ...state, queue: [{ kind: "hit", id: "1" }] })).toBe(false);
+  });
+
 });
