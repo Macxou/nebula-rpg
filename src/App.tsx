@@ -57,14 +57,15 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
     isRecord(value["inventory"].equippedBySlot);
 }
 function isGameSaveState(value: unknown): value is GameSaveState {
-  return isEquipmentGameSaveState(value) &&
-    isRecord(value["loot"]) &&
-    Array.isArray(value["loot"].drops) &&
-    isRecord(value["loot"].credits) &&
-    typeof value["loot"].credits.mantissa === "number" &&
-    typeof value["loot"].credits.exponent === "number" &&
-    Number.isSafeInteger(value["loot"].nextDropSequence) &&
-    (value["loot"].nextDropSequence as number) >= 1;
+  if (!isRecord(value) || !isEquipmentGameSaveState(value)) return false;
+  const loot = (value as Record<string, unknown>)["loot"];
+  return isRecord(loot) &&
+    Array.isArray(loot.drops) &&
+    isRecord(loot.credits) &&
+    typeof loot.credits.mantissa === "number" &&
+    typeof loot.credits.exponent === "number" &&
+    Number.isSafeInteger(loot.nextDropSequence) &&
+    (loot.nextDropSequence as number) >= 1;
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
