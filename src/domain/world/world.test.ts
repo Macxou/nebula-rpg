@@ -64,7 +64,7 @@ describe("world zones and encounters", () => {
         { id: "second", name: "Second", healthThresholdPercent: 70, enemyDamageMultiplier: 1, attackSpeedMultiplier: 1 }
       ]
     };
-    expect(() => isWorldState(createWorldState(zoneCatalog), zoneCatalog, [invalid, ...enemyCatalog.filter(enemy => enemy.id !== invalid.id)])).toBe(false);
+    expect(isWorldState(createWorldState(zoneCatalog), zoneCatalog, [invalid, ...enemyCatalog.filter(enemy => enemy.id !== invalid.id)])).toBe(false);
   });
 
 });
