@@ -78,3 +78,14 @@ export function bigValueToFiniteNumber(value: BigValue): number {
   return result;
 }
 export const BIG_ZERO = ZERO;
+
+/** Converts a BigValue ratio to a display-safe number without converting either operand first. */
+export function bigValueRatioToNumber(numerator: BigValue, denominator: BigValue): number {
+  if (denominator.mantissa === 0) throw new RangeError("Ratio denominator cannot be zero");
+  if (numerator.mantissa === 0) return 0;
+  const sign = Math.sign(numerator.mantissa) * Math.sign(denominator.mantissa);
+  const exponentDelta = numerator.exponent - denominator.exponent;
+  if (exponentDelta > 308) return sign * Number.POSITIVE_INFINITY;
+  if (exponentDelta < -324) return sign * 0;
+  return (numerator.mantissa / denominator.mantissa) * Math.pow(10, exponentDelta);
+}

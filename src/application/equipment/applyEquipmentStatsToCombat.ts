@@ -1,4 +1,4 @@
-import { bigValue, bigValueToFiniteNumber } from "../../domain/combat/bigValue";
+import { bigValue, bigValueRatioToNumber, bigValueToFiniteNumber, multiplyBigValues } from "../../domain/combat/bigValue";
 import { changeAttackSpeed, type CombatState } from "../../domain/combat/combat";
 import { calculateCharacterStats, type EquipmentState } from "../../domain/equipment/equipment";
 import { equipmentCatalog } from "../../content/items/catalog";
@@ -10,7 +10,7 @@ const BASE_CHARACTER_STATS = {
   attackSpeed: bigValue("1.25")
 };
 
-/** Applies derived equipment stats while preserving current HP ratio and attack-cycle progress. */
+/** Applies equipment bonuses without narrowing health or damage to JS Number. */
 export function applyEquipmentStatsToCombat(
   combat: CombatState,
   equipment: EquipmentState,
@@ -32,15 +32,15 @@ export function applyEquipmentStatsToCombat(
     )
   };
   const stats = calculateCharacterStats(BASE_CHARACTER_STATS, compatibleEquipment, equipmentCatalog);
-  const playerDamage = bigValueToFiniteNumber(stats.attackDamage);
-  const playerMaxHp = bigValueToFiniteNumber(stats.maxHealth);
   const attacksPerSecond = bigValueToFiniteNumber(stats.attackSpeed);
-  const hpRatio = combat.playerMaxHp > 0 ? combat.playerHp / combat.playerMaxHp : 1;
+  const hpRatio = combat.playerMaxHp.mantissa > 0
+    ? bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp)
+    : 1;
   const adjustedCadence = changeAttackSpeed(combat, attacksPerSecond);
   return {
     ...adjustedCadence,
-    playerDamage,
-    playerMaxHp,
-    playerHp: Math.min(playerMaxHp, Math.max(0, playerMaxHp * hpRatio))
+    playerDamage: stats.attackDamage,
+    playerMaxHp: stats.maxHealth,
+    playerHp: multiplyBigValues(stats.maxHealth, bigValue(Math.max(0, Math.min(1, hpRatio))))
   };
 }
