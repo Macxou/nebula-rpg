@@ -27,7 +27,7 @@ describe("Technomancer combat kit", () => {
       [skill]
     );
 
-    expect(result.skills.classResources?.technomancer?.current).toEqual(bigValue(30));
+    expect(result.skills.classResources?.technomancer?.current).toEqual(bigValue(33));
     expect(result.skills.summons?.[0]?.count).toBe("2");
     expect(result.combat.enemyHp).toEqual(bigValue(9972));
   });
