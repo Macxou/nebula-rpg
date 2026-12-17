@@ -109,3 +109,10 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .save-transfer-warning{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #6b563d;border-radius:9px;background:#241e1b;color:#e8c994}
 .save-transfer-warning strong{font-size:10px}
 .save-transfer-warning span{font-size:9px;line-height:1.55;color:#c2b5a2}
+
+.connection-state{display:inline-flex;align-items:center;gap:5px;font-size:7px;letter-spacing:.08em;font-weight:700;white-space:nowrap;color:#8aa6b8}
+.connection-state:before{content:"";width:5px;height:5px;border-radius:50%;background:#7396a9;box-shadow:0 0 7px currentColor}
+.connection-state.online{color:#7ed7b5}
+.connection-state.online:before{background:#64d7a8}
+.connection-state.offline{color:#e4b66e}
+.connection-state.offline:before{background:#e4a34e}
