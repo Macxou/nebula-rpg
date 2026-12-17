@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
-import { createClassResourceState, gainClassResource, regenerateClassResources, spendClassResource } from "./classResources";
+import { createClassResourceState, ensureClassResourcePools, gainClassResource, regenerateClassResources, spendClassResource } from "./classResources";
 
 describe("class resource pools", () => {
   it("creates independent pools for each selected class", () => {
@@ -8,6 +8,14 @@ describe("class resource pools", () => {
     expect(state.arcanist?.current).toEqual(bigValue(100));
     expect(state.technomancer?.current).toEqual(bigValue(60));
     expect(state.guardian?.current).toEqual(bigValue(0));
+    expect(state.guardian?.gainOnDamage).toEqual(bigValue(12));
+  });
+
+  it("migrates an existing Guardian pool without resetting its current rage", () => {
+    const legacy = { guardian: { current: bigValue(42), maximum: bigValue(100), regenerationPerSecond: bigValue(0.5) } };
+    const migrated = ensureClassResourcePools(legacy, ["guardian"]);
+    expect(migrated.guardian?.current).toEqual(bigValue(42));
+    expect(migrated.guardian?.gainOnDamage).toEqual(bigValue(12));
   });
 
   it("regenerates each pool independently and clamps it to its maximum", () => {
