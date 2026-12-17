@@ -4,7 +4,7 @@ import { createCombatState, type CombatState, type PersistedCombatState } from "
 import { isCombatEventState } from "./domain/combat/events";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
-import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
+import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/classes/arcanist";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
@@ -13,6 +13,7 @@ import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModif
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
+import { classResourceCatalog } from "./domain/character/classResources";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
@@ -187,7 +188,11 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     (value.enemyDamageMultiplier === undefined ||
       (typeof value.enemyDamageMultiplier === "number" && Number.isFinite(value.enemyDamageMultiplier) && value.enemyDamageMultiplier > 0)) &&
     (value.enemyDamageReductionExpiresAtMs === undefined ||
-      (typeof value.enemyDamageReductionExpiresAtMs === "number" && Number.isFinite(value.enemyDamageReductionExpiresAtMs) && value.enemyDamageReductionExpiresAtMs >= 0));
+      (typeof value.enemyDamageReductionExpiresAtMs === "number" && Number.isFinite(value.enemyDamageReductionExpiresAtMs) && value.enemyDamageReductionExpiresAtMs >= 0)) &&
+    (value.classResources === undefined || (isRecord(value.classResources) && Object.values(value.classResources).every(pool =>
+      isRecord(pool) && isBigValue(pool.current) && isBigValue(pool.maximum) && isBigValue(pool.regenerationPerSecond) &&
+      pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0
+    )));
 }
 function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   if (!isPreviousGameSaveState(value)) return false;
@@ -328,7 +333,7 @@ export default function App() {
       activeClassIds
     );
     latestCombat.current = nextCombat;
-    latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond);
+    latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, character.unlockedClassIds);
     setCombat(nextCombat);
     setSkillCombat(latestSkillCombat.current);
     setScreen("combat");
@@ -464,7 +469,7 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
-      } else if (envelope?.schemaVersion === 7 && isGameSaveState(envelope.state)) {
+      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8) && isGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -474,25 +479,26 @@ export default function App() {
         setCharacter(restoredCharacter);
         setInventory(envelope.state.inventory);
         setLoot(envelope.state.loot);
-        setSkillCombat(envelope.state.skillCombat);
+        const restoredSkillCombat = ensureSkillCombatResources(envelope.state.skillCombat, restoredCharacter.unlockedClassIds);
+        setSkillCombat(restoredSkillCombat);
         latestCombat.current = restoredCombat;
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = envelope.state.skillCombat;
+        latestSkillCombat.current = restoredSkillCombat;
       }
       const specializationProgress = unlockAvailableSpecializations(latestCharacter.current);
       latestCharacter.current = specializationProgress;
       setCharacter(specializationProgress);
       const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
-        (envelope?.schemaVersion === 7 && isGameSaveState(envelope.state))
+        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8) && isGameSaveState(envelope.state))
         ? envelope.state.world
         : createWorldState(zoneCatalog);
       const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
       latestWorldState.current = unlockedWorld;
       latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
       setWorldState(unlockedWorld);
-      const storedPendingOfflineMs = envelope?.schemaVersion === 7 && isGameSaveState(envelope.state)
+      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8) && isGameSaveState(envelope.state)
         ? envelope.state.pendingOfflineMs
         : 0;
       const elapsedSinceSaveMs = envelope ? Math.max(0, Date.now() - envelope.savedAt) : 0;
@@ -534,7 +540,7 @@ export default function App() {
           skillCombat: latestSkillCombat.current,
           world: latestWorldState.current,
           pendingOfflineMs: latestOfflineRemaining.current
-        }, 7);
+        }, 8);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -630,7 +636,7 @@ export default function App() {
             activeBuild?.classIds ?? ["arcanist"]
           );
           latestCombat.current = nextCombat;
-          latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond);
+          latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, character.unlockedClassIds);
           setCombat(nextCombat);
           setSkillCombat(latestSkillCombat.current);
         } else if (!latestSkillCombat.current.playerDefeated) {
@@ -725,7 +731,7 @@ export default function App() {
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
         <div className="orb"><span>✦</span></div>
-        <div className="resource"><span>ÉNERGIE ASTRALE</span><strong>{formatBigValue(skillCombat.resource)} <small>/ {formatBigValue(skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.resource, skillCombat.maxResource) * 100) + "%" }} /></div></div>
+        <div className="resource"><span>{classResourceCatalog.find(item => item.classId === primaryClassId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource)} <small>/ {formatBigValue(skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource, skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource) * 100) + "%" }} /></div></div>
         <div className="xp-progress">
           <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+{formatBigValue(activeEnemy.experienceReward)} XP / VICTOIRE</strong></div>
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
