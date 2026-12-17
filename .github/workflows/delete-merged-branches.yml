@@ -33,6 +33,17 @@ jobs:
                 exit 0
               fi
               ;;
+            hotfix/*)
+              if [[ "$BASE_BRANCH" != "develop" ]]; then
+                echo "Hotfix branch must be integrated into develop before deletion."
+                exit 0
+              fi
+              MAIN_MERGED="$(gh pr list --state merged --head "$BRANCH" --json baseRefName --jq 'any(.[]; .baseRefName == "main")')"
+              if [[ "$MAIN_MERGED" != "true" ]]; then
+                echo "Hotfix is not yet merged into main; keeping it."
+                exit 0
+              fi
+              ;;
             *)
               echo "Protected or unsupported branch category; keeping it."
               exit 0
