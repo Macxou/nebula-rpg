@@ -95,7 +95,3 @@ export const arcanistSkills: SkillDefinition[] = [
 export function getArcanistSkillsForSpecialization(specializationId?: string): SkillDefinition[] {
   return arcanistSkills.filter(skill => !skill.specializationId || skill.specializationId === specializationId);
 }
-
-export function getArcanistSkillsForSpecialization(specializationId?: string): SkillDefinition[] {
-  return arcanistSkills.filter(skill => !skill.specializationId || skill.specializationId === specializationId);
-}
