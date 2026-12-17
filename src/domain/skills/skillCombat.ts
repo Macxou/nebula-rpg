@@ -4,6 +4,8 @@ import {
 } from "../combat/bigValue";
 import { advanceCombat, normalizeCombatState, type CombatEvent, type PersistedCombatState, type CombatState } from "../combat/combat";
 import type { BossPhaseDefinition } from "../world/world";
+import { createClassResourceState, regenerateClassResources, type ClassResourceState } from "../character/classResources";
+import type { ClassId } from "../../content/classes/catalog";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 import {
   createCombatEventState, enqueueRootHit, enqueueRootSkillCast, processCombatEventQueue,
@@ -36,6 +38,7 @@ export interface ScheduledMultiHit {
 export interface SkillCombatState {
   resource: BigValue;
   maxResource: BigValue;
+  classResources?: ClassResourceState;
   regenerationPerSecond: BigValue;
   nextReadyAtBySkill: Record<string, number>;
   shield: BigValue;
@@ -60,14 +63,18 @@ export interface SkillCombatState {
   nextScheduledHitSequence?: string;
 }
 
-export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillCombatState {
+export function createSkillCombatState(enemyAttacksPerSecond = 0.625, classIds: readonly ClassId[] = ["arcanist"]): SkillCombatState {
   if (!Number.isFinite(enemyAttacksPerSecond) || enemyAttacksPerSecond <= 0) {
     throw new RangeError("enemyAttacksPerSecond must be positive and finite");
   }
+  const classResources = createClassResourceState(classIds);
+  const primaryPool = classResources.arcanist ?? classResources[classIds[0] ?? "arcanist"];
+  if (!primaryPool) throw new Error("At least one class resource pool is required");
   return {
-    resource: bigValue(100),
-    maxResource: bigValue(100),
-    regenerationPerSecond: bigValue(5),
+    resource: primaryPool.current,
+    maxResource: primaryPool.maximum,
+    regenerationPerSecond: primaryPool.regenerationPerSecond,
+    classResources,
     nextReadyAtBySkill: {},
     shield: BIG_ZERO,
     shieldExpiresAtMs: 0,
@@ -146,7 +153,15 @@ function updateBossPhase(combat: CombatState, skills: SkillCombatState, phases: 
 }
 
 function regenerateResource(state: SkillCombatState, elapsedMs: number, multiplier: number): SkillCombatState {
-  if (elapsedMs <= 0 || state.regenerationPerSecond.mantissa === 0) return state;
+  if (elapsedMs <= 0) return state;
+  if (state.classResources) {
+    const classResources = regenerateClassResources(state.classResources, elapsedMs,
+      Object.fromEntries(Object.keys(state.classResources).map(classId => [classId, multiplier])) as Partial<Record<ClassId, number>>);
+    const primaryPool = classResources.arcanist ?? Object.values(classResources)[0];
+    if (!primaryPool) throw new Error("Combat has no class resource pools");
+    return { ...state, classResources, resource: primaryPool.current, maxResource: primaryPool.maximum, regenerationPerSecond: primaryPool.regenerationPerSecond };
+  }
+  if (state.regenerationPerSecond.mantissa === 0) return state;
   const effectiveRate = multiplyBigValues(state.regenerationPerSecond, bigValue(multiplier));
   const gain = multiplyBigValues(effectiveRate, bigValue(elapsedMs / 1000));
   const regenerated = addBigValues(state.resource, gain);
@@ -298,7 +313,9 @@ export function advanceCombatWithSkills(
   const attemptSkill = () => {
     if (combat.defeated || skills.playerDefeated) return;
     const decision = chooseAutomaticSkill(
-      { nowMs: combat.elapsedMs, resource: skills.resource, nextReadyAtBySkill: skills.nextReadyAtBySkill },
+      { nowMs: combat.elapsedMs, resource: skills.resource,
+        resourceByClass: skills.classResources ? Object.fromEntries(Object.entries(skills.classResources).map(([id, pool]) => [id, pool.current])) : undefined,
+        nextReadyAtBySkill: skills.nextReadyAtBySkill },
       {
         playerHp: combat.playerHp,
         playerMaxHp: combat.playerMaxHp,
@@ -311,7 +328,14 @@ export function advanceCombatWithSkills(
     if (!decision) return;
     skills = {
       ...skills,
-      resource: decision.state.resource,
+      resource: decision.state.resourceByClass
+        ? (decision.state.resourceByClass.arcanist ?? Object.values(decision.state.resourceByClass)[0] ?? decision.state.resource)
+        : decision.state.resource,
+      classResources: skills.classResources && decision.state.resourceByClass
+        ? Object.fromEntries(Object.entries(skills.classResources).map(([id, pool]) => [id, {
+            ...pool, current: decision.state.resourceByClass?.[id] ?? pool.current
+          }])) as ClassResourceState
+        : skills.classResources,
       nextReadyAtBySkill: decision.state.nextReadyAtBySkill,
       skillCastCount: incrementDecimalCounter(skills.skillCastCount)
     };
