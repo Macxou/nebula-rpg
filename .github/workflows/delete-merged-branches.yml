@@ -1,4 +1,4 @@
-name: Delete merged topic branches
+name: Delete safely merged topic branches
 
 on:
   pull_request:
@@ -6,49 +6,71 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
-  delete-branch:
+  cleanup-merged-branches:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Delete branch after successful merge
+      - name: Delete only unchanged, fully merged topic branches
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          case "$BRANCH" in
-            feature/*|fix/*|chore/*|refactor/*|docs/*)
-              if [[ "$BASE_BRANCH" != "develop" ]]; then
-                echo "Topic branch is not merged into develop; keeping it."
-                exit 0
-              fi
-              ;;
-            release/*)
-              if [[ "$BASE_BRANCH" != "main" ]]; then
-                echo "Release branch is not merged into main; keeping it."
-                exit 0
-              fi
-              ;;
-            hotfix/*)
-              if [[ "$BASE_BRANCH" != "develop" ]]; then
-                echo "Hotfix branch must be integrated into develop before deletion."
-                exit 0
-              fi
-              MAIN_MERGED="$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --head "$BRANCH" --json baseRefName --jq 'any(.[]; .baseRefName == "main")')"
-              if [[ "$MAIN_MERGED" != "true" ]]; then
-                echo "Hotfix is not yet merged into main; keeping it."
-                exit 0
-              fi
-              ;;
-            *)
-              echo "Protected or unsupported branch category; keeping it."
-              exit 0
-              ;;
-          esac
+          set -euo pipefail
 
-          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH"
-          echo "Deleted merged branch: $BRANCH"
+          merged_branches="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=closed&per_page=100" \
+            --jq '.[] | select(.merged_at != null and .head.repo.full_name == env.GITHUB_REPOSITORY) | [.head.ref, .base.ref, .head.sha] | @tsv')"
+
+          while IFS=$'\t' read -r branch base merged_head_sha; do
+            [[ -n "$branch" ]] || continue
+
+            case "$branch" in
+              feature/*|feat/*|fix/*|bugfix/*|chore/*|refactor/*|docs/*)
+                if [[ "$base" != "develop" ]]; then
+                  continue
+                fi
+                ;;
+              release/*)
+                if [[ "$base" != "main" ]]; then
+                  continue
+                fi
+                ;;
+              hotfix/*)
+                if [[ "$base" != "develop" ]]; then
+                  continue
+                fi
+                main_merged="$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --head "$branch" --base main --json number --jq 'length > 0')"
+                if [[ "$main_merged" != "true" ]]; then
+                  continue
+                fi
+                ;;
+              *)
+                continue
+                ;;
+            esac
+
+            current_head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq '.object.sha' 2>/dev/null || true)"
+            if [[ -z "$current_head_sha" ]]; then
+              continue
+            fi
+            if [[ "$current_head_sha" != "$merged_head_sha" ]]; then
+              echo "Keeping $branch because it has commits newer than its merged pull request."
+              continue
+            fi
+
+            open_pr_count="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$branch" --json number --jq 'length')"
+            if [[ "$open_pr_count" != "0" ]]; then
+              echo "Keeping $branch because it still has an open pull request."
+              continue
+            fi
+
+            if gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"; then
+              echo "Deleted safely merged topic branch: $branch"
+            else
+              echo "Branch already absent or not deletable: $branch"
+            fi
+          done <<< "$merged_branches"
