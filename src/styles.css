@@ -95,3 +95,5 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .class-progression-note{margin:9px 0 0;color:#918eae;font-size:8px;line-height:1.5}
 
 .resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-top:14px;position:relative;z-index:1}.resource-grid .resource{margin-top:0;max-width:none;min-width:0}.class-specialization-group+.class-specialization-group{margin-top:14px}
+
+.equipment-slot.inactive{opacity:.58;border-style:dashed}.slot-status{font-size:.58rem;letter-spacing:.08em;color:#e3b879}
