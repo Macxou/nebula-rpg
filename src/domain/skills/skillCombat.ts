@@ -513,7 +513,10 @@ export function advanceCombatWithSkills(
     const playerAttackAt = Math.max(combat.elapsedMs, combat.nextAttackAtMs);
     const enemyAttackAt = Math.max(combat.elapsedMs, skills.nextEnemyAttackAtMs);
     const scheduledHitAt = Math.min(...(skills.scheduledHits ?? []).map(hit => hit.nextAtMs), Number.POSITIVE_INFINITY);
-    const nextAt = Math.min(playerAttackAt, enemyAttackAt, scheduledHitAt, targetElapsedMs);
+    const summonEventAt = Math.min(...(skills.summons ?? []).flatMap(group =>
+      [group.nextAttackAtMs, group.expiresAtMs ?? Number.POSITIVE_INFINITY]
+    ), Number.POSITIVE_INFINITY);
+    const nextAt = Math.min(playerAttackAt, enemyAttackAt, scheduledHitAt, summonEventAt, targetElapsedMs);
     const delta = nextAt - combat.elapsedMs;
     skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
 
