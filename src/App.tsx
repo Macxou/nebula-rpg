@@ -88,10 +88,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!arenaHost.current) return;
+    if (screen !== "combat" || !arenaHost.current) return;
     const game = createArena(arenaHost.current);
     return () => game.destroy(true);
-  }, []);
+  }, [screen]);
 
   useEffect(() => {
     let cancelled = false;
