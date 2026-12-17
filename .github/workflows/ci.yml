@@ -21,3 +21,5 @@ jobs:
           node -e 'try { const a = JSON.parse(require("node:fs").readFileSync("npm-audit.json", "utf8")); console.log("Dependency audit:", JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name, item] of Object.entries(a.vulnerabilities ?? {})) { console.log(name + " | " + item.severity + " | range: " + item.range + " | fix: " + JSON.stringify(item.fixAvailable)); for (const advisory of item.via ?? []) { if (typeof advisory !== "string") console.log("  " + advisory.title + " | " + advisory.url); } } } catch (error) { console.log("Dependency audit report unavailable:", error.message); }'
       - run: npm test
       - run: npm run build
+      - name: Validate Wrangler deployment configuration
+        run: npx --yes wrangler@4.175.0 deploy --dry-run
