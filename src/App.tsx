@@ -116,7 +116,10 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
       typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
       (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
         isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
-        ["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(String(affix.stat)) && isBigValue(affix.value)
+        ["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(String(affix.stat)) && isBigValue(affix.value) &&
+        (affix.exactIntegerValue === undefined || (typeof affix.exactIntegerValue === "string" &&
+          ((affix.stat === "summonAdditionalCount" && /^(0|[1-9]\d*)$/.test(affix.exactIntegerValue)) ||
+           (affix.stat === "summonCountMultiplier" && /^[1-9]\d*$/.test(affix.exactIntegerValue)))))
       )))) &&
     isRecord(value["inventory"].equippedBySlot);
 }
@@ -319,8 +322,12 @@ export default function App() {
   latestSkillLoadout.current = selectedSkillIds
     .map((skillId, priority) => skillId ? { skillId, priority, enabled: true } : null)
     .filter((entry): entry is { skillId: string; priority: number; enabled: boolean } => entry !== null);
-  const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
+  const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog, activeClassIds);
   const equipmentSummonBonuses = getEquipmentSummonModifiers(inventory, equipmentCatalog, activeClassIds);
+  const summonBonuses = combineSummonScalingModifiers(
+    getBuildSummonModifiers(character, character.activeBuildId, classPassiveCatalog),
+    equipmentSummonBonuses
+  );
 
 
   function onToggleClass(classId: ClassId) {
@@ -686,7 +693,14 @@ export default function App() {
             latestCombatModifiers.current,
             getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
             latestEnemy.current.bossPhases ?? [],
-            getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
+            combineSummonScalingModifiers(
+              getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
+              getEquipmentSummonModifiers(
+                latestInventory.current,
+                equipmentCatalog,
+                latestCharacter.current.builds[latestCharacter.current.activeBuildId]?.classIds ?? []
+              )
+            )
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;
@@ -743,10 +757,12 @@ export default function App() {
     const instanceId = inventory.equippedBySlot[slot];
     const owned = inventory.items.find(item => item.instanceId === instanceId);
     const definition = owned ? equipmentCatalog.find(item => item.id === owned.definitionId) : undefined;
+    const compatible = !definition?.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
     return (
-      <div className={`equipment-slot hero-slot ${slot}`} key={slot}>
+      <div className={`equipment-slot hero-slot ${slot} ${instanceId && !compatible ? "inactive" : ""}`} key={slot}>
         <span className="slot-name">{slot.toUpperCase()}</span>
         <span className={`item-name ${definition?.rarity ?? "empty"}`}>{definition?.name ?? "Emplacement vide"}</span>
+        {instanceId && <span className="slot-status">{compatible ? "ÉQUIPÉ" : "INACTIF"}</span>}
         {instanceId && <button className="small-action" onClick={() => onUnequip(slot)}>Retirer</button>}
       </div>
     );
@@ -841,8 +857,8 @@ export default function App() {
             <span><small>ATTAQUE</small><strong>+{formatBigValue(equipmentBonuses.attackDamage)}</strong></span>
             <span><small>VIE</small><strong>+{formatBigValue(equipmentBonuses.maxHealth)}</strong></span>
             <span><small>VITESSE</small><strong>+{formatBigValue(equipmentBonuses.attackSpeed)}</strong></span>
-            <span><small>QUANTITÉ D'INVOCATIONS</small><strong>×{equipmentSummonBonuses.countMultiplier} · +{equipmentSummonBonuses.additionalCount}</strong></span>
-            <span><small>STATISTIQUES DES INVOCATIONS</small><strong>PV ×{formatBigValue(equipmentSummonBonuses.healthMultiplier)} · DÉG ×{formatBigValue(equipmentSummonBonuses.damageMultiplier)} · DÉF ×{formatBigValue(equipmentSummonBonuses.defenseMultiplier)} · APS ×{equipmentSummonBonuses.attackSpeedMultiplier.toFixed(2)}</strong></span>
+            <span><small>QUANTITÉ D'INVOCATIONS</small><strong>×{summonBonuses.countMultiplier} · +{summonBonuses.additionalCount}</strong></span>
+            <span><small>STATISTIQUES DES INVOCATIONS</small><strong>PV ×{formatBigValue(summonBonuses.healthMultiplier)} · DÉG ×{formatBigValue(summonBonuses.damageMultiplier)} · DÉF ×{formatBigValue(summonBonuses.defenseMultiplier)} · APS ×{summonBonuses.attackSpeedMultiplier.toFixed(2)}</strong></span>
           </div>
           <div className="inventory-list">
             <span className="eyebrow">OBJETS POSSÉDÉS</span>
@@ -852,8 +868,8 @@ export default function App() {
               const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
               const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
-                {equipped ? <span className="equipped-label">ÉQUIPÉ</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
+                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
+                {equipped ? <span className="equipped-label">{compatible ? "ÉQUIPÉ" : "ÉQUIPÉ · INACTIF"}</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
               </div>;
             })}
           </div>

@@ -28,6 +28,7 @@ export interface RolledItemAffix {
   name: string;
   stat: EquipmentStat;
   value: BigValue;
+  exactIntegerValue?: string;
 }
 export interface AffixDefinition {
   id: string;
@@ -74,6 +75,13 @@ export function addOwnedItem(
     if (!affix.id.trim() || !affix.name.trim() || affixIds.has(affix.id)) throw new Error("Item affix IDs and names must be unique and non-empty");
     if (!["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(affix.stat)) throw new Error("Unknown affix stat: " + affix.stat);
     if (compareBigValues(affix.value, BIG_ZERO) < 0) throw new RangeError("Item affix values cannot be negative");
+    if (affix.exactIntegerValue !== undefined) {
+      if (affix.stat !== "summonAdditionalCount" && affix.stat !== "summonCountMultiplier") {
+        throw new Error("Exact integer values are only valid for summon count affixes");
+      }
+      const pattern = affix.stat === "summonAdditionalCount" ? /^(0|[1-9]\d*)$/ : /^[1-9]\d*$/;
+      if (!pattern.test(affix.exactIntegerValue)) throw new RangeError("Exact summon affix value is invalid");
+    }
     affixIds.add(affix.id);
   }
   return { ...state, items: [...state.items, { ...item, affixes: item.affixes ? [...item.affixes] : undefined }] };
@@ -119,7 +127,8 @@ export function removeOwnedItem(state: EquipmentState, instanceId: string): Equi
 
 export function getEquipmentBonuses(
   state: EquipmentState,
-  catalog: readonly EquipmentDefinition[]
+  catalog: readonly EquipmentDefinition[],
+  activeClassIds?: readonly ClassId[]
 ): CharacterStats {
   let attackDamage = BIG_ZERO;
   let maxHealth = BIG_ZERO;
@@ -131,6 +140,8 @@ export function getEquipmentBonuses(
     if (!owned) throw new Error("Equipped item is missing from inventory: " + instanceId);
     const definition = catalog.find(item => item.id === owned.definitionId);
     if (!definition) throw new Error("Unknown equipped item definition: " + owned.definitionId);
+    if (activeClassIds && definition.classRestrictions?.length &&
+        !definition.classRestrictions.some(classId => activeClassIds.includes(classId))) continue;
     attackDamage = addBigValues(attackDamage, definition.statModifiers.attackDamage ?? BIG_ZERO);
     maxHealth = addBigValues(maxHealth, definition.statModifiers.maxHealth ?? BIG_ZERO);
     attackSpeed = addBigValues(attackSpeed, definition.statModifiers.attackSpeed ?? BIG_ZERO);
@@ -145,7 +156,7 @@ export function getEquipmentBonuses(
 }
 
 
-function countAffixValueToIntegerString(value: BigValue, label: string, allowZero: boolean): string {
+export function countAffixValueToIntegerString(value: BigValue, label: string, allowZero: boolean): string {
   if (!Number.isFinite(value.mantissa) || !Number.isSafeInteger(value.exponent) || value.mantissa < 0) {
     throw new RangeError(label + " must be a non-negative finite integer");
   }
@@ -182,13 +193,13 @@ export function getEquipmentSummonModifiers(
   activeClassIds?: readonly ClassId[]
 ): SummonScalingModifiers {
   const result = { ...DEFAULT_SUMMON_SCALING };
-  const apply = (stat: EquipmentStat, value: BigValue): void => {
+  const apply = (stat: EquipmentStat, value: BigValue, exactIntegerValue?: string): void => {
     switch (stat) {
       case "summonAdditionalCount":
-        result.additionalCount = (BigInt(result.additionalCount) + BigInt(countAffixValueToIntegerString(value, stat, true))).toString();
+        result.additionalCount = (BigInt(result.additionalCount) + BigInt(exactIntegerValue ?? countAffixValueToIntegerString(value, stat, true))).toString();
         break;
       case "summonCountMultiplier":
-        result.countMultiplier = (BigInt(result.countMultiplier) * BigInt(countAffixValueToIntegerString(value, stat, false))).toString();
+        result.countMultiplier = (BigInt(result.countMultiplier) * BigInt(exactIntegerValue ?? countAffixValueToIntegerString(value, stat, false))).toString();
         break;
       case "summonHealthMultiplier":
         if (compareBigValues(value, BIG_ZERO) <= 0) throw new RangeError(stat + " must be positive");
@@ -222,7 +233,7 @@ export function getEquipmentSummonModifiers(
     for (const [stat, value] of Object.entries(definition.statModifiers) as [EquipmentStat, BigValue][]) {
       if (value) apply(stat, value);
     }
-    for (const affix of owned.affixes ?? []) apply(affix.stat, affix.value);
+    for (const affix of owned.affixes ?? []) apply(affix.stat, affix.value, affix.exactIntegerValue);
   }
   return result;
 }

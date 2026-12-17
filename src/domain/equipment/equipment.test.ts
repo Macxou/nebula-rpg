@@ -49,6 +49,13 @@ describe("inventory and equipment", () => {
     expect(stats.attackSpeed).toEqual(bigValue("1.30"));
   });
 
+  it("disables class-restricted base stats after switching to an incompatible class", () => {
+    let state = addOwnedItem(createEquipmentState(), { instanceId: "focus-1", definitionId: "arcanist-astral-focus" }, equipmentCatalog);
+    state = equipItem(state, "focus-1", ["arcanist"], equipmentCatalog);
+    expect(getEquipmentBonuses(state, equipmentCatalog, ["arcanist"]).attackDamage).toEqual(bigValue(8));
+    expect(getEquipmentBonuses(state, equipmentCatalog, ["guardian"]).attackDamage).toEqual(bigValue(0));
+  });
+
   it("adds rolled affixes to the equipment stat totals", () => {
     let state = addOwnedItem(createEquipmentState(), {
       instanceId: "affixed-ring",
@@ -93,6 +100,21 @@ describe("inventory and equipment", () => {
     const modifiers = getEquipmentSummonModifiers(state, equipmentCatalog, ["guardian"]);
     expect(modifiers.countMultiplier).toBe("1");
     expect(modifiers.damageMultiplier).toEqual(bigValue(1));
+  });
+
+  it("preserves exact summon count affixes beyond Number precision", () => {
+    let state = addOwnedItem(createEquipmentState(), {
+      instanceId: "huge-drone-controller",
+      definitionId: "technomancer-drone-controller",
+      affixes: [{
+        id: "huge-count", name: "Essaim colossal", stat: "summonAdditionalCount",
+        value: bigValue("100000000000000000000"),
+        exactIntegerValue: "100000000000000000000"
+      }]
+    }, equipmentCatalog);
+    state = equipItem(state, "huge-drone-controller", ["technomancer"], equipmentCatalog);
+    const modifiers = getEquipmentSummonModifiers(state, equipmentCatalog, ["technomancer"]);
+    expect(modifiers.additionalCount).toBe("100000000000000000000");
   });
 
   it("rejects fractional summon count affixes", () => {
