@@ -29,3 +29,17 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .skill-slot-select option{background:#17182c;color:#eee9ff}
 .skill-slot-description{font-size:9px;color:#85819f}
 .bottom-nav{grid-template-columns:repeat(5,1fr)}
+
+.zone-list{display:flex;flex-direction:column;gap:11px;margin-top:14px}
+.zone-card{padding:13px;border:1px solid #373250;border-radius:12px;background:#111426}
+.zone-card.active{border-color:#8063c9;box-shadow:inset 0 0 0 1px #8063c944}
+.zone-card.locked{opacity:.55}
+.zone-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.zone-card h3{font-size:13px;margin:6px 0 0;color:#eee9ff}
+.zone-card p{font-size:10px;line-height:1.55;color:#aaa6c7;margin:10px 0}
+.zone-state{font-size:7px;letter-spacing:1px;color:#b9a2f5}
+.zone-enemies{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.enemy-chip{font-size:8px;padding:5px 7px;border-radius:6px;background:#29253d;color:#c9c3df}
+.enemy-chip.elite{color:#e0adff;background:#352546}
+.enemy-chip.boss{color:#f2c77b;background:#3a3023}
+.zone-action{width:100%;margin-top:5px;padding:8px}

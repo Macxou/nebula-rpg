@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
 import { createCombatState, type CombatState } from "./domain/combat/combat";
+import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, type WorldState } from "./domain/world/world";
+import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
 import { arcanistSkills } from "./content/classes/arcanist";
 import { bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
@@ -46,8 +48,11 @@ interface PreviousGameSaveState {
   inventory: EquipmentState;
   loot: LootState;
 }
-interface GameSaveState extends PreviousGameSaveState {
+interface SkillGameSaveState extends PreviousGameSaveState {
   skillCombat: SkillCombatState;
+}
+interface GameSaveState extends SkillGameSaveState {
+  world: WorldState;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -140,9 +145,21 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     Number.isSafeInteger(value.skillCastCount) && (value.skillCastCount as number) >= 0 &&
     typeof value.started === "boolean";
 }
-function isGameSaveState(value: unknown): value is GameSaveState {
+function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   if (!isPreviousGameSaveState(value)) return false;
   return isSkillCombatState((value as unknown as Record<string, unknown>).skillCombat);
+}
+function isWorldState(value: unknown): value is WorldState {
+  return isRecord(value) &&
+    typeof value.activeZoneId === "string" &&
+    Number.isSafeInteger(value.encounterIndex) && (value.encounterIndex as number) >= 0 &&
+    Array.isArray(value.unlockedZoneIds) &&
+    value.unlockedZoneIds.every(id => typeof id === "string") &&
+    value.unlockedZoneIds.includes(value.activeZoneId);
+}
+function isGameSaveState(value: unknown): value is GameSaveState {
+  if (!isSkillGameSaveState(value)) return false;
+  return isWorldState((value as unknown as Record<string, unknown>).world);
 }
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {
@@ -157,26 +174,34 @@ function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
-type Screen = "combat" | "inventory" | "loot" | "skills";
+type Screen = "combat" | "inventory" | "loot" | "skills" | "world";
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
   const repository = useRef<SaveRepository<unknown> | null>(null);
-  const latestCombat = useRef<CombatState>(createCombatState());
+  const [worldState, setWorldState] = useState<WorldState>(() => createWorldState(zoneCatalog));
+  const initialEnemy = getCurrentEnemy(worldState, zoneCatalog, enemyCatalog);
+  const latestWorldState = useRef<WorldState>(worldState);
+  const latestEnemy = useRef(initialEnemy);
+  const latestCombat = useRef<CombatState>(createCombatState({ health: initialEnemy.health, damage: initialEnemy.damage }));
   const latestCharacter = useRef<CharacterState>(createCharacterState());
   const latestInventory = useRef<EquipmentState>(createStarterEquipmentState());
   const latestLoot = useRef<LootState>(createLootState());
-  const latestSkillCombat = useRef<SkillCombatState>(createSkillCombatState());
+  const latestSkillCombat = useRef<SkillCombatState>(createSkillCombatState(initialEnemy.attacksPerSecond));
   const latestSkillLoadout = useRef<{ skillId: string; priority: number; enabled: boolean }[]>([]);
-  const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState(), createStarterEquipmentState(), ["arcanist"]));
+  const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState({ health: initialEnemy.health, damage: initialEnemy.damage }), createStarterEquipmentState(), ["arcanist"]));
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
   const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
   const [loot, setLoot] = useState<LootState>(() => createLootState());
-  const [skillCombat, setSkillCombat] = useState<SkillCombatState>(() => createSkillCombatState());
+  const [skillCombat, setSkillCombat] = useState<SkillCombatState>(() => createSkillCombatState(initialEnemy.attacksPerSecond));
   const [screen, setScreen] = useState<Screen>("combat");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
+  const activeEnemy = getCurrentEnemy(worldState, zoneCatalog, enemyCatalog);
+  const activeZone = zoneCatalog.find(zone => zone.id === worldState.activeZoneId)!;
+  latestWorldState.current = worldState;
+  latestEnemy.current = activeEnemy;
   const activeBuild = character.builds[character.activeBuildId];
   const activeClassIds = activeBuild?.classIds ?? ["arcanist"];
   const defaultSkillSlots = activeClassIds.includes("arcanist")
@@ -197,6 +222,31 @@ export default function App() {
     const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, arcanistSkills);
     latestCharacter.current = nextCharacter;
     setCharacter(nextCharacter);
+  }
+
+  function startEncounter(nextWorld: WorldState) {
+    const nextEnemy = getCurrentEnemy(nextWorld, zoneCatalog, enemyCatalog);
+    latestWorldState.current = nextWorld;
+    latestEnemy.current = nextEnemy;
+    setWorldState(nextWorld);
+    const nextCombat = applyEquipmentStatsToCombat(
+      createCombatState({ health: nextEnemy.health, damage: nextEnemy.damage }),
+      inventory,
+      activeClassIds
+    );
+    latestCombat.current = nextCombat;
+    latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond);
+    setCombat(nextCombat);
+    setSkillCombat(latestSkillCombat.current);
+    setScreen("combat");
+  }
+
+  function onSelectZone(zoneId: string) {
+    startEncounter(selectZone(worldState, zoneId, character.level, zoneCatalog));
+  }
+
+  function onNextEncounter() {
+    startEncounter(advanceWorldEncounter(worldState, zoneCatalog));
   }
 
   function updateEquipment(nextInventory: EquipmentState) {
@@ -293,7 +343,23 @@ export default function App() {
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = createSkillCombatState();
         setSkillCombat(latestSkillCombat.current);
-      } else if (envelope?.schemaVersion === 5 && isGameSaveState(envelope.state)) {
+      } else if (envelope?.schemaVersion === 5 && isSkillGameSaveState(envelope.state)) {
+        const restoredCharacter = {
+          ...envelope.state.character,
+          level: levelForExperience(envelope.state.character.experience)
+        };
+        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
+        setCharacter(restoredCharacter);
+        setInventory(envelope.state.inventory);
+        setLoot(envelope.state.loot);
+        setSkillCombat(envelope.state.skillCombat);
+        latestCombat.current = restoredCombat;
+        latestCharacter.current = restoredCharacter;
+        latestInventory.current = envelope.state.inventory;
+        latestLoot.current = envelope.state.loot;
+        latestSkillCombat.current = envelope.state.skillCombat;
+      } else if (envelope?.schemaVersion === 6 && isGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -310,6 +376,13 @@ export default function App() {
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
       }
+      const restoredWorld = envelope?.schemaVersion === 6 && isGameSaveState(envelope.state)
+        ? envelope.state.world
+        : createWorldState(zoneCatalog);
+      const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
+      latestWorldState.current = unlockedWorld;
+      latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
+      setWorldState(unlockedWorld);
       setSaveStatus("saved");
       setIsLoaded(true);
     }).catch(() => {
@@ -326,6 +399,7 @@ export default function App() {
   useEffect(() => { latestInventory.current = inventory; }, [inventory]);
   useEffect(() => { latestLoot.current = loot; }, [loot]);
   useEffect(() => { latestSkillCombat.current = skillCombat; }, [skillCombat]);
+  useEffect(() => { latestWorldState.current = worldState; }, [worldState]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -340,8 +414,9 @@ export default function App() {
           character: latestCharacter.current,
           inventory: latestInventory.current,
           loot: latestLoot.current,
-          skillCombat: latestSkillCombat.current
-        }, 5);
+          skillCombat: latestSkillCombat.current,
+          world: latestWorldState.current
+        }, 6);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -389,7 +464,8 @@ export default function App() {
         setSkillCombat(result.skills);
         const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
         if (defeatedEvents.length > 0) {
-          const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents);
+          const defeatedEnemy = latestEnemy.current;
+          const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents, defeatedEnemy.experienceReward);
           latestCharacter.current = rewardedCharacter;
           setCharacter(rewardedCharacter);
           for (const event of defeatedEvents) {
@@ -397,7 +473,7 @@ export default function App() {
               latestLoot.current,
               latestInventory.current,
               starterLootTable,
-              "forgotten-sentinel",
+              defeatedEnemy.id,
               event.id + latestLoot.current.nextDropSequence,
               equipmentCatalog
             );
@@ -406,6 +482,11 @@ export default function App() {
           }
           setLoot(latestLoot.current);
           setInventory(latestInventory.current);
+          const unlockedWorld = unlockAvailableZones(latestWorldState.current, rewardedCharacter.level, zoneCatalog);
+          if (unlockedWorld.unlockedZoneIds.length !== latestWorldState.current.unlockedZoneIds.length) {
+            latestWorldState.current = unlockedWorld;
+            setWorldState(unlockedWorld);
+          }
         }
       }
       frame = requestAnimationFrame(tick);
@@ -448,20 +529,14 @@ export default function App() {
       </section>
       {screen === "combat" ? (
         <section className="combat-card">
-          <div className="section-heading"><div><span className="eyebrow">ZONE 01 · FAILLE</span><h2>Sanctuaire oublié</h2></div><span className="live"><i /> AUTO</span></div>
+          <div className="section-heading"><div><span className="eyebrow">ZONE · NIVEAU REQUIS {activeZone.requiredLevel}</span><h2>{activeZone.name}</h2></div><span className="live"><i /> AUTO</span></div>
           <div className="arena" ref={arenaHost} />
-          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : skillCombat.playerDefeated ? "Héros vaincu" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
+          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · {activeEnemy.rarity.toUpperCase()} · NIVEAU {activeEnemy.level}</span><strong>{combat.defeated ? activeEnemy.name + " vaincu" : skillCombat.playerDefeated ? "Héros vaincu" : activeEnemy.name}</strong></div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
           <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(combat.defeated || skillCombat.playerDefeated) && <button className="next" onClick={() => {
-            const nextCombat = createCombatState();
-            latestCombat.current = applyEquipmentStatsToCombat(nextCombat, inventory, activeClassIds);
-            latestSkillCombat.current = createSkillCombatState();
-            setCombat(latestCombat.current);
-            setSkillCombat(latestSkillCombat.current);
-          }}>{combat.defeated ? "Nouvel affrontement" : "Recommencer"} <span>↗</span></button>}
+          {(combat.defeated || skillCombat.playerDefeated) && <button className="next" onClick={() => combat.defeated ? onNextEncounter() : startEncounter(worldState)}>{combat.defeated ? "Ennemi suivant" : "Recommencer"} <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
         <section className="inventory-card">
@@ -516,7 +591,7 @@ export default function App() {
             })}
           </div>
         </section>
-      ) : (
+      ) : screen === "skills" ? (
         <section className="inventory-card">
           <div className="section-heading"><div><span className="eyebrow">CONFIGURATION AUTOMATIQUE</span><h2>Compétences</h2></div><span className="inventory-count">6 EMPLACEMENTS</span></div>
           <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; les coûts en énergie et les cooldowns restent actifs.</p>
@@ -537,12 +612,32 @@ export default function App() {
             })}
           </div>
         </section>
+      ) : (
+        <section className="inventory-card world-screen">
+          <div className="section-heading"><div><span className="eyebrow">EXPLORATION</span><h2>Monde connu</h2></div><span className="inventory-count">{worldState.unlockedZoneIds.length}/{zoneCatalog.length} ZONES</span></div>
+          <p className="skill-config-intro">Les zones se débloquent avec le niveau partagé du héros. Chaque zone contient une suite d'ennemis et un boss.</p>
+          <div className="zone-list">
+            {zoneCatalog.map(zone => {
+              const unlocked = worldState.unlockedZoneIds.includes(zone.id);
+              const active = worldState.activeZoneId === zone.id;
+              return <article className={`zone-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} key={zone.id}>
+                <div className="zone-card-heading"><div><span className="eyebrow">ZONE · NIVEAU {zone.requiredLevel}+</span><h3>{zone.name}</h3></div><span className="zone-state">{active ? "ACTIVE" : unlocked ? "DÉBLOQUÉE" : "VERROUILLÉE"}</span></div>
+                <p>{zone.description}</p>
+                <div className="zone-enemies">{zone.enemyIds.map(enemyId => {
+                  const enemy = enemyCatalog.find(item => item.id === enemyId)!;
+                  return <span key={enemy.id} className={`enemy-chip ${enemy.rarity}`}>{enemy.name}</span>;
+                })}</div>
+                <button className="small-action zone-action" disabled={!unlocked || active} onClick={() => onSelectZone(zone.id)}>{active ? "Zone actuelle" : unlocked ? "Explorer cette zone" : "Niveau " + zone.requiredLevel + " requis"}</button>
+              </article>;
+            })}
+          </div>
+        </section>
       )}
       <nav className="bottom-nav">
         <button className={screen === "combat" ? "selected" : ""} onClick={() => setScreen("combat")}><b>✧</b>Combat</button>
         <button className={screen === "inventory" ? "selected" : ""} onClick={() => setScreen("inventory")}><b>♙</b>Héros</button>
         <button className={screen === "skills" ? "selected" : ""} onClick={() => setScreen("skills")}><b>✧</b>Compétences</button>
-        <button className={screen === "loot" ? "selected" : ""} onClick={() => setScreen("loot")}><b>◈</b>Butin</button><button disabled><b>⌘</b>Monde</button>
+        <button className={screen === "loot" ? "selected" : ""} onClick={() => setScreen("loot")}><b>◈</b>Butin</button><button className={screen === "world" ? "selected" : ""} onClick={() => setScreen("world")}><b>⌘</b>Monde</button>
       </nav>
     </main>
   );
