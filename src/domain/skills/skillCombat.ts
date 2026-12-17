@@ -27,6 +27,8 @@ export interface SkillCombatState {
   nextReadyAtBySkill: Record<string, number>;
   shield: BigValue;
   shieldExpiresAtMs: number;
+  enemyDamageMultiplier?: number;
+  enemyDamageReductionExpiresAtMs?: number;
   enemyAttacksPerSecond: number;
   nextEnemyAttackAtMs: number;
   playerDefeated: boolean;
@@ -47,6 +49,8 @@ export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillComb
     nextReadyAtBySkill: {},
     shield: BIG_ZERO,
     shieldExpiresAtMs: 0,
+    enemyDamageMultiplier: 1,
+    enemyDamageReductionExpiresAtMs: 0,
     enemyAttacksPerSecond,
     nextEnemyAttackAtMs: 1000 / enemyAttacksPerSecond,
     playerDefeated: false,
@@ -119,7 +123,12 @@ export function advanceCombatWithSkills(
   }
 
   let combat = { ...initialCombat };
-  let skills = { ...initialSkills, nextReadyAtBySkill: { ...initialSkills.nextReadyAtBySkill } };
+  let skills = {
+    ...initialSkills,
+    nextReadyAtBySkill: { ...initialSkills.nextReadyAtBySkill },
+    enemyDamageMultiplier: initialSkills.enemyDamageMultiplier ?? 1,
+    enemyDamageReductionExpiresAtMs: initialSkills.enemyDamageReductionExpiresAtMs ?? 0
+  };
   const events: CombatEvent[] = [];
   const targetElapsedMs = combat.elapsedMs + elapsedMs;
   if (!Number.isFinite(targetElapsedMs)) throw new RangeError("Combat elapsed time overflow");
@@ -155,14 +164,37 @@ export function advanceCombatWithSkills(
         atMs: combat.elapsedMs,
         skillId: decision.skill.id
       });
-    } else {
+    } else if (decision.skill.effect.kind === "shield") {
       const activeShield = combat.elapsedMs >= skills.shieldExpiresAtMs ? BIG_ZERO : skills.shield;
       const expiresAt = combat.elapsedMs + decision.skill.effect.durationMs;
-      if (!Number.isFinite(expiresAt)) throw new RangeError("Shield expiry timestamp overflow");
+      if (!Number.isFinite(expiresAt) || decision.skill.effect.durationMs <= 0) throw new RangeError("Shield duration must be positive and finite");
       skills = {
         ...skills,
         shield: addBigValues(activeShield, multiplyBigValues(decision.skill.effect.amount, bigValue(modifiers.shieldStrengthMultiplier))),
         shieldExpiresAtMs: Math.max(skills.shieldExpiresAtMs, expiresAt)
+      };
+      skills = emit(skills, events, {
+        type: "skill-cast",
+        damage: BIG_ZERO,
+        atMs: combat.elapsedMs,
+        skillId: decision.skill.id
+      });
+    } else {
+      const { enemyDamageMultiplier, durationMs } = decision.skill.effect;
+      if (!Number.isFinite(enemyDamageMultiplier) || enemyDamageMultiplier <= 0 || enemyDamageMultiplier >= 1) {
+        throw new RangeError("Weakness multiplier must be greater than zero and below one");
+      }
+      const expiresAt = combat.elapsedMs + durationMs;
+      if (!Number.isFinite(durationMs) || durationMs <= 0 || !Number.isFinite(expiresAt)) {
+        throw new RangeError("Weakness duration must be positive and finite");
+      }
+      const existingMultiplier = combat.elapsedMs < (skills.enemyDamageReductionExpiresAtMs ?? 0)
+        ? (skills.enemyDamageMultiplier ?? 1)
+        : 1;
+      skills = {
+        ...skills,
+        enemyDamageMultiplier: Math.min(existingMultiplier, enemyDamageMultiplier),
+        enemyDamageReductionExpiresAtMs: Math.max(skills.enemyDamageReductionExpiresAtMs ?? 0, expiresAt)
       };
       skills = emit(skills, events, {
         type: "skill-cast",
@@ -202,7 +234,14 @@ export function advanceCombatWithSkills(
       if (combat.elapsedMs >= skills.shieldExpiresAtMs) {
         skills = { ...skills, shield: BIG_ZERO };
       }
-      const effectiveEnemyDamage = multiplyBigValues(combat.enemyDamage, bigValue(modifiers.enemyDamageMultiplier));
+      const activeWeaknessMultiplier = combat.elapsedMs < (skills.enemyDamageReductionExpiresAtMs ?? 0)
+        ? (skills.enemyDamageMultiplier ?? 1)
+        : 1;
+      const combinedEnemyDamageMultiplier = modifiers.enemyDamageMultiplier * activeWeaknessMultiplier;
+      if (!Number.isFinite(combinedEnemyDamageMultiplier) || combinedEnemyDamageMultiplier <= 0) {
+        throw new RangeError("Combined enemy damage multiplier must be positive and finite");
+      }
+      const effectiveEnemyDamage = multiplyBigValues(combat.enemyDamage, bigValue(combinedEnemyDamageMultiplier));
       const absorbed = compareBigValues(skills.shield, effectiveEnemyDamage) >= 0
         ? effectiveEnemyDamage
         : skills.shield;

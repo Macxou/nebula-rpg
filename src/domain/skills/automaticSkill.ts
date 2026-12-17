@@ -7,12 +7,14 @@ export type SkillCondition =
 
 export type SkillEffect =
   | { kind: "damage"; baseDamage: BigValue }
-  | { kind: "shield"; amount: BigValue; durationMs: number };
+  | { kind: "shield"; amount: BigValue; durationMs: number }
+  | { kind: "weakness"; enemyDamageMultiplier: number; durationMs: number };
 
 export interface SkillDefinition {
   id: string;
   name?: string;
   classId: string;
+  specializationId?: string;
   cooldownMs: number;
   resourceCost: BigValue;
   condition: SkillCondition;

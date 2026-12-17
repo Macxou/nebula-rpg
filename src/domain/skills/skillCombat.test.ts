@@ -12,6 +12,29 @@ const defaultLoadout: SkillLoadoutEntry[] = [
 ];
 
 describe("automatic skill combat integration", () => {
+  it("applies temporary weakness to enemy attacks and expires it", () => {
+    const weaknessSkill = {
+      id: "temporal-bind",
+      classId: "arcanist",
+      cooldownMs: 10000,
+      resourceCost: bigValue(10),
+      condition: { kind: "always" as const },
+      effect: { kind: "weakness" as const, enemyDamageMultiplier: 0.5, durationMs: 2000 }
+    };
+    const result = advanceCombatWithSkills(
+      createCombatState(),
+      createSkillCombatState(),
+      3500,
+      [{ skillId: "temporal-bind", priority: 0, enabled: true }],
+      [weaknessSkill]
+    );
+    const enemyHits = result.events.filter(event => event.type === "enemy-hit");
+    expect(enemyHits).toHaveLength(2);
+    expect(enemyHits[0]?.damage).toEqual(bigValue(5));
+    expect(enemyHits[1]?.damage).toEqual(bigValue(10));
+  });
+
+
   it("applies Destruction's skill damage multiplier", () => {
     const loadout = [{ skillId: "astral-projectile", priority: 0, enabled: true }];
     const modifiers = { skillDamageMultiplier: 1.2, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 };
