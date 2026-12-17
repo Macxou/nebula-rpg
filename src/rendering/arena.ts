@@ -99,9 +99,10 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     graphics.clear();
+    this.drawBackdrop(graphics, centerX, floorY, time);
     this.drawFloor(graphics, centerX, floorY);
     this.drawSummons(graphics, heroX, floorY, time);
-    this.drawHero(graphics, heroX, floorY - 5 + bob, heroColor, time);
+    this.drawHero(graphics, heroX, floorY - 5 + bob, this.viewState.heroClassId, time);
     this.drawEnemy(graphics, enemyX, floorY - 10 - bob * 0.6, time);
     this.drawHealthBar(graphics, heroX - 30, floorY + 47, 60, this.viewState.heroHealthRatio, heroColor);
     this.drawHealthBar(graphics, enemyX - 30, floorY + 47, 60, this.viewState.enemyHealthRatio, 0xf078a8);
@@ -140,47 +141,176 @@ export class ArenaScene extends Phaser.Scene {
       g.lineBetween(x + offset, y - 78 + Math.abs(i) * 19.5, x + offset, y + 78 - Math.abs(i) * 19.5);
       g.lineBetween(x - 164 + Math.abs(i) * 41, y + i * 19.5, x + 164 - Math.abs(i) * 41, y + i * 19.5);
     }
+    g.lineStyle(2, 0x7860b3, 0.35);
+    g.strokeEllipse(x, y + 6, 278, 84);
+    g.lineStyle(1, 0x5e718f, 0.45);
+    g.strokeEllipse(x, y + 6, 218, 64);
     g.fillStyle(0x69769b, 0.08);
     g.fillEllipse(x, y + 7, 236, 48);
+    g.fillStyle(0x9b6cff, 0.45);
+    g.fillPoints([
+      new Phaser.Geom.Point(x, y - 74),
+      new Phaser.Geom.Point(x + 5, y - 67),
+      new Phaser.Geom.Point(x, y - 60),
+      new Phaser.Geom.Point(x - 5, y - 67)
+    ], true);
+    g.fillPoints([
+      new Phaser.Geom.Point(x, y + 61),
+      new Phaser.Geom.Point(x + 4, y + 67),
+      new Phaser.Geom.Point(x, y + 73),
+      new Phaser.Geom.Point(x - 4, y + 67)
+    ], true);
   }
 
-  private drawHero(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, time: number): void {
+  private drawBackdrop(g: Phaser.GameObjects.Graphics, x: number, y: number, time: number): void {
+    g.fillStyle(0x080d1a, 0.28);
+    g.fillRect(0, 0, this.scale.width, this.scale.height);
+    const stars = [
+      [-154, -73, 1.4], [-112, -103, 1], [-58, -83, 1.2], [12, -96, 1.1],
+      [68, -72, 1.5], [128, -105, 1], [160, -56, 1.2], [-178, -24, 1],
+      [-128, 9, 1.1], [142, 4, 1], [102, -32, 1.2], [-42, -112, 1]
+    ];
+    for (const [dx, dy, radius] of stars) {
+      const alpha = 0.2 + (Math.sin(time / 650 + dx) + 1) * 0.13;
+      g.fillStyle(0xb9a7ef, alpha);
+      g.fillCircle(x + dx, y + dy, radius);
+    }
+
+    for (const offset of [-151, 151]) {
+      const px = x + offset;
+      const py = y - 26;
+      g.fillStyle(0x111a2e, 0.95);
+      g.fillPoints([
+        new Phaser.Geom.Point(px - 12, py - 48),
+        new Phaser.Geom.Point(px + 12, py - 48),
+        new Phaser.Geom.Point(px + 9, py + 28),
+        new Phaser.Geom.Point(px - 9, py + 28)
+      ], true);
+      g.fillStyle(0x26324d, 1);
+      g.fillPoints([
+        new Phaser.Geom.Point(px - 16, py - 50),
+        new Phaser.Geom.Point(px, py - 61),
+        new Phaser.Geom.Point(px + 16, py - 50),
+        new Phaser.Geom.Point(px + 11, py - 43),
+        new Phaser.Geom.Point(px - 11, py - 43)
+      ], true);
+      g.lineStyle(2, 0x5f4e91, 0.7);
+      g.lineBetween(px, py - 38, px, py + 17);
+      g.fillStyle(0x9b6cff, 0.13 + (Math.sin(time / 500 + offset) + 1) * 0.04);
+      g.fillCircle(px, py - 12, 12);
+      g.fillStyle(0x9b6cff, 0.8);
+      g.fillPoints([
+        new Phaser.Geom.Point(px, py - 21),
+        new Phaser.Geom.Point(px + 5, py - 12),
+        new Phaser.Geom.Point(px, py - 3),
+        new Phaser.Geom.Point(px - 5, py - 12)
+      ], true);
+    }
+  }
+
+  private drawHero(g: Phaser.GameObjects.Graphics, x: number, y: number, classId: ClassId, time: number): void {
+    const color = CLASS_COLORS[classId] ?? CLASS_COLORS.arcanist;
     const glow = 0.12 + (Math.sin(time / 420) + 1) * 0.04;
     g.fillStyle(color, glow);
-    g.fillCircle(x, y - 13, 35);
-    g.fillStyle(0x050914, 0.55);
-    g.fillEllipse(x, y + 22, 42, 13);
+    g.fillCircle(x, y - 13, 37);
+    g.fillStyle(0x050914, 0.58);
+    g.fillEllipse(x, y + 24, 48, 14);
+
     g.fillStyle(0x202c48, 1);
     g.fillPoints([
-      new Phaser.Geom.Point(x - 14, y - 2),
-      new Phaser.Geom.Point(x + 14, y - 2),
-      new Phaser.Geom.Point(x + 10, y + 18),
-      new Phaser.Geom.Point(x - 10, y + 18)
+      new Phaser.Geom.Point(x - 13, y + 4),
+      new Phaser.Geom.Point(x + 13, y + 4),
+      new Phaser.Geom.Point(x + 10, y + 20),
+      new Phaser.Geom.Point(x - 10, y + 20)
     ], true);
-    g.fillStyle(color, 1);
-    g.fillPoints([
-      new Phaser.Geom.Point(x - 15, y - 5),
-      new Phaser.Geom.Point(x, y - 13),
-      new Phaser.Geom.Point(x + 15, y - 5),
-      new Phaser.Geom.Point(x + 10, y + 13),
-      new Phaser.Geom.Point(x - 10, y + 13)
-    ], true);
-    g.lineStyle(4, 0xc5c8dc, 0.9);
-    g.lineBetween(x - 12, y - 3, x - 20, y + 10);
-    g.lineBetween(x + 12, y - 3, x + 20, y + 10);
     g.lineStyle(5, 0x252b42, 1);
-    g.lineBetween(x - 6, y + 14, x - 10, y + 27);
-    g.lineBetween(x + 6, y + 14, x + 10, y + 27);
+    g.lineBetween(x - 6, y + 16, x - 10, y + 29);
+    g.lineBetween(x + 6, y + 16, x + 10, y + 29);
+
+    if (classId === "arcanist") {
+      g.fillStyle(0x30264d, 1);
+      g.fillPoints([
+        new Phaser.Geom.Point(x - 17, y - 7),
+        new Phaser.Geom.Point(x, y - 15),
+        new Phaser.Geom.Point(x + 17, y - 7),
+        new Phaser.Geom.Point(x + 13, y + 18),
+        new Phaser.Geom.Point(x - 13, y + 18)
+      ], true);
+      g.lineStyle(4, 0xc5c8dc, 0.9);
+      g.lineBetween(x - 14, y - 3, x - 22, y + 11);
+      g.lineStyle(3, 0x8c79b9, 1);
+      g.lineBetween(x + 23, y - 37, x + 20, y + 23);
+      g.fillStyle(0xbca4ff, 0.22 + glow);
+      g.fillCircle(x + 23, y - 39, 12);
+      g.fillStyle(0xe4d8ff, 1);
+      g.fillCircle(x + 23, y - 39, 5);
+      g.lineStyle(2, 0xd4c4ff, 0.9);
+      g.strokeCircle(x + 23, y - 39, 9);
+    } else if (classId === "technomancer") {
+      g.fillStyle(0x1d3948, 1);
+      g.fillRoundedRect(x - 15, y - 10, 30, 30, 5);
+      g.fillStyle(color, 0.9);
+      g.fillRect(x - 3, y - 6, 6, 22);
+      g.fillStyle(0x35485d, 1);
+      g.fillPoints([
+        new Phaser.Geom.Point(x - 19, y - 8),
+        new Phaser.Geom.Point(x - 10, y - 16),
+        new Phaser.Geom.Point(x - 4, y - 7),
+        new Phaser.Geom.Point(x - 10, y + 2)
+      ], true);
+      g.fillPoints([
+        new Phaser.Geom.Point(x + 19, y - 8),
+        new Phaser.Geom.Point(x + 10, y - 16),
+        new Phaser.Geom.Point(x + 4, y - 7),
+        new Phaser.Geom.Point(x + 10, y + 2)
+      ], true);
+      g.lineStyle(2, color, 0.95);
+      g.strokeRect(x - 8, y - 5, 16, 8);
+      g.fillStyle(color, 0.85);
+      g.fillCircle(x - 24, y - 18, 5);
+      g.fillCircle(x + 24, y - 18, 5);
+      g.lineStyle(1, color, 0.7);
+      g.lineBetween(x - 18, y - 15, x - 11, y - 7);
+      g.lineBetween(x + 18, y - 15, x + 11, y - 7);
+    } else {
+      g.fillStyle(0x4a3b2c, 1);
+      g.fillPoints([
+        new Phaser.Geom.Point(x - 17, y - 9),
+        new Phaser.Geom.Point(x, y - 17),
+        new Phaser.Geom.Point(x + 17, y - 9),
+        new Phaser.Geom.Point(x + 13, y + 18),
+        new Phaser.Geom.Point(x - 13, y + 18)
+      ], true);
+      g.fillStyle(0xd8b06d, 1);
+      g.fillPoints([
+        new Phaser.Geom.Point(x - 24, y - 12),
+        new Phaser.Geom.Point(x - 38, y - 5),
+        new Phaser.Geom.Point(x - 35, y + 16),
+        new Phaser.Geom.Point(x - 20, y + 19),
+        new Phaser.Geom.Point(x - 16, y - 4)
+      ], true);
+      g.lineStyle(3, 0xf2d39a, 1);
+      g.lineBetween(x + 21, y + 11, x + 31, y - 31);
+      g.lineStyle(4, 0xc8d4e5, 1);
+      g.lineBetween(x + 27, y - 25, x + 35, y - 37);
+      g.lineStyle(2, color, 1);
+      g.strokeCircle(x - 28, y + 3, 7);
+    }
+
     g.fillStyle(0xe4d8ff, 1);
-    g.fillCircle(x, y - 24, 9);
+    g.fillCircle(x, y - 25, 9);
     g.lineStyle(2, color, 1);
-    g.strokeCircle(x, y - 24, 12);
-    g.fillStyle(0x0d1324, 1);
+    g.strokeCircle(x, y - 25, 12);
+    g.fillStyle(classId === "technomancer" ? 0x152b39 : 0x0d1324, 1);
     g.fillPoints([
-      new Phaser.Geom.Point(x - 11, y - 29),
-      new Phaser.Geom.Point(x, y - 43),
-      new Phaser.Geom.Point(x + 11, y - 29)
+      new Phaser.Geom.Point(x - 11, y - 30),
+      new Phaser.Geom.Point(x, y - 44),
+      new Phaser.Geom.Point(x + 11, y - 30)
     ], true);
+    if (classId === "technomancer") {
+      g.fillStyle(0x8cf5ff, 1);
+      g.fillRoundedRect(x - 6, y - 27, 12, 3, 1);
+    }
   }
 
   private drawEnemy(g: Phaser.GameObjects.Graphics, x: number, y: number, time: number): void {
