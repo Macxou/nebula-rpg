@@ -604,6 +604,7 @@ export default function App() {
               combatModifiers: latestCombatModifiers.current,
               skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
               procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
+              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
               summonScaling: getBuildSummonScalingModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
             });
             latestCombat.current = offline.combat;
