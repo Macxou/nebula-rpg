@@ -1,5 +1,5 @@
 import { bigValue, bigValueRatioToNumber, bigValueToFiniteNumber, multiplyBigValues } from "../../domain/combat/bigValue";
-import { changeAttackSpeed, type CombatState } from "../../domain/combat/combat";
+import { changeAttackSpeed, normalizeCombatState, type PersistedCombatState } from "../../domain/combat/combat";
 import { calculateCharacterStats, type EquipmentState } from "../../domain/equipment/equipment";
 import { equipmentCatalog } from "../../content/items/catalog";
 import type { ClassId } from "../../content/classes/catalog";
@@ -12,10 +12,11 @@ const BASE_CHARACTER_STATS = {
 
 /** Applies equipment bonuses without narrowing health or damage to JS Number. */
 export function applyEquipmentStatsToCombat(
-  combat: CombatState,
+  combat: PersistedCombatState,
   equipment: EquipmentState,
   activeClassIds: readonly ClassId[]
 ): CombatState {
+  const normalizedCombat = normalizeCombatState(combat);
   const compatibleEquipment = {
     ...equipment,
     equippedBySlot: Object.fromEntries(
@@ -33,10 +34,10 @@ export function applyEquipmentStatsToCombat(
   };
   const stats = calculateCharacterStats(BASE_CHARACTER_STATS, compatibleEquipment, equipmentCatalog);
   const attacksPerSecond = bigValueToFiniteNumber(stats.attackSpeed);
-  const hpRatio = combat.playerMaxHp.mantissa > 0
-    ? bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp)
+  const hpRatio = normalizedCombat.playerMaxHp.mantissa > 0
+    ? bigValueRatioToNumber(normalizedCombat.playerHp, normalizedCombat.playerMaxHp)
     : 1;
-  const adjustedCadence = changeAttackSpeed(combat, attacksPerSecond);
+  const adjustedCadence = changeAttackSpeed(normalizedCombat, attacksPerSecond);
   return {
     ...adjustedCadence,
     playerDamage: stats.attackDamage,

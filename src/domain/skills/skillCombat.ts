@@ -2,7 +2,7 @@ import {
   BIG_ZERO, addBigValues, bigValue, compareBigValues, subtractBigValues,
   multiplyBigValues, type BigValue
 } from "../combat/bigValue";
-import { advanceCombat, type CombatEvent, type CombatState } from "../combat/combat";
+import { advanceCombat, normalizeCombatState, type CombatEvent, type PersistedCombatState, type CombatState } from "../combat/combat";
 import type { BossPhaseDefinition } from "../world/world";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 import {
@@ -45,9 +45,9 @@ export interface SkillCombatState {
   enemyAttacksPerSecond: number;
   nextEnemyAttackAtMs: number;
   playerDefeated: boolean;
-  eventSequence: number;
-  enemyAttackCount: number;
-  skillCastCount: number;
+  eventSequence: string;
+  enemyAttackCount: string;
+  skillCastCount: string;
   started: boolean;
   eventState?: CombatEventState;
   criticalChance?: number;
@@ -76,9 +76,9 @@ export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillComb
     enemyAttacksPerSecond,
     nextEnemyAttackAtMs: 1000 / enemyAttacksPerSecond,
     playerDefeated: false,
-    eventSequence: 1,
-    enemyAttackCount: 0,
-    skillCastCount: 0,
+    eventSequence: "1",
+    enemyAttackCount: "0",
+    skillCastCount: "0",
     started: false,
     criticalChance: 0.05,
     criticalMultiplier: bigValue("1.5"),
@@ -93,6 +93,24 @@ function incrementDecimalSequence(value: string): string {
   return (BigInt(value) + 1n).toString();
 }
 
+
+function normalizeDecimalCounter(value: string | number | undefined, fallback: string, allowZero: boolean): string {
+  if (value === undefined) return fallback;
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value) || value < 0 || (!allowZero && value === 0)) throw new RangeError("Combat counter must be a non-negative safe integer");
+    return BigInt(value).toString();
+  }
+  if (typeof value !== "string" || !/^[0-9]+$/.test(value)) throw new RangeError("Combat counter must be a non-negative decimal string");
+  const normalized = BigInt(value).toString();
+  if (!allowZero && normalized === "0") throw new RangeError("Combat event sequence must be positive");
+  return normalized;
+}
+
+function incrementDecimalCounter(value: string): string {
+  if (!/^[0-9]+$/.test(value)) throw new RangeError("Combat counter must be a non-negative decimal string");
+  return (BigInt(value) + 1n).toString();
+}
+
 function clampToZero(value: BigValue): BigValue {
   return compareBigValues(value, BIG_ZERO) <= 0 ? BIG_ZERO : value;
 }
@@ -102,11 +120,9 @@ function emit(
   events: CombatEvent[],
   event: Omit<CombatEvent, "id">
 ): SkillCombatState {
-  if (!Number.isSafeInteger(state.eventSequence) || state.eventSequence < 1 || state.eventSequence >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError("Combat event sequence exhausted the safe integer range");
-  }
-  events.push({ ...event, id: state.eventSequence });
-  return { ...state, eventSequence: state.eventSequence + 1 };
+  const id = normalizeDecimalCounter(state.eventSequence, "1", false);
+  events.push({ ...event, id });
+  return { ...state, eventSequence: incrementDecimalSequence(id) };
 }
 
 function updateBossPhase(combat: CombatState, skills: SkillCombatState, phases: readonly BossPhaseDefinition[]): SkillCombatState {
@@ -145,7 +161,7 @@ function regenerateResource(state: SkillCombatState, elapsedMs: number, multipli
  * Decision points are combat events, so the result does not depend on render frame rate.
  */
 export function advanceCombatWithSkills(
-  initialCombat: CombatState,
+  initialCombat: PersistedCombatState,
   initialSkills: SkillCombatState,
   elapsedMs: number,
   loadout: readonly SkillLoadoutEntry[],
@@ -176,7 +192,7 @@ export function advanceCombatWithSkills(
     throw new RangeError("Invalid skill combat resource or shield state");
   }
 
-  let combat = { ...initialCombat };
+  let combat = normalizeCombatState(initialCombat);
   if (initialSkills.criticalChance !== undefined &&
       (!Number.isFinite(initialSkills.criticalChance) || initialSkills.criticalChance < 0 || initialSkills.criticalChance > 1)) {
     throw new RangeError("criticalChance must be between zero and one");
@@ -192,6 +208,9 @@ export function advanceCombatWithSkills(
     criticalChance: initialSkills.criticalChance ?? 0.05,
     criticalMultiplier: initialSkills.criticalMultiplier ?? bigValue("1.5"),
     criticalRandomState: initialSkills.criticalRandomState ?? 0xA341316C,
+    eventSequence: normalizeDecimalCounter(initialSkills.eventSequence, "1", false),
+    enemyAttackCount: normalizeDecimalCounter(initialSkills.enemyAttackCount, "0", true),
+    skillCastCount: normalizeDecimalCounter(initialSkills.skillCastCount, "0", true),
     scheduledHits: [...(initialSkills.scheduledHits ?? [])],
     nextScheduledHitSequence: initialSkills.nextScheduledHitSequence ?? "1"
   };
@@ -221,9 +240,11 @@ export function advanceCombatWithSkills(
   const processQueuedEvents = () => {
     const wasDefeated = combat.defeated;
     const processed = processCombatEventQueue(eventState, procDefinitions);
+    let attackCount = BigInt(combat.attackCount);
     eventState = processed.state;
     skills = { ...skills, eventState };
     for (const event of processed.processedEvents) {
+      if (event.kind === "hit") attackCount += 1n;
       if (event.kind === "hit" && compareBigValues(event.damage, BIG_ZERO) > 0) {
         skills = emit(skills, events, {
           type: "player-hit",
@@ -235,7 +256,7 @@ export function advanceCombatWithSkills(
     const enemyTarget = eventState.targets.enemy;
     if (!enemyTarget) throw new Error("Combat event state is missing the active enemy target");
     const defeated = compareBigValues(enemyTarget.hp, BIG_ZERO) <= 0;
-    combat = { ...combat, enemyHp: defeated ? BIG_ZERO : enemyTarget.hp, defeated };
+    combat = { ...combat, attackCount: attackCount.toString(), enemyHp: defeated ? BIG_ZERO : enemyTarget.hp, defeated };
     skills = updateBossPhase(combat, skills, bossPhases);
     if (defeated && !wasDefeated) {
       const lastHit = [...processed.processedEvents].reverse().find(event => event.kind === "hit");
@@ -292,7 +313,7 @@ export function advanceCombatWithSkills(
       ...skills,
       resource: decision.state.resource,
       nextReadyAtBySkill: decision.state.nextReadyAtBySkill,
-      skillCastCount: skills.skillCastCount + 1
+      skillCastCount: incrementDecimalCounter(skills.skillCastCount)
     };
 
     if (decision.skill.effect.kind === "damage") {
@@ -395,8 +416,9 @@ export function advanceCombatWithSkills(
     skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
 
     const previousEnemyHp = combat.enemyHp;
+    const previousAttackCount = combat.attackCount;
     const baseStep = advanceCombat(combat, delta);
-    combat = { ...baseStep.state, enemyHp: previousEnemyHp, defeated: false };
+    combat = { ...baseStep.state, attackCount: previousAttackCount, enemyHp: previousEnemyHp, defeated: false };
     if (baseStep.events.length > 0) {
       eventState = {
         ...eventState,
@@ -439,7 +461,7 @@ export function advanceCombatWithSkills(
       skills = {
         ...skills,
         shield: remainingShield,
-        enemyAttackCount: skills.enemyAttackCount + 1
+        enemyAttackCount: incrementDecimalCounter(skills.enemyAttackCount)
       };
       skills = emit(skills, events, {
         type: "enemy-hit",
@@ -471,8 +493,9 @@ export function advanceCombatWithSkills(
     const delta = targetElapsedMs - combat.elapsedMs;
     skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
     const previousEnemyHp = combat.enemyHp;
+    const previousAttackCount = combat.attackCount;
     const baseStep = advanceCombat(combat, delta);
-    combat = { ...baseStep.state, enemyHp: previousEnemyHp, defeated: false };
+    combat = { ...baseStep.state, attackCount: previousAttackCount, enemyHp: previousEnemyHp, defeated: false };
     if (baseStep.events.length > 0) {
       eventState = {
         ...eventState,

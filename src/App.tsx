@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
-import { createCombatState, type CombatState } from "./domain/combat/combat";
+import { createCombatState, type CombatState, type PersistedCombatState } from "./domain/combat/combat";
 import { isCombatEventState } from "./domain/combat/events";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
@@ -48,7 +48,7 @@ interface LootGameSaveState extends EquipmentGameSaveState {
   loot: LootState;
 }
 interface PreviousGameSaveState {
-  combat: CombatState;
+  combat: PersistedCombatState;
   character: CharacterState;
   inventory: EquipmentState;
   loot: LootState;
@@ -66,13 +66,19 @@ interface GameSaveState extends WorldGameSaveState {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
+function isCounter(value: unknown, allowZero: boolean): boolean {
+  if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0 && (allowZero || value > 0);
+  if (typeof value === "string") return (allowZero ? /^[0-9]+$/ : /^[1-9][0-9]*$/).test(value);
+  return false;
+}
 
 function isLegacyGameSaveState(value: unknown): value is LegacyGameSaveState {
   if (!isRecord(value) || !isRecord(value.combat) || !isRecord(value.character)) return false;
   const combat = value.combat;
   const character = value.character;
-  return ["elapsedMs", "playerHp", "playerMaxHp", "enemyHp", "enemyMaxHp", "playerDamage", "enemyDamage", "attacksPerSecond", "nextAttackAtMs", "attackCount"]
+  return ["elapsedMs", "playerHp", "playerMaxHp", "enemyHp", "enemyMaxHp", "playerDamage", "enemyDamage", "attacksPerSecond", "nextAttackAtMs"]
     .every(key => typeof combat[key] === "number" && Number.isFinite(combat[key])) &&
+    typeof combat.attackCount === "number" && Number.isSafeInteger(combat.attackCount) && combat.attackCount >= 0 &&
     typeof combat.defeated === "boolean" &&
     typeof character.level === "number" &&
     Number.isInteger(character.level) &&
@@ -128,8 +134,9 @@ function isBigValue(value: unknown): value is BigValue {
 function isBigCombatGameSaveState(value: unknown): value is PreviousGameSaveState {
   if (!isRecord(value) || !isRecord(value.combat)) return false;
   const combat = value.combat;
-  return ["elapsedMs", "attacksPerSecond", "nextAttackAtMs", "attackCount"]
+  return ["elapsedMs", "attacksPerSecond", "nextAttackAtMs"]
     .every(key => typeof combat[key] === "number" && Number.isFinite(combat[key])) &&
+    isCounter(combat.attackCount, true) &&
     typeof combat.defeated === "boolean" &&
     ["playerHp", "playerMaxHp", "enemyHp", "enemyMaxHp", "playerDamage", "enemyDamage"]
       .every(key => isBigValue(combat[key]));
@@ -154,9 +161,9 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     typeof value.enemyAttacksPerSecond === "number" && Number.isFinite(value.enemyAttacksPerSecond) && value.enemyAttacksPerSecond > 0 &&
     typeof value.nextEnemyAttackAtMs === "number" && Number.isFinite(value.nextEnemyAttackAtMs) &&
     typeof value.playerDefeated === "boolean" &&
-    Number.isSafeInteger(value.eventSequence) && (value.eventSequence as number) >= 1 &&
-    Number.isSafeInteger(value.enemyAttackCount) && (value.enemyAttackCount as number) >= 0 &&
-    Number.isSafeInteger(value.skillCastCount) && (value.skillCastCount as number) >= 0 &&
+    isCounter(value.eventSequence, false) &&
+    isCounter(value.enemyAttackCount, true) &&
+    isCounter(value.skillCastCount, true) &&
     typeof value.started === "boolean" &&
     (value.bossPhaseId === undefined || typeof value.bossPhaseId === "string") &&
     (value.bossPhaseDamageMultiplier === undefined || (typeof value.bossPhaseDamageMultiplier === "number" && Number.isFinite(value.bossPhaseDamageMultiplier) && value.bossPhaseDamageMultiplier > 0)) &&
@@ -202,7 +209,8 @@ function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
     enemyHp: bigValue(combat.enemyHp),
     enemyMaxHp: bigValue(combat.enemyMaxHp),
     playerDamage: bigValue(combat.playerDamage),
-    enemyDamage: bigValue(combat.enemyDamage)
+    enemyDamage: bigValue(combat.enemyDamage),
+    attackCount: BigInt(combat.attackCount).toString()
   };
 }
 
@@ -654,7 +662,7 @@ export default function App() {
                 latestInventory.current,
                 lootTable,
                 defeatedEnemy.id,
-                event.id + latestLoot.current.nextDropSequence,
+                (Number(BigInt(event.id) % 0xFFFFFFFFn) + latestLoot.current.nextDropSequence) >>> 0,
                 equipmentCatalog,
                 affixCatalog
               );

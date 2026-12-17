@@ -13,10 +13,10 @@ describe("combat simulation", () => {
   it("uses attack speed to determine attack cadence", () => {
     const start = createCombatState();
     const result = advanceCombat(start, 800);
-    expect(result.state.attackCount).toBe(1);
+    expect(result.state.attackCount).toBe("1");
     expect(result.events[0]?.atMs).toBe(800);
-    expect(advanceCombat(result.state, 799).state.attackCount).toBe(1);
-    expect(advanceCombat(result.state, 800).state.attackCount).toBe(2);
+    expect(advanceCombat(result.state, 799).state.attackCount).toBe("1");
+    expect(advanceCombat(result.state, 800).state.attackCount).toBe("2");
   });
 
   it("preserves relative progress when attack speed changes", () => {
@@ -29,7 +29,7 @@ describe("combat simulation", () => {
     const start = { ...createCombatState(), enemyHp: bigValue(42) };
     const result = advanceCombat(start, 10_000);
     expect(result.state.defeated).toBe(true);
-    expect(result.state.attackCount).toBe(1);
+    expect(result.state.attackCount).toBe("1");
     expect(result.events).toHaveLength(1);
     expect(compareBigValues(result.state.enemyHp, bigValue(0))).toBe(0);
     expect(result.events[0]?.damage).toEqual(bigValue(42));
@@ -46,4 +46,18 @@ describe("combat simulation", () => {
   it("rejects invalid elapsed time", () => {
     expect(() => advanceCombat(createCombatState(), -1)).toThrow(RangeError);
   });
+
+  it("increments attack counts beyond Number.MAX_SAFE_INTEGER exactly", () => {
+    const start = {
+      ...createCombatState(),
+      attackCount: "9007199254740991",
+      nextAttackAtMs: 0,
+      enemyHp: bigValue("1e100"),
+      playerDamage: bigValue(1)
+    };
+    const result = advanceCombat(start, 1);
+    expect(result.state.attackCount).toBe("9007199254740992");
+    expect(result.events[0]?.id).toBe("9007199254740992");
+  });
+
 });

@@ -15,12 +15,12 @@ export interface CombatState {
   enemyDamage: BigValue;
   attacksPerSecond: number;
   nextAttackAtMs: number;
-  attackCount: number;
+  attackCount: string;
   defeated: boolean;
 }
 
 export interface CombatEvent {
-  id: number;
+  id: string;
   type: "player-hit" | "enemy-defeated" | "enemy-hit" | "player-defeated" | "skill-cast";
   damage: BigValue;
   atMs: number;
@@ -38,16 +38,36 @@ export function createCombatState(enemy: EnemyCombatProfile = { health: bigValue
     enemyDamage: enemy.damage,
     attacksPerSecond: 1.25,
     nextAttackAtMs: 800,
-    attackCount: 0,
+    attackCount: "0",
     defeated: false
   };
 }
 
+export type PersistedCombatState = Omit<CombatState, "attackCount"> & { attackCount: number | string };
+
+export function normalizeCombatState(state: PersistedCombatState): CombatState {
+  let attackCount: string;
+  if (typeof state.attackCount === "number") {
+    if (!Number.isSafeInteger(state.attackCount) || state.attackCount < 0) throw new RangeError("Legacy attackCount must be a non-negative safe integer");
+    attackCount = BigInt(state.attackCount).toString();
+  } else if (typeof state.attackCount === "string" && /^[0-9]+$/.test(state.attackCount)) {
+    attackCount = BigInt(state.attackCount).toString();
+  } else {
+    throw new RangeError("attackCount must be a non-negative decimal integer");
+  }
+  return { ...state, attackCount };
+}
+
+function incrementCounter(value: string): string {
+  if (!/^[0-9]+$/.test(value)) throw new RangeError("attackCount must be a non-negative decimal integer");
+  return (BigInt(value) + 1n).toString();
+}
+
 /**
  * Deterministic combat step. Damage and health remain scientific BigValues
- * throughout simulation; only attack timing uses JavaScript numbers.
+ * throughout simulation; attack counters use decimal strings and never narrow to Number.
  */
-export function advanceCombat(state: CombatState, elapsedMs: number): {
+export function advanceCombat(state: PersistedCombatState, elapsedMs: number): {
   state: CombatState;
   events: CombatEvent[];
 } {
@@ -64,12 +84,12 @@ export function advanceCombat(state: CombatState, elapsedMs: number): {
     throw new RangeError("playerDamage cannot be negative");
   }
 
-  const next = { ...state, elapsedMs: state.elapsedMs + elapsedMs };
+  const next = { ...normalizeCombatState(state), elapsedMs: state.elapsedMs + elapsedMs };
   const events: CombatEvent[] = [];
   const interval = 1000 / next.attacksPerSecond;
 
   while (!next.defeated && next.nextAttackAtMs <= next.elapsedMs) {
-    next.attackCount += 1;
+    next.attackCount = incrementCounter(next.attackCount);
     const remainingHp = subtractBigValues(next.enemyHp, next.playerDamage);
     next.enemyHp = compareBigValues(remainingHp, BIG_ZERO) <= 0 ? BIG_ZERO : remainingHp;
     const defeated = compareBigValues(next.enemyHp, BIG_ZERO) === 0;
