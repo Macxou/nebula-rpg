@@ -305,6 +305,7 @@ export default function App() {
   const [offlineRemainingMs, setOfflineRemainingMs] = useState(0);
   const [offlineReport, setOfflineReport] = useState<OfflineProgressReport | null>(null);
   const [screen, setScreen] = useState<Screen>("combat");
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const saveImportInput = useRef<HTMLInputElement>(null);
   const [saveTransferMessage, setSaveTransferMessage] = useState("");
   const [isLoaded, setIsLoaded] = useState(false);
@@ -457,6 +458,17 @@ export default function App() {
       }))
     });
   }, [combat, skillCombat, activeEnemy, primaryClassId]);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -881,7 +893,7 @@ export default function App() {
     <main className="shell">
       <header className="topbar">
         <div><span className="eyebrow">CHRONIQUES DE L’ASTRE</span><h1>NÉBULA</h1></div>
-        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div><button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button></div>
+        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><span className={`connection-state ${isOnline ? "online" : "offline"}`} role="status">{isOnline ? "EN LIGNE" : "HORS LIGNE"}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div><button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button></div>
       </header>
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
