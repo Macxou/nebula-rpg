@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { totalSummonCount, type ArenaSummonView } from "./arena";
+import { totalSummonCount } from "./arenaMath";
+import type { ArenaSummonView } from "./arenaTypes";
 
 const group = (instanceId: string, count: string): ArenaSummonView => ({
   instanceId,
