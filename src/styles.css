@@ -97,3 +97,15 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-top:14px;position:relative;z-index:1}.resource-grid .resource{margin-top:0;max-width:none;min-width:0}.class-specialization-group+.class-specialization-group{margin-top:14px}
 
 .equipment-slot.inactive{opacity:.58;border-style:dashed}.slot-status{font-size:.58rem;letter-spacing:.08em;color:#e3b879}
+
+.settings-button{width:34px;height:34px;flex-shrink:0;border:1px solid #494264;border-radius:9px;background:#1a1930;color:#cbbaff;font-size:17px;display:grid;place-items:center}
+.settings-button:active{background:#302448}
+.save-transfer-actions{display:grid;grid-template-columns:1fr;gap:9px;margin:16px 0}
+.save-transfer-button{width:100%;min-height:46px;padding:12px;border:1px solid #8063c9;border-radius:10px;background:linear-gradient(110deg,#493278,#352a55);color:#f3edff;font-size:11px;font-weight:700}
+.save-transfer-button.secondary{border-color:#4b5270;background:#171d30;color:#c9d5ed}
+.save-transfer-button:disabled{opacity:.45}
+.save-import-input{display:none}
+.save-transfer-message{min-height:34px;margin:12px 0;color:#9edfd4;font-size:9px;line-height:1.55}
+.save-transfer-warning{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #6b563d;border-radius:9px;background:#241e1b;color:#e8c994}
+.save-transfer-warning strong{font-size:10px}
+.save-transfer-warning span{font-size:9px;line-height:1.55;color:#c2b5a2}
