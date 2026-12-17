@@ -194,11 +194,11 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
       isRecord(pool) && isBigValue(pool.current) && isBigValue(pool.maximum) && isBigValue(pool.regenerationPerSecond) &&
       pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0
     ))) &&
-    (value.nextSummonSequence === undefined || (typeof value.nextSummonSequence === "string" && /^[1-9]\\d*$/.test(value.nextSummonSequence))) &&
+    (value.nextSummonSequence === undefined || (typeof value.nextSummonSequence === "string" && /^[1-9]\d*$/.test(value.nextSummonSequence))) &&
     (value.summons === undefined || (Array.isArray(value.summons) && value.summons.every(group =>
       isRecord(group) && typeof group.instanceId === "string" && typeof group.definitionId === "string" &&
       typeof group.classId === "string" && classCatalog.some(item => item.id === group.classId) &&
-      typeof group.count === "string" && /^[1-9]\\d*$/.test(group.count) &&
+      typeof group.count === "string" && /^[1-9]\d*$/.test(group.count) &&
       isRecord(group.statsPerUnit) && isBigValue(group.statsPerUnit.health) && isBigValue(group.statsPerUnit.damage) &&
       isBigValue(group.statsPerUnit.defense) && typeof group.statsPerUnit.attacksPerSecond === "number" &&
       Number.isFinite(group.statsPerUnit.attacksPerSecond) && group.statsPerUnit.attacksPerSecond > 0 &&
