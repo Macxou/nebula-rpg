@@ -88,7 +88,7 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
         inventory,
         activeBuild?.classIds ?? ["arcanist"]
       );
-      skillCombat = createSkillCombatState(nextEnemy.attacksPerSecond);
+      skillCombat = createSkillCombatState(nextEnemy.attacksPerSecond, character.unlockedClassIds);
       continue;
     }
 
@@ -150,7 +150,7 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
         inventory,
         activeBuild?.classIds ?? ["arcanist"]
       );
-      skillCombat = createSkillCombatState(nextEnemy.attacksPerSecond);
+      skillCombat = createSkillCombatState(nextEnemy.attacksPerSecond, character.unlockedClassIds);
       continue;
     }
 

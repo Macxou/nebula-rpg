@@ -54,6 +54,21 @@ export function createClassResourceState(
   return state;
 }
 
+export function ensureClassResourcePools(
+  state: ClassResourceState,
+  classIds: readonly ClassId[],
+  definitions: readonly ClassResourceDefinition[] = classResourceCatalog
+): ClassResourceState {
+  let next = state;
+  for (const classId of classIds) {
+    if (next[classId]) continue;
+    const pool = createClassResourceState([classId], definitions)[classId]!;
+    if (next === state) next = { ...state };
+    next = { ...next, [classId]: pool };
+  }
+  return next;
+}
+
 export function regenerateClassResources(
   state: ClassResourceState,
   elapsedMs: number,
