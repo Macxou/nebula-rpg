@@ -12,6 +12,30 @@ const defaultLoadout: SkillLoadoutEntry[] = [
 ];
 
 describe("automatic skill combat integration", () => {
+  it("applies Destruction's skill damage multiplier", () => {
+    const loadout = [{ skillId: "astral-projectile", priority: 0, enabled: true }];
+    const modifiers = { skillDamageMultiplier: 1.2, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 };
+    const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 0, loadout, arcanistSkills, modifiers);
+    expect(result.events[0]?.damage).toEqual(bigValue(72));
+    expect(result.combat.enemyHp).toEqual(bigValue(828));
+  });
+
+  it("applies Invocation's resource regeneration multiplier", () => {
+    const skills = { ...createSkillCombatState(), resource: bigValue(50) };
+    const modifiers = { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1.25, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 };
+    const result = advanceCombatWithSkills(createCombatState(), skills, 1000, [], [], modifiers);
+    expect(result.skills.resource).toEqual(bigValue("56.25"));
+  });
+
+  it("applies Control's enemy damage and cooldown modifiers", () => {
+    const loadout = [{ skillId: "astral-projectile", priority: 0, enabled: true }];
+    const modifiers = { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 0.8, cooldownMultiplier: 0.9 };
+    const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 1600, loadout, arcanistSkills, modifiers);
+    expect(result.combat.playerHp).toEqual(bigValue(100));
+    expect(result.skills.nextReadyAtBySkill["astral-projectile"]).toBe(2700);
+  });
+
+
   it("casts the highest-priority ready skill at combat start", () => {
     const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 0, defaultLoadout, arcanistSkills);
     expect(result.skills.skillCastCount).toBe(1);

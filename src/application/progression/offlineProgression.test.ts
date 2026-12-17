@@ -37,6 +37,23 @@ describe("offline progression", () => {
     expect(result.report.elapsedMsConsumed).toBe(1000);
   });
 
+  it("applies the active specialization modifiers during offline simulation", () => {
+    const input = createInput(1);
+    const result = simulateOfflineProgress({
+      ...input,
+      combat: { ...input.combat, enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) },
+      loadout: [{ skillId: "astral-projectile", priority: 0, enabled: true }],
+      combatModifiers: {
+        skillDamageMultiplier: 2,
+        resourceRegenerationMultiplier: 1,
+        shieldStrengthMultiplier: 1,
+        enemyDamageMultiplier: 1,
+        cooldownMultiplier: 1
+      }
+    });
+    expect(result.combat.enemyHp).toEqual(bigValue(880));
+  });
+
   it("does not grant a defeated enemy twice when a save captured the victory before transition", () => {
     const input = createInput(1000);
     const result = simulateOfflineProgress({

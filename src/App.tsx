@@ -3,7 +3,7 @@ import { createArena } from "./rendering/arena";
 import { createCombatState, type CombatState } from "./domain/combat/combat";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
-import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
+import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { arcanistSkills } from "./content/classes/arcanist";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
@@ -191,6 +191,7 @@ export default function App() {
   const latestInventory = useRef<EquipmentState>(createStarterEquipmentState());
   const latestLoot = useRef<LootState>(createLootState());
   const latestSkillCombat = useRef<SkillCombatState>(createSkillCombatState(initialEnemy.attacksPerSecond));
+  const latestCombatModifiers = useRef<CombatSpecializationModifiers>(DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS);
   const latestOfflineRemaining = useRef(0);
   const latestSkillLoadout = useRef<{ skillId: string; priority: number; enabled: boolean }[]>([]);
   const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState({ health: initialEnemy.health, damage: initialEnemy.damage }), createStarterEquipmentState(), ["arcanist"]));
@@ -213,9 +214,11 @@ export default function App() {
   const primaryClassId: ClassId = activeClassIds[0] ?? "arcanist";
   const activeClassDefinition = classCatalog.find(item => item.id === primaryClassId);
   const activeClassProgress = character.classProgress[primaryClassId];
-  const activeSpecializationName = activeClassDefinition?.specializations.find(
+  const activeSpecialization = activeClassDefinition?.specializations.find(
     item => item.id === activeClassProgress?.activeSpecializationId
-  )?.name ?? "Sans spécialisation";
+  );
+  const activeSpecializationName = activeSpecialization?.name ?? "Sans spécialisation";
+  latestCombatModifiers.current = activeSpecialization?.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS;
   const defaultSkillSlots = activeClassIds.includes("arcanist")
     ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
     : [null, null, null, null, null, null];
@@ -505,7 +508,8 @@ export default function App() {
               inventory: latestInventory.current,
               loot: latestLoot.current,
               world: latestWorldState.current,
-              loadout: latestSkillLoadout.current
+              loadout: latestSkillLoadout.current,
+              combatModifiers: latestCombatModifiers.current
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -561,7 +565,8 @@ export default function App() {
             latestSkillCombat.current,
             elapsed,
             latestSkillLoadout.current,
-            arcanistSkills
+            arcanistSkills,
+            latestCombatModifiers.current
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;

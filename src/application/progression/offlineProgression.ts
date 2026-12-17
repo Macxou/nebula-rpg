@@ -8,7 +8,7 @@ import { rollLoot, type LootState } from "../../domain/loot/loot";
 import type { CharacterState } from "../../domain/character/character";
 import type { EquipmentState } from "../../domain/equipment/equipment";
 import type { CombatState } from "../../domain/combat/combat";
-import type { SkillCombatState } from "../../domain/skills/skillCombat";
+import { DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type CombatSpecializationModifiers, type SkillCombatState } from "../../domain/skills/skillCombat";
 import type { WorldState } from "../../domain/world/world";
 import { advanceWorldEncounter, getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import { applyEquipmentStatsToCombat } from "../equipment/applyEquipmentStatsToCombat";
@@ -25,6 +25,7 @@ export interface OfflineProgressInput {
   loot: LootState;
   world: WorldState;
   loadout: readonly SkillLoadoutEntry[];
+  combatModifiers?: CombatSpecializationModifiers;
 }
 export interface OfflineProgressReport {
   elapsedMsConsumed: number;
@@ -93,7 +94,8 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
       skillCombat,
       remainingMs,
       input.loadout,
-      arcanistSkills
+      arcanistSkills,
+      input.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS
     );
     const consumed = result.combat.elapsedMs - combat.elapsedMs;
     if (!Number.isFinite(consumed) || consumed < 0 || consumed > remainingMs) {
