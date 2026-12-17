@@ -201,7 +201,10 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
       typeof group.classId === "string" && classCatalog.some(item => item.id === group.classId) &&
       typeof group.count === "string" && /^[1-9]\d*$/.test(group.count) &&
       isRecord(group.statsPerUnit) && isBigValue(group.statsPerUnit.health) && isBigValue(group.statsPerUnit.damage) &&
-      isBigValue(group.statsPerUnit.defense) && typeof group.statsPerUnit.attacksPerSecond === "number" &&
+      isBigValue(group.statsPerUnit.defense) &&
+      (group.currentHealth === undefined || (isBigValue(group.currentHealth) && group.currentHealth.mantissa > 0)) &&
+      (group.aggroPriority === undefined || (typeof group.aggroPriority === "number" && Number.isFinite(group.aggroPriority) && group.aggroPriority >= 0)) &&
+      typeof group.statsPerUnit.attacksPerSecond === "number" &&
       Number.isFinite(group.statsPerUnit.attacksPerSecond) && group.statsPerUnit.attacksPerSecond > 0 &&
       isBigValue(group.aggregateHealth) && isBigValue(group.aggregateDamagePerAttack) &&
       typeof group.nextAttackAtMs === "number" && Number.isFinite(group.nextAttackAtMs) && group.nextAttackAtMs >= 0 &&
@@ -489,7 +492,7 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
-      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state)) {
+      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -511,14 +514,14 @@ export default function App() {
       latestCharacter.current = specializationProgress;
       setCharacter(specializationProgress);
       const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
-        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state))
+        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state))
         ? envelope.state.world
         : createWorldState(zoneCatalog);
       const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
       latestWorldState.current = unlockedWorld;
       latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
       setWorldState(unlockedWorld);
-      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state)
+      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state)
         ? envelope.state.pendingOfflineMs
         : 0;
       const elapsedSinceSaveMs = envelope ? Math.max(0, Date.now() - envelope.savedAt) : 0;
@@ -560,7 +563,7 @@ export default function App() {
           skillCombat: latestSkillCombat.current,
           world: latestWorldState.current,
           pendingOfflineMs: latestOfflineRemaining.current
-        }, 9);
+        }, 10);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -780,7 +783,7 @@ export default function App() {
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong><small>{formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
+          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong><small>{group.aggroPriority > 0 ? "GARDE · " : ""}{formatBigValue(group.currentHealth)} / {formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
           {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
