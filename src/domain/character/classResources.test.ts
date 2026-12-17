@@ -8,6 +8,7 @@ describe("class resource pools", () => {
     expect(state.arcanist?.current).toEqual(bigValue(100));
     expect(state.technomancer?.current).toEqual(bigValue(60));
     expect(state.guardian?.current).toEqual(bigValue(0));
+    expect(state.guardian?.gainOnDamage).toEqual(bigValue(12));
   });
 
   it("regenerates each pool independently and clamps it to its maximum", () => {
