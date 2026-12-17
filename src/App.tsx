@@ -91,6 +91,12 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
     isLegacyGameSaveState(value) &&
     isRecord(value["inventory"]) &&
     Array.isArray(value["inventory"].items) &&
+    value["inventory"].items.every(item => isRecord(item) &&
+      typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
+      (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
+        isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
+        ["attackDamage", "maxHealth", "attackSpeed"].includes(String(affix.stat)) && isBigValue(affix.value)
+      )))) &&
     isRecord(value["inventory"].equippedBySlot);
 }
 function isLootGameSaveState(value: unknown): value is LootGameSaveState {
@@ -731,7 +737,7 @@ export default function App() {
               const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
               const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}</small></div>
+                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + affix.stat).join(" · ") : ""}</small></div>
                 {equipped ? <span className="equipped-label">ÉQUIPÉ</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
               </div>;
             })}
@@ -749,8 +755,9 @@ export default function App() {
             <span className="eyebrow">HISTORIQUE DES BUTINS</span>
             {loot.drops.length === 0 ? <p className="empty-loot">Aucune récompense pour le moment. Éliminez une sentinelle pour obtenir des crédits et une chance d'objet.</p> : loot.drops.map(drop => {
               const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
+              const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
               return <div className="inventory-item" key={drop.instanceId}>
-                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}</small></div>
+                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + affix.stat).join(" · ") : ""}</small></div>
                 <span className="equipped-label">AJOUTÉ</span>
               </div>;
             })}

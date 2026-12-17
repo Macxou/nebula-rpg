@@ -1,5 +1,5 @@
-import { addBigValues, bigValue, type BigValue } from "../combat/bigValue";
-import { addOwnedItem, type EquipmentDefinition, type EquipmentState } from "../equipment/equipment";
+import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "../combat/bigValue";
+import { addOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type RolledItemAffix } from "../equipment/equipment";
 
 export interface LootDrop {
   instanceId: string;
@@ -38,6 +38,31 @@ function seededUnit(seed: number): number {
   value ^= value << 5;
   return (value >>> 0) / 0x100000000;
 }
+const AFFIX_COUNT_BY_RARITY = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
+
+export function affixCountForRarity(rarity: EquipmentDefinition["rarity"]): number {
+  return AFFIX_COUNT_BY_RARITY[rarity];
+}
+
+/** Deterministic weighted affix selection without replacement. */
+export function rollItemAffixes(seed: number, rarity: EquipmentDefinition["rarity"], catalog: readonly AffixDefinition[]): RolledItemAffix[] {
+  const count = Math.min(affixCountForRarity(rarity), catalog.length);
+  const pool = [...catalog];
+  const result: RolledItemAffix[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const totalWeight = pool.reduce((sum, affix) => sum + affix.weight, 0);
+    if (!Number.isFinite(totalWeight) || totalWeight <= 0) break;
+    let cursor = seededUnit((seed ^ Math.imul(index + 1, 0x9e3779b9)) >>> 0) * totalWeight;
+    const selectedIndex = pool.findIndex(affix => { cursor -= affix.weight; return cursor < 0; });
+    if (selectedIndex < 0) break;
+    const [selected] = pool.splice(selectedIndex, 1);
+    const range = subtractBigValues(selected.maxValue, selected.minValue);
+    const amount = addBigValues(selected.minValue, multiplyBigValues(range, bigValue(seededUnit((seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0))));
+    result.push({ id: selected.id, name: selected.name, stat: selected.stat, value: amount });
+  }
+  return result;
+}
+
 /** Deterministic reward roll: one weighted item at most, plus a seeded credit amount. */
 export function rollLoot(
   state: LootState,
@@ -45,7 +70,8 @@ export function rollLoot(
   table: LootTable,
   sourceId: string,
   seed: number,
-  catalog: readonly EquipmentDefinition[]
+  catalog: readonly EquipmentDefinition[],
+  affixCatalog: readonly AffixDefinition[] = []
 ): LootReward {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new RangeError("Loot seed must be a non-negative safe integer");
   if (!Number.isInteger(table.creditsMin) || !Number.isInteger(table.creditsMax) || table.creditsMin < 0 || table.creditsMax < table.creditsMin) {
@@ -73,14 +99,20 @@ export function rollLoot(
       return cursor < 0;
     });
     if (selected) {
-      if (!catalog.some(definition => definition.id === selected.definitionId)) {
-        throw new Error("Loot table references unknown item: " + selected.definitionId);
+      const definition = catalog.find(item => item.id === selected.definitionId);
+      if (!definition) throw new Error("Loot table references unknown item: " + selected.definitionId);
+      for (const affix of affixCatalog) {
+        if (!affix.id.trim() || !affix.name.trim() || !Number.isFinite(affix.weight) || affix.weight < 0 ||
+            compareBigValues(affix.minValue, BIG_ZERO) < 0 || compareBigValues(affix.maxValue, affix.minValue) < 0) {
+          throw new RangeError("Invalid affix catalog definition: " + affix.id);
+        }
       }
       const sequence = state.nextDropSequence;
       const instanceId = "loot-" + sequence;
       if (inventory.items.some(item => item.instanceId === instanceId)) throw new Error("Loot item ID already exists: " + instanceId);
       const drop: LootDrop = { instanceId, definitionId: selected.definitionId, sourceId, obtainedAtSequence: sequence };
-      nextInventory = addOwnedItem(nextInventory, { instanceId, definitionId: drop.definitionId }, catalog);
+      const affixes = rollItemAffixes(seed ^ 0x27d4eb2d, definition.rarity, affixCatalog);
+      nextInventory = addOwnedItem(nextInventory, { instanceId, definitionId: drop.definitionId, affixes }, catalog);
       drops.push(drop);
       nextState.drops = [...state.drops, drop];
       nextState.nextDropSequence = sequence + 1;

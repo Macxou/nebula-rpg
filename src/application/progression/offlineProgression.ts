@@ -15,7 +15,7 @@ import { advanceWorldEncounter, getCurrentEnemy, unlockAvailableZones } from "..
 import { applyEquipmentStatsToCombat } from "../equipment/applyEquipmentStatsToCombat";
 import { getArcanistSkillsForSpecialization } from "../../content/classes/arcanist";
 import { enemyCatalog, zoneCatalog } from "../../content/world/zones";
-import { equipmentCatalog, starterLootTable } from "../../content/items/catalog";
+import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
 
 export interface OfflineProgressInput {
   elapsedMs: number;
@@ -133,7 +133,8 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
           starterLootTable,
           defeatedEnemy.id,
           event.id + loot.nextDropSequence,
-          equipmentCatalog
+          equipmentCatalog,
+          affixCatalog
         );
         loot = reward.state;
         inventory = reward.inventory;

@@ -1,5 +1,5 @@
 import {
-  BIG_ZERO, addBigValues, type BigValue
+  BIG_ZERO, addBigValues, compareBigValues, type BigValue
 } from "../combat/bigValue";
 import type { ClassId } from "../../content/classes/catalog";
 
@@ -18,9 +18,24 @@ export interface EquipmentDefinition {
   classRestrictions?: ClassId[];
   statModifiers: Partial<Record<EquipmentStat, BigValue>>;
 }
+export interface RolledItemAffix {
+  id: string;
+  name: string;
+  stat: EquipmentStat;
+  value: BigValue;
+}
+export interface AffixDefinition {
+  id: string;
+  name: string;
+  stat: EquipmentStat;
+  minValue: BigValue;
+  maxValue: BigValue;
+  weight: number;
+}
 export interface OwnedItem {
   instanceId: string;
   definitionId: string;
+  affixes?: RolledItemAffix[];
 }
 export interface EquipmentState {
   items: OwnedItem[];
@@ -49,7 +64,14 @@ export function addOwnedItem(
   if (!catalog.some(definition => definition.id === item.definitionId)) {
     throw new Error("Unknown item definition: " + item.definitionId);
   }
-  return { ...state, items: [...state.items, { ...item }] };
+  const affixIds = new Set<string>();
+  for (const affix of item.affixes ?? []) {
+    if (!affix.id.trim() || !affix.name.trim() || affixIds.has(affix.id)) throw new Error("Item affix IDs and names must be unique and non-empty");
+    if (!["attackDamage", "maxHealth", "attackSpeed"].includes(affix.stat)) throw new Error("Unknown affix stat: " + affix.stat);
+    if (compareBigValues(affix.value, BIG_ZERO) < 0) throw new RangeError("Item affix values cannot be negative");
+    affixIds.add(affix.id);
+  }
+  return { ...state, items: [...state.items, { ...item, affixes: item.affixes ? [...item.affixes] : undefined }] };
 }
 
 export function equipItem(
@@ -107,6 +129,11 @@ export function getEquipmentBonuses(
     attackDamage = addBigValues(attackDamage, definition.statModifiers.attackDamage ?? BIG_ZERO);
     maxHealth = addBigValues(maxHealth, definition.statModifiers.maxHealth ?? BIG_ZERO);
     attackSpeed = addBigValues(attackSpeed, definition.statModifiers.attackSpeed ?? BIG_ZERO);
+    for (const affix of owned.affixes ?? []) {
+      if (affix.stat === "attackDamage") attackDamage = addBigValues(attackDamage, affix.value);
+      else if (affix.stat === "maxHealth") maxHealth = addBigValues(maxHealth, affix.value);
+      else if (affix.stat === "attackSpeed") attackSpeed = addBigValues(attackSpeed, affix.value);
+    }
   }
 
   return { attackDamage, maxHealth, attackSpeed };

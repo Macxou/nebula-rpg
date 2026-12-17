@@ -1,5 +1,5 @@
 import { bigValue } from "../../domain/combat/bigValue";
-import { addOwnedItem, createEquipmentState, equipItem, type EquipmentDefinition, type EquipmentState } from "../../domain/equipment/equipment";
+import { addOwnedItem, createEquipmentState, equipItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState } from "../../domain/equipment/equipment";
 import type { LootTable } from "../../domain/loot/loot";
 
 export const equipmentCatalog: EquipmentDefinition[] = [
@@ -48,6 +48,15 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     rarity: "epic",
     statModifiers: { attackDamage: bigValue(22), maxHealth: bigValue(18) }
   }
+];
+
+export const affixCatalog: AffixDefinition[] = [
+  { id: "astral-edge", name: "Tranchant astral", stat: "attackDamage", minValue: bigValue(2), maxValue: bigValue(4), weight: 5 },
+  { id: "void-force", name: "Force du Néant", stat: "attackDamage", minValue: bigValue(4), maxValue: bigValue(8), weight: 2 },
+  { id: "vitality", name: "Vitalité", stat: "maxHealth", minValue: bigValue(8), maxValue: bigValue(16), weight: 5 },
+  { id: "deep-vitality", name: "Vitalité profonde", stat: "maxHealth", minValue: bigValue(16), maxValue: bigValue(28), weight: 2 },
+  { id: "quickening", name: "Accélération", stat: "attackSpeed", minValue: bigValue("0.02"), maxValue: bigValue("0.04"), weight: 4 },
+  { id: "temporal-haste", name: "Hâte temporelle", stat: "attackSpeed", minValue: bigValue("0.04"), maxValue: bigValue("0.07"), weight: 1 }
 ];
 
 export const starterLootTable: LootTable = {
