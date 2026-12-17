@@ -188,6 +188,11 @@ describe("automatic skill combat integration", () => {
     expect(result.skills.summons?.[0]?.count).toBe("1");
     expect(result.skills.summons?.[0]?.currentHealth).toEqual(bigValue(260));
     expect(result.skills.summons?.[0]?.aggregateHealth).toEqual(bigValue(260));
+
+    const exposed = advanceCombatWithSkills(result.combat, result.skills, 3200, [], []);
+    expect(exposed.skills.summons).toHaveLength(0);
+    expect(exposed.skills.playerDefeated).toBe(true);
+    expect(exposed.combat.playerHp).toEqual(bigValue(0));
   });
 
   it("migrates schema 9 summon groups with default health and aggro values", () => {
