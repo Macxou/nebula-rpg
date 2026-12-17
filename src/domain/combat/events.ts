@@ -13,7 +13,7 @@ export interface SkillCastEvent {
 }
 export interface KillEvent {
   kind: "kill"; id: number; rootId: number; parentEventId?: number;
-  sourceId: string; targetId: string;
+  sourceId: string; targetId: string; damage: BigValue;
 }
 export type CombatEvent = HitEvent | SkillCastEvent | KillEvent;
 export interface CombatTargetState { hp: BigValue; maxHp: BigValue; }
@@ -106,7 +106,7 @@ export function processNextCombatEvent(
           // Kill is enqueued before child hits: FIFO order is stable and explicit.
           next = pushEvent(next, {
             kind: "kill", rootId: current.rootId, parentEventId: current.id,
-            sourceId: current.sourceId, targetId: current.targetId
+            sourceId: current.sourceId, targetId: current.targetId, damage: current.damage
           });
         }
       }
@@ -123,7 +123,7 @@ export function processNextCombatEvent(
       next.consumedProcIdsByRoot[rootKey] = [...consumed, proc.id];
       for (const effect of proc.effects) {
         const targetId = effect.target === "same" ? current.targetId : effect.target;
-        const sourceDamage = current.kind === "hit" ? current.damage : bigValue(1);
+        const sourceDamage = current.kind === "skill-cast" ? bigValue(1) : current.damage;
         next = pushEvent(next, {
           kind: "hit", rootId: current.rootId, parentEventId: current.id,
           sourceId: current.sourceId, targetId,

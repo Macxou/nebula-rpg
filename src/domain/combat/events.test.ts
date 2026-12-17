@@ -16,8 +16,11 @@ describe("combat event queue", () => {
     expect(first.state.consumedProcIdsByRoot["1"]).toEqual(["echo", "surge"]);
     const second = processNextCombatEvent(first.state, procs);
     expect(second.state.queue).toHaveLength(1);
-    expect(second.state.targets.enemy?.hp.mantissa).toBeCloseTo(9);
+    expect(second.state.targets.enemy?.hp.mantissa).toBeCloseTo(8.5);
     expect(second.state.targets.enemy?.hp.exponent).toBe(2);
+    const third = processNextCombatEvent(second.state, procs);
+    expect(third.state.queue).toHaveLength(0);
+    expect(third.state.targets.enemy?.hp.mantissa).toBeCloseTo(8.25);
   });
 
   it("emits a kill event and can trigger a proc on another target", () => {
@@ -32,7 +35,7 @@ describe("combat event queue", () => {
     state = processNextCombatEvent(state, procs).state;
     expect(state.queue[0]?.kind).toBe("kill");
     state = processNextCombatEvent(state, procs).state;
-    expect(state.targets.other?.hp.mantissa).toBe(8);
+    expect(state.targets.other?.hp.mantissa).toBeCloseTo(7.6);
     expect(state.targets.other?.hp.exponent).toBe(1);
   });
 

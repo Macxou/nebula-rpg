@@ -7,8 +7,8 @@ describe("damage formula", () => {
       baseDamage: bigValue(100), additiveBonuses: [bigValue(0.25), bigValue(0.5)],
       multiplicativeBonuses: [bigValue(2), bigValue(1.5)], criticalMultiplier: bigValue(2), isCritical: true
     });
-    expect(result.mantissa).toBeCloseTo(7.875);
-    expect(result.exponent).toBe(2);
+    expect(result.mantissa).toBeCloseTo(1.05);
+    expect(result.exponent).toBe(3);
   });
   it("does not apply critical multiplier to non-critical hits", () => {
     const result = calculateDamage({
