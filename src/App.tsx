@@ -308,6 +308,7 @@ export default function App() {
     .map((skillId, priority) => skillId ? { skillId, priority, enabled: true } : null)
     .filter((entry): entry is { skillId: string; priority: number; enabled: boolean } => entry !== null);
   const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
+  const equipmentSummonBonuses = getEquipmentSummonModifiers(inventory, equipmentCatalog, activeClassIds);
 
 
   function onToggleClass(classId: ClassId) {
@@ -828,6 +829,8 @@ export default function App() {
             <span><small>ATTAQUE</small><strong>+{formatBigValue(equipmentBonuses.attackDamage)}</strong></span>
             <span><small>VIE</small><strong>+{formatBigValue(equipmentBonuses.maxHealth)}</strong></span>
             <span><small>VITESSE</small><strong>+{formatBigValue(equipmentBonuses.attackSpeed)}</strong></span>
+            <span><small>QUANTITÉ D'INVOCATIONS</small><strong>×{equipmentSummonBonuses.countMultiplier} · +{equipmentSummonBonuses.additionalCount}</strong></span>
+            <span><small>STATISTIQUES DES INVOCATIONS</small><strong>PV ×{formatBigValue(equipmentSummonBonuses.healthMultiplier)} · DÉG ×{formatBigValue(equipmentSummonBonuses.damageMultiplier)} · DÉF ×{formatBigValue(equipmentSummonBonuses.defenseMultiplier)} · APS ×{equipmentSummonBonuses.attackSpeedMultiplier.toFixed(2)}</strong></span>
           </div>
           <div className="inventory-list">
             <span className="eyebrow">OBJETS POSSÉDÉS</span>
