@@ -14,6 +14,32 @@ const defaultLoadout: SkillLoadoutEntry[] = [
 ];
 
 describe("automatic skill combat integration", () => {
+  it("routes base hits through the proc queue and applies extra hits", () => {
+    const combat = { ...createCombatState(), playerDamage: bigValue(100), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) };
+    const procDefinitions = [{
+      id: "echo",
+      trigger: "on-hit" as const,
+      effects: [{ kind: "extra-hit" as const, target: "same", damageMultiplier: bigValue(0.5) }]
+    }];
+    const result = advanceCombatWithSkills(combat, createSkillCombatState(), 800, [], [], undefined, procDefinitions);
+    expect(result.combat.enemyHp).toEqual(bigValue(850));
+    expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
+    expect(result.skills.eventState?.queue).toHaveLength(0);
+  });
+
+  it("triggers on-critical procs using the deterministic critical stream", () => {
+    const combat = { ...createCombatState(), playerDamage: bigValue(100), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) };
+    const skills = { ...createSkillCombatState(), criticalChance: 1, criticalMultiplier: bigValue(2) };
+    const procDefinitions = [{
+      id: "critical-echo",
+      trigger: "on-critical" as const,
+      effects: [{ kind: "extra-hit" as const, target: "same", damageMultiplier: bigValue(0.5) }]
+    }];
+    const result = advanceCombatWithSkills(combat, skills, 800, [], [], undefined, procDefinitions);
+    expect(result.combat.enemyHp).toEqual(bigValue(700));
+    expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
+  });
+
   it("applies temporary weakness to enemy attacks and expires it", () => {
     const weaknessSkill = {
       id: "temporal-bind",
@@ -36,6 +62,26 @@ describe("automatic skill combat integration", () => {
     expect(enemyHits[1]?.damage).toEqual(bigValue(25));
   });
 
+
+  it("triggers on-skill-cast procs from automatic skills", () => {
+    const skill = {
+      id: "test-bolt",
+      classId: "arcanist",
+      cooldownMs: 10000,
+      resourceCost: bigValue(10),
+      condition: { kind: "always" as const },
+      effect: { kind: "damage" as const, baseDamage: bigValue(100) }
+    };
+    const procDefinitions = [{
+      id: "cast-echo",
+      trigger: "on-skill-cast" as const,
+      effects: [{ kind: "extra-hit" as const, target: "same", damageMultiplier: bigValue(0.5) }]
+    }];
+    const result = advanceCombatWithSkills(createCombatState({ health: bigValue(1000), damage: bigValue(25) }), createSkillCombatState(), 0, [{ skillId: "test-bolt", priority: 0, enabled: true }], [skill], undefined, procDefinitions);
+    expect(result.combat.enemyHp).toEqual(bigValue(850));
+    expect(result.events.some(event => event.type === "skill-cast")).toBe(true);
+    expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
+  });
 
   it("applies Destruction's skill damage multiplier", () => {
     const loadout = [{ skillId: "astral-projectile", priority: 0, enabled: true }];

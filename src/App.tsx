@@ -152,7 +152,7 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     Number.isSafeInteger(value.enemyAttackCount) && (value.enemyAttackCount as number) >= 0 &&
     Number.isSafeInteger(value.skillCastCount) && (value.skillCastCount as number) >= 0 &&
     typeof value.started === "boolean" &&
-    (value.eventState === undefined || isCombatEventState(value.eventState)) &&
+    (value.eventState === undefined || (isCombatEventState(value.eventState) && isRecord(value.eventState.targets.enemy))) &&
     (value.criticalChance === undefined ||
       (typeof value.criticalChance === "number" && Number.isFinite(value.criticalChance) && value.criticalChance >= 0 && value.criticalChance <= 1)) &&
     (value.criticalMultiplier === undefined ||

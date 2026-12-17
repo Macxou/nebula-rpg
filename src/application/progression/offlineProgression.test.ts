@@ -54,6 +54,21 @@ describe("offline progression", () => {
     expect(result.combat.enemyHp).toEqual(bigValue(880));
   });
 
+  it("applies active build proc chains during offline simulation", () => {
+    const input = createInput(800);
+    const result = simulateOfflineProgress({
+      ...input,
+      combat: { ...input.combat, playerDamage: bigValue(100), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) },
+      procDefinitions: [{
+        id: "offline-echo",
+        trigger: "on-hit",
+        effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.5) }]
+      }]
+    });
+    expect(result.combat.enemyHp).toEqual(bigValue(850));
+    expect(result.skillCombat.eventState?.queue).toHaveLength(0);
+  });
+
   it("uses only the active specialization skills during offline simulation", () => {
     const input = createInput(1);
     const result = simulateOfflineProgress({

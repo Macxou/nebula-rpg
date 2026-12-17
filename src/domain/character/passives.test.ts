@@ -52,6 +52,12 @@ describe("build passive points and modifiers", () => {
     expect(getBuildPassiveModifiers(character, character.activeBuildId, passives)).toEqual(DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS);
   });
 
+  it("exposes proc definitions only from selected active-class passives", () => {
+    const character = grantSharedExperience(createCharacterState(), bigValue(300));
+    const selected = setBuildPassives(character, character.activeBuildId, ["focus"], passives);
+    expect(getBuildProcDefinitions(selected, selected.activeBuildId, passives)).toEqual([]);
+  });
+
   it("rejects passives from classes not in the active build", () => {
     const character = grantSharedExperience(createCharacterState(), bigValue(300));
     expect(() => setBuildPassives(character, character.activeBuildId, ["drone"], passives)).toThrow("incompatible");
