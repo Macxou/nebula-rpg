@@ -242,16 +242,27 @@ function isGameSaveState(value: unknown): value is GameSaveState {
 }
 interface PortableSaveEnvelope {
   format: "nebula-rpg-save";
-  schemaVersion: 10;
+  schemaVersion: number;
   savedAt: number;
-  state: GameSaveState;
+  state: unknown;
 }
 function isPortableSaveEnvelope(value: unknown): value is PortableSaveEnvelope {
-  return isRecord(value) &&
-    value.format === "nebula-rpg-save" &&
-    value.schemaVersion === 10 &&
-    typeof value.savedAt === "number" && Number.isFinite(value.savedAt) && value.savedAt >= 0 &&
-    isGameSaveState(value.state);
+  if (!isRecord(value) || value.format !== "nebula-rpg-save" ||
+      !Number.isInteger(value.schemaVersion) || typeof value.savedAt !== "number" ||
+      !Number.isFinite(value.savedAt) || value.savedAt < 0) return false;
+  switch (value.schemaVersion) {
+    case 1: return isLegacyGameSaveState(value.state);
+    case 2: return isEquipmentGameSaveState(value.state);
+    case 3: return isLootGameSaveState(value.state);
+    case 4: return isPreviousGameSaveState(value.state);
+    case 5: return isSkillGameSaveState(value.state);
+    case 6: return isWorldGameSaveState(value.state);
+    case 7:
+    case 8:
+    case 9:
+    case 10: return isGameSaveState(value.state);
+    default: return false;
+  }
 }
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {
@@ -855,10 +866,10 @@ export default function App() {
       if (file.size > 5 * 1024 * 1024) throw new Error("Fichier trop volumineux pour une sauvegarde NÉBULA.");
       const parsed: unknown = JSON.parse(await file.text());
       if (!isPortableSaveEnvelope(parsed)) {
-        throw new Error("Fichier invalide ou version de sauvegarde non prise en charge. Importez un export NÉBULA de version actuelle.");
+        throw new Error("Fichier invalide ou version de sauvegarde non prise en charge.");
       }
       if (!window.confirm("Remplacer la progression locale par cette sauvegarde ? La progression actuelle sera écrasée.")) return;
-      await repository.current.save(parsed.state, 10);
+      await repository.current.save(parsed.state, parsed.schemaVersion);
       window.location.reload();
     } catch (error) {
       setSaveTransferMessage(error instanceof Error ? error.message : "Import impossible.");
@@ -1104,7 +1115,7 @@ export default function App() {
             <button className="save-transfer-button secondary" disabled={!isLoaded || saveStatus === "loading" || saveStatus === "saving"} onClick={() => saveImportInput.current?.click()}>Importer une sauvegarde</button>
             <input ref={saveImportInput} type="file" accept=".json,application/json" className="save-import-input" onChange={event => void importSaveFile(event.target.files?.[0])} />
           </div>
-          <p className="save-transfer-message" role="status" aria-live="polite">{saveTransferMessage || "L’import remplace la progression locale après confirmation. Seuls les exports NÉBULA de la version actuelle sont acceptés."}</p>
+          <p className="save-transfer-message" role="status" aria-live="polite">{saveTransferMessage || "L’import remplace la progression locale après confirmation. Les exports des versions 1 à 10 sont validés puis migrés au redémarrage."}</p>
           <div className="save-transfer-warning"><strong>À retenir</strong><span>Le cache hors ligne de l’application et la sauvegarde de progression sont deux données distinctes. Effacer les données du site peut supprimer la progression locale ; gardez un export externe.</span></div>
         </section>
       )}
