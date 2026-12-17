@@ -1,13 +1,18 @@
 import {
-  BIG_ZERO, addBigValues, compareBigValues, type BigValue
+  BIG_ZERO, addBigValues, compareBigValues, multiplyBigValues, type BigValue
 } from "../combat/bigValue";
 import type { ClassId } from "../../content/classes/catalog";
+import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
 
 export const EQUIPMENT_SLOTS = [
   "weapon", "head", "chest", "hands", "legs", "feet", "amulet", "ring"
 ] as const;
 export type EquipmentSlot = typeof EQUIPMENT_SLOTS[number];
-export type EquipmentStat = "attackDamage" | "maxHealth" | "attackSpeed";
+export type EquipmentStat =
+  | "attackDamage" | "maxHealth" | "attackSpeed"
+  | "summonAdditionalCount" | "summonCountMultiplier"
+  | "summonHealthMultiplier" | "summonDamageMultiplier"
+  | "summonDefenseMultiplier" | "summonAttackSpeedMultiplier";
 export type ItemRarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 export interface EquipmentDefinition {
@@ -67,7 +72,7 @@ export function addOwnedItem(
   const affixIds = new Set<string>();
   for (const affix of item.affixes ?? []) {
     if (!affix.id.trim() || !affix.name.trim() || affixIds.has(affix.id)) throw new Error("Item affix IDs and names must be unique and non-empty");
-    if (!["attackDamage", "maxHealth", "attackSpeed"].includes(affix.stat)) throw new Error("Unknown affix stat: " + affix.stat);
+    if (!["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(affix.stat)) throw new Error("Unknown affix stat: " + affix.stat);
     if (compareBigValues(affix.value, BIG_ZERO) < 0) throw new RangeError("Item affix values cannot be negative");
     affixIds.add(affix.id);
   }
@@ -137,6 +142,86 @@ export function getEquipmentBonuses(
   }
 
   return { attackDamage, maxHealth, attackSpeed };
+}
+
+
+function countAffixValueToIntegerString(value: BigValue, label: string, allowZero: boolean): string {
+  if (!Number.isFinite(value.mantissa) || !Number.isSafeInteger(value.exponent) || value.mantissa < 0) {
+    throw new RangeError(label + " must be a non-negative finite integer");
+  }
+  if (value.mantissa === 0) {
+    if (allowZero) return "0";
+    throw new RangeError(label + " must be positive");
+  }
+  const mantissa = value.mantissa.toString();
+  const [whole, fraction = ""] = mantissa.split(".");
+  const digits = (whole + fraction).replace(/^0+(?=\\d)/, "");
+  const power = value.exponent - fraction.length;
+  if (power >= 0) return digits + "0".repeat(power);
+  const decimalPlaces = -power;
+  if (decimalPlaces >= digits.length) throw new RangeError(label + " must be an integer");
+  const split = digits.length - decimalPlaces;
+  if (/[1-9]/.test(digits.slice(split))) throw new RangeError(label + " must be an integer");
+  const result = digits.slice(0, split).replace(/^0+(?=\\d)/, "");
+  if (!allowZero && /^0+$/.test(result)) throw new RangeError(label + " must be positive");
+  return result;
+}
+
+function summonMultiplierNumber(value: BigValue, label: string): number {
+  if (!Number.isFinite(value.mantissa) || !Number.isSafeInteger(value.exponent) || value.mantissa <= 0) {
+    throw new RangeError(label + " must be positive and finite");
+  }
+  const result = value.mantissa * Math.pow(10, value.exponent);
+  if (!Number.isFinite(result) || result <= 0) throw new RangeError(label + " exceeds finite attack-speed representation");
+  return result;
+}
+
+export function getEquipmentSummonModifiers(
+  state: EquipmentState,
+  catalog: readonly EquipmentDefinition[]
+): SummonScalingModifiers {
+  const result = { ...DEFAULT_SUMMON_SCALING };
+  const apply = (stat: EquipmentStat, value: BigValue): void => {
+    switch (stat) {
+      case "summonAdditionalCount":
+        result.additionalCount = (BigInt(result.additionalCount) + BigInt(countAffixValueToIntegerString(value, stat, true))).toString();
+        break;
+      case "summonCountMultiplier":
+        result.countMultiplier = (BigInt(result.countMultiplier) * BigInt(countAffixValueToIntegerString(value, stat, false))).toString();
+        break;
+      case "summonHealthMultiplier":
+        if (compareBigValues(value, BIG_ZERO) <= 0) throw new RangeError(stat + " must be positive");
+        result.healthMultiplier = multiplyBigValues(result.healthMultiplier, value);
+        break;
+      case "summonDamageMultiplier":
+        if (compareBigValues(value, BIG_ZERO) <= 0) throw new RangeError(stat + " must be positive");
+        result.damageMultiplier = multiplyBigValues(result.damageMultiplier, value);
+        break;
+      case "summonDefenseMultiplier":
+        if (compareBigValues(value, BIG_ZERO) <= 0) throw new RangeError(stat + " must be positive");
+        result.defenseMultiplier = multiplyBigValues(result.defenseMultiplier, value);
+        break;
+      case "summonAttackSpeedMultiplier":
+        result.attackSpeedMultiplier *= summonMultiplierNumber(value, stat);
+        if (!Number.isFinite(result.attackSpeedMultiplier)) throw new RangeError(stat + " overflow");
+        break;
+      default:
+        break;
+    }
+  };
+
+  for (const instanceId of Object.values(state.equippedBySlot)) {
+    if (!instanceId) continue;
+    const owned = state.items.find(item => item.instanceId === instanceId);
+    if (!owned) throw new Error("Equipped item is missing from inventory: " + instanceId);
+    const definition = catalog.find(item => item.id === owned.definitionId);
+    if (!definition) throw new Error("Unknown equipped item definition: " + owned.definitionId);
+    for (const [stat, value] of Object.entries(definition.statModifiers) as [EquipmentStat, BigValue][]) {
+      if (value) apply(stat, value);
+    }
+    for (const affix of owned.affixes ?? []) apply(affix.stat, affix.value);
+  }
+  return result;
 }
 
 export function calculateCharacterStats(
