@@ -65,7 +65,15 @@ export function ensureClassResourcePools(
 ): ClassResourceState {
   let next = state;
   for (const classId of classIds) {
-    if (next[classId]) continue;
+    const existing = next[classId];
+    if (existing) {
+      const definition = definitions.find(item => item.classId === classId);
+      if (existing.gainOnDamage === undefined && definition?.gainOnDamage !== undefined) {
+        if (next === state) next = { ...state };
+        next = { ...next, [classId]: { ...existing, gainOnDamage: definition.gainOnDamage } };
+      }
+      continue;
+    }
     const pool = createClassResourceState([classId], definitions)[classId]!;
     if (next === state) next = { ...state };
     next = { ...next, [classId]: pool };
