@@ -29,6 +29,7 @@ export interface SummonScalingModifiers {
 }
 
 export interface SummonGroup {
+  instanceId: string;
   definitionId: string;
   classId: ClassId;
   count: string;
@@ -110,7 +111,8 @@ function validateDefinition(definition: SummonDefinition): void {
 export function resolveSummonGroup(
   definition: SummonDefinition,
   modifiers: SummonScalingModifiers = DEFAULT_SUMMON_SCALING,
-  nowMs = 0
+  nowMs = 0,
+  instanceId = definition.id + ":0"
 ): SummonGroup {
   validateDefinition(definition);
   if (!Number.isFinite(nowMs) || nowMs < 0) throw new RangeError("Summon start time must be finite and non-negative");
@@ -140,7 +142,9 @@ export function resolveSummonGroup(
   const nextAttackAtMs = nowMs + 1000 / statsPerUnit.attacksPerSecond;
   if (!Number.isFinite(nextAttackAtMs) || nextAttackAtMs <= nowMs) throw new RangeError("Summon attack schedule is below simulation time resolution");
 
+  if (!instanceId.trim()) throw new Error("Summon instance ID is required");
   return {
+    instanceId,
     definitionId: definition.id,
     classId: definition.classId,
     count,
