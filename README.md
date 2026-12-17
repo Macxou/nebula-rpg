@@ -16,6 +16,9 @@ RPG idle science-fantasy pensé pour mobile, avec combat automatique, classes in
 - Progression XP partagée au niveau du héros ; spécialisations et builds conservés séparément.
 - Changement de classe gratuit et multiclassage jusqu'à trois emplacements, capacité fournie par la progression (seuils non fixés).
 
+## Workflow Git
+Voir [docs/GIT-FLOW.md](docs/GIT-FLOW.md) : `main` pour la production, `develop` pour l'intégration et une branche `feature/*` par évolution.
+
 ## Développement
 - Installer Node.js 22+
 - npm install
