@@ -6,6 +6,7 @@ import { advanceCombat, normalizeCombatState, type CombatEvent, type PersistedCo
 import type { BossPhaseDefinition } from "../world/world";
 import { createClassResourceState, ensureClassResourcePools, regenerateClassResources, type ClassResourceState } from "../character/classResources";
 import type { ClassId } from "../../content/classes/catalog";
+import { DEFAULT_SUMMON_SCALING, resolveSummonGroup, summonCatalog, type SummonGroup, type SummonScalingModifiers } from "../summons/summons";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 import {
   createCombatEventState, enqueueRootHit, enqueueRootSkillCast, processCombatEventQueue,
@@ -39,6 +40,8 @@ export interface SkillCombatState {
   resource: BigValue;
   maxResource: BigValue;
   classResources?: ClassResourceState;
+  summons?: SummonGroup[];
+  nextSummonSequence?: string;
   regenerationPerSecond: BigValue;
   nextReadyAtBySkill: Record<string, number>;
   shield: BigValue;
@@ -90,6 +93,8 @@ export function createSkillCombatState(enemyAttacksPerSecond = 0.625, classIds: 
     maxResource: primaryPool.maximum,
     regenerationPerSecond: primaryPool.regenerationPerSecond,
     classResources,
+    summons: [],
+    nextSummonSequence: "1",
     nextReadyAtBySkill: {},
     shield: BIG_ZERO,
     shieldExpiresAtMs: 0,
@@ -198,7 +203,8 @@ export function advanceCombatWithSkills(
   definitions: readonly SkillDefinition[],
   modifiers: CombatSpecializationModifiers = DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
   procDefinitions: readonly ProcDefinition[] = [],
-  bossPhases: readonly BossPhaseDefinition[] = []
+  bossPhases: readonly BossPhaseDefinition[] = [],
+  summonScaling: SummonScalingModifiers = DEFAULT_SUMMON_SCALING
 ): { combat: CombatState; skills: SkillCombatState; events: CombatEvent[] } {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
     throw new RangeError("elapsedMs must be a finite non-negative number");
@@ -243,6 +249,8 @@ export function advanceCombatWithSkills(
     enemyAttackCount: normalizeDecimalCounter(initialSkills.enemyAttackCount, "0", true),
     skillCastCount: normalizeDecimalCounter(initialSkills.skillCastCount, "0", true),
     scheduledHits: [...(initialSkills.scheduledHits ?? [])],
+    summons: [...(initialSkills.summons ?? [])],
+    nextSummonSequence: initialSkills.nextSummonSequence ?? "1",
     nextScheduledHitSequence: initialSkills.nextScheduledHitSequence ?? "1"
   };
   const events: CombatEvent[] = [];
@@ -298,6 +306,40 @@ export function advanceCombatWithSkills(
       });
     }
   };
+  const processDueSummonAttacks = (): boolean => {
+    let processedAny = false;
+    while (!combat.defeated && !skills.playerDefeated) {
+      const activeSummons = (skills.summons ?? []).filter(group =>
+        group.expiresAtMs === undefined || group.expiresAtMs > combat.elapsedMs
+      );
+      if (activeSummons.length !== (skills.summons ?? []).length) skills = { ...skills, summons: activeSummons };
+      const due = [...activeSummons]
+        .filter(group => group.nextAttackAtMs <= combat.elapsedMs)
+        .sort((left, right) => left.nextAttackAtMs - right.nextAttackAtMs || left.instanceId.localeCompare(right.instanceId))[0];
+      if (!due) break;
+      const interval = 1000 / due.statsPerUnit.attacksPerSecond;
+      const nextAttackAtMs = due.nextAttackAtMs + interval;
+      if (!Number.isFinite(nextAttackAtMs) || nextAttackAtMs <= due.nextAttackAtMs) {
+        throw new RangeError("Summon attack interval is below simulation time resolution");
+      }
+      skills = {
+        ...skills,
+        summons: activeSummons.map(group => group.instanceId === due.instanceId ? { ...group, nextAttackAtMs } : group)
+      };
+      const criticalHit = rollCritical(due.aggregateDamagePerAttack);
+      eventState = enqueueRootHit(eventState, {
+        sourceId: "summon:" + due.instanceId,
+        targetId: "enemy",
+        damage: criticalHit.damage,
+        critical: criticalHit.critical
+      });
+      skills = { ...skills, eventState };
+      processQueuedEvents();
+      processedAny = true;
+    }
+    return processedAny;
+  };
+
   const processDueScheduledHits = (): boolean => {
     let processedAny = false;
     while (!combat.defeated && !skills.playerDefeated) {
@@ -389,6 +431,25 @@ export function advanceCombatWithSkills(
       skills = emit(skills, events, { type: "skill-cast", damage, atMs: combat.elapsedMs, skillId: decision.skill.id });
       processQueuedEvents();
       processDueScheduledHits();
+    } else if (decision.skill.effect.kind === "summon") {
+      const definition = summonCatalog.find(item => item.id === decision.skill.effect.summonId);
+      if (!definition) throw new Error("Unknown summon definition: " + decision.skill.effect.summonId);
+      if (definition.classId !== decision.skill.classId) throw new Error("Summon class does not match the casting skill");
+      const sequence = skills.nextSummonSequence ?? "1";
+      const group = resolveSummonGroup(definition, summonScaling, combat.elapsedMs, definition.id + ":" + sequence);
+      skills = {
+        ...skills,
+        summons: [...(skills.summons ?? []), group],
+        nextSummonSequence: incrementDecimalSequence(sequence)
+      };
+      eventState = enqueueRootSkillCast(eventState, {
+        sourceId: "hero", skillId: decision.skill.id, targetId: "enemy", damage: BIG_ZERO
+      });
+      skills = { ...skills, eventState };
+      skills = emit(skills, events, {
+        type: "skill-cast", damage: BIG_ZERO, atMs: combat.elapsedMs, skillId: decision.skill.id
+      });
+      processQueuedEvents();
     } else if (decision.skill.effect.kind === "shield") {
       const activeShield = combat.elapsedMs >= skills.shieldExpiresAtMs ? BIG_ZERO : skills.shield;
       const expiresAt = combat.elapsedMs + decision.skill.effect.durationMs;
@@ -442,6 +503,7 @@ export function advanceCombatWithSkills(
 
   if (eventState.queue.length > 0) processQueuedEvents();
   processDueScheduledHits();
+  processDueSummonAttacks();
   if (!combat.defeated && !skills.playerDefeated && !skills.started) {
     skills = { ...skills, started: true };
     attemptSkill();
@@ -475,8 +537,9 @@ export function advanceCombatWithSkills(
     }
     if (combat.defeated) break;
     const scheduledHitProcessed = processDueScheduledHits();
+    const summonAttackProcessed = processDueSummonAttacks();
     if (combat.defeated) break;
-    if (baseStep.events.length > 0 || scheduledHitProcessed) attemptSkill();
+    if (baseStep.events.length > 0 || scheduledHitProcessed || summonAttackProcessed) attemptSkill();
     if (combat.defeated) break;
 
     if (skills.nextEnemyAttackAtMs <= combat.elapsedMs && skills.nextEnemyAttackAtMs <= targetElapsedMs) {
