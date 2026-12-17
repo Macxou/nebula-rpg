@@ -96,7 +96,7 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
       (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
         isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
         ["attackDamage", "maxHealth", "attackSpeed"].includes(String(affix.stat)) && isBigValue(affix.value)
-      ))) &&
+      )))) &&
     isRecord(value["inventory"].equippedBySlot);
 }
 function isLootGameSaveState(value: unknown): value is LootGameSaveState {
