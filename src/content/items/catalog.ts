@@ -47,6 +47,49 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     slot: "amulet",
     rarity: "epic",
     statModifiers: { attackDamage: bigValue(22), maxHealth: bigValue(18) }
+  },
+
+  {
+    id: "crystal-vine-greaves",
+    name: "Grèves de lianes cristallines",
+    slot: "feet",
+    rarity: "rare",
+    statModifiers: { maxHealth: bigValue(42), attackSpeed: bigValue("0.04") }
+  },
+  {
+    id: "crystal-bloom-circlet",
+    name: "Diadème de floraison cristalline",
+    slot: "head",
+    rarity: "rare",
+    statModifiers: { attackDamage: bigValue(12), maxHealth: bigValue(18) }
+  },
+  {
+    id: "prismatic-gauntlets",
+    name: "Gantelets prismatiques",
+    slot: "hands",
+    rarity: "epic",
+    statModifiers: { attackDamage: bigValue(20), attackSpeed: bigValue("0.06") }
+  },
+  {
+    id: "rift-scepter",
+    name: "Sceptre de la faille",
+    slot: "weapon",
+    rarity: "epic",
+    statModifiers: { attackDamage: bigValue(32), maxHealth: bigValue(12) }
+  },
+  {
+    id: "abyssal-cuirass",
+    name: "Cuirasse abyssale",
+    slot: "chest",
+    rarity: "legendary",
+    statModifiers: { maxHealth: bigValue(85), attackDamage: bigValue(24) }
+  },
+  {
+    id: "singularity-core",
+    name: "Noyau de singularité",
+    slot: "amulet",
+    rarity: "legendary",
+    statModifiers: { attackDamage: bigValue(48), maxHealth: bigValue(42), attackSpeed: bigValue("0.1") }
   }
 ];
 
@@ -70,6 +113,59 @@ export const starterLootTable: LootTable = {
     { definitionId: "fractured-star", weight: 3 }
   ]
 };
+
+export const lootTableCatalog: LootTable[] = [
+  starterLootTable,
+  {
+    id: "sanctuary-warden",
+    creditsMin: 22,
+    creditsMax: 36,
+    entries: [
+      { definitionId: "void-thread-mantle", weight: 55 },
+      { definitionId: "fractured-star", weight: 35 },
+      { definitionId: "crystal-bloom-circlet", weight: 10 }
+    ]
+  },
+  {
+    id: "fractured-gardens",
+    creditsMin: 18,
+    creditsMax: 32,
+    entries: [
+      { definitionId: "crystal-vine-greaves", weight: 45 },
+      { definitionId: "crystal-bloom-circlet", weight: 35 },
+      { definitionId: "void-thread-mantle", weight: 20 }
+    ]
+  },
+  {
+    id: "garden-colossus",
+    creditsMin: 42,
+    creditsMax: 64,
+    entries: [
+      { definitionId: "prismatic-gauntlets", weight: 45 },
+      { definitionId: "rift-scepter", weight: 35 },
+      { definitionId: "fractured-star", weight: 20 }
+    ]
+  },
+  {
+    id: "void-forge",
+    creditsMin: 36,
+    creditsMax: 58,
+    entries: [
+      { definitionId: "prismatic-gauntlets", weight: 40 },
+      { definitionId: "rift-scepter", weight: 40 },
+      { definitionId: "crystal-vine-greaves", weight: 20 }
+    ]
+  },
+  {
+    id: "abyssal-engine",
+    creditsMin: 85,
+    creditsMax: 125,
+    entries: [
+      { definitionId: "abyssal-cuirass", weight: 55 },
+      { definitionId: "singularity-core", weight: 45 }
+    ]
+  }
+];
 
 export function createStarterEquipmentState(): EquipmentState {
   let state = createEquipmentState();

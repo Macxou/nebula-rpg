@@ -15,7 +15,7 @@ import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
-import { starterLootTable } from "./content/items/catalog";
+import { affixCatalog, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
 import {
   equipItem, getEquipmentBonuses, unequipItem,
   type EquipmentSlot, type EquipmentState
@@ -647,13 +647,16 @@ export default function App() {
             latestCharacter.current = rewardedCharacter;
             setCharacter(rewardedCharacter);
             for (const event of defeatedEvents) {
+              const lootTable = lootTableCatalog.find(table => table.id === defeatedEnemy.lootTableId);
+              if (!lootTable) throw new Error("No loot table is registered for enemy: " + defeatedEnemy.id);
               const reward = rollLoot(
                 latestLoot.current,
                 latestInventory.current,
-                starterLootTable,
+                lootTable,
                 defeatedEnemy.id,
                 event.id + latestLoot.current.nextDropSequence,
-                equipmentCatalog
+                equipmentCatalog,
+                affixCatalog
               );
               latestLoot.current = reward.state;
               latestInventory.current = reward.inventory;
