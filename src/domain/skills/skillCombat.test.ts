@@ -98,7 +98,7 @@ describe("automatic skill combat integration", () => {
       condition: { kind: "always" as const }, effect: { kind: "damage" as const, baseDamage: bigValue(25) }
     };
     const result = advanceCombatWithSkills(
-      { ...createCombatState(), playerDamage: bigValue(0) }, skills, 0,
+      { ...createCombatState(), playerDamage: bigValue(0), nextAttackAtMs: 10000 }, skills, 0,
       [{ skillId: "tech-shot", priority: 0, enabled: true }],
       [techSkill]
     );
