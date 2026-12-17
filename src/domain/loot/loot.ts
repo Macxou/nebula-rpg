@@ -56,8 +56,19 @@ export function rollItemAffixes(seed: number, rarity: EquipmentDefinition["rarit
     const selectedIndex = pool.findIndex(affix => { cursor -= affix.weight; return cursor < 0; });
     if (selectedIndex < 0) break;
     const [selected] = pool.splice(selectedIndex, 1);
-    const range = subtractBigValues(selected.maxValue, selected.minValue);
-    const amount = addBigValues(selected.minValue, multiplyBigValues(range, bigValue(seededUnit((seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0))));
+    const unit = seededUnit((seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0);
+    let amount: BigValue;
+    if (selected.stat === "summonAdditionalCount" || selected.stat === "summonCountMultiplier") {
+      const min = selected.minValue.mantissa * Math.pow(10, selected.minValue.exponent);
+      const max = selected.maxValue.mantissa * Math.pow(10, selected.maxValue.exponent);
+      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min) {
+        throw new RangeError("Count affix ranges must contain safe integer values: " + selected.id);
+      }
+      amount = bigValue(min + Math.floor(unit * (max - min + 1)));
+    } else {
+      const range = subtractBigValues(selected.maxValue, selected.minValue);
+      amount = addBigValues(selected.minValue, multiplyBigValues(range, bigValue(unit)));
+    }
     result.push({ id: selected.id, name: selected.name, stat: selected.stat, value: amount });
   }
   return result;

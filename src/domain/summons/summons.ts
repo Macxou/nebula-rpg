@@ -98,6 +98,37 @@ function validateMultiplier(value: BigValue, label: string, allowZero = false): 
   }
 }
 
+
+export function combineSummonScalingModifiers(
+  ...sources: readonly Partial<SummonScalingModifiers>[]
+): SummonScalingModifiers {
+  const result = { ...DEFAULT_SUMMON_SCALING };
+  for (const source of sources) {
+    if (source.additionalCount !== undefined) {
+      const additional = parseCount(source.additionalCount, "Summon additionalCount", true);
+      result.additionalCount = (BigInt(result.additionalCount) + additional).toString();
+    }
+    if (source.countMultiplier !== undefined) {
+      const multiplier = parseCount(source.countMultiplier, "Summon countMultiplier", false);
+      result.countMultiplier = (BigInt(result.countMultiplier) * multiplier).toString();
+    }
+    for (const key of ["healthMultiplier", "damageMultiplier", "defenseMultiplier"] as const) {
+      const value = source[key];
+      if (value === undefined) continue;
+      validateMultiplier(value, "Summon " + key);
+      result[key] = multiplyBigValues(result[key], value);
+    }
+    if (source.attackSpeedMultiplier !== undefined) {
+      if (!Number.isFinite(source.attackSpeedMultiplier) || source.attackSpeedMultiplier <= 0) {
+        throw new RangeError("Summon attack speed multiplier must be positive and finite");
+      }
+      result.attackSpeedMultiplier *= source.attackSpeedMultiplier;
+      if (!Number.isFinite(result.attackSpeedMultiplier)) throw new RangeError("Summon attack speed multiplier overflow");
+    }
+  }
+  return result;
+}
+
 function validateDefinition(definition: SummonDefinition): void {
   parseCount(definition.baseCount, "Summon baseCount", false);
   validateMultiplier(definition.baseStats.health, "Summon health");

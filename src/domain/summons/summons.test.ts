@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
-import { DEFAULT_SUMMON_SCALING, getSummonsForClasses, resolveSummonGroup, summonCatalog } from "./summons";
+import { combineSummonScalingModifiers, DEFAULT_SUMMON_SCALING, getSummonsForClasses, resolveSummonGroup, summonCatalog } from "./summons";
 
 describe("summon scaling", () => {
+  it("combines passive and equipment bonuses multiplicatively", () => {
+    const combined = combineSummonScalingModifiers(
+      { additionalCount: "1", countMultiplier: "2", healthMultiplier: bigValue(1.2) },
+      { additionalCount: "2", countMultiplier: "3", damageMultiplier: bigValue(1.15), attackSpeedMultiplier: 1.1 }
+    );
+    expect(combined.additionalCount).toBe("3");
+    expect(combined.countMultiplier).toBe("6");
+    expect(combined.healthMultiplier).toEqual(bigValue(1.2));
+    expect(combined.damageMultiplier).toEqual(bigValue(1.15));
+    expect(combined.attackSpeedMultiplier).toBe(1.1);
+  });
+
   it("provides summon archetypes for all founding classes", () => {
     expect(new Set(summonCatalog.map(item => item.classId))).toEqual(new Set(["arcanist", "technomancer", "guardian"]));
     expect(getSummonsForClasses(["technomancer"]).map(item => item.id)).toContain("scout-drone");

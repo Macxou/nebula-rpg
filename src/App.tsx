@@ -14,18 +14,30 @@ import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { classPassiveCatalog } from "./content/classes/classPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
-import { summonCatalog } from "./domain/summons/summons";
+import { combineSummonScalingModifiers, summonCatalog } from "./domain/summons/summons";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
-  equipItem, getEquipmentBonuses, unequipItem,
-  type EquipmentSlot, type EquipmentState
+  equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
+  type EquipmentSlot, type EquipmentState, type EquipmentStat
 } from "./domain/equipment/equipment";
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
+
+const EQUIPMENT_STAT_LABELS: Record<EquipmentStat, string> = {
+  attackDamage: "ATTAQUE",
+  maxHealth: "PV",
+  attackSpeed: "VITESSE",
+  summonAdditionalCount: "INVOCATIONS",
+  summonCountMultiplier: "MULTIPLICATEUR D'INVOCATIONS",
+  summonHealthMultiplier: "PV DES INVOCATIONS",
+  summonDamageMultiplier: "DÉGÂTS DES INVOCATIONS",
+  summonDefenseMultiplier: "DÉFENSE DES INVOCATIONS",
+  summonAttackSpeedMultiplier: "CADENCE DES INVOCATIONS"
+};
 
 interface LegacyCombatState {
   elapsedMs: number;
@@ -104,7 +116,7 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
       typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
       (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
         isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
-        ["attackDamage", "maxHealth", "attackSpeed"].includes(String(affix.stat)) && isBigValue(affix.value)
+        ["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(String(affix.stat)) && isBigValue(affix.value)
       )))) &&
     isRecord(value["inventory"].equippedBySlot);
 }
@@ -308,6 +320,7 @@ export default function App() {
     .map((skillId, priority) => skillId ? { skillId, priority, enabled: true } : null)
     .filter((entry): entry is { skillId: string; priority: number; enabled: boolean } => entry !== null);
   const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
+  const equipmentSummonBonuses = getEquipmentSummonModifiers(inventory, equipmentCatalog, activeClassIds);
 
 
   function onToggleClass(classId: ClassId) {
@@ -613,7 +626,7 @@ export default function App() {
               combatModifiers: latestCombatModifiers.current,
               skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
               procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
-              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
+              summonScaling: combineSummonScalingModifiers(getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog), getEquipmentSummonModifiers(latestInventory.current, equipmentCatalog, latestCharacter.current.builds[latestCharacter.current.activeBuildId]?.classIds ?? []))
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -828,6 +841,8 @@ export default function App() {
             <span><small>ATTAQUE</small><strong>+{formatBigValue(equipmentBonuses.attackDamage)}</strong></span>
             <span><small>VIE</small><strong>+{formatBigValue(equipmentBonuses.maxHealth)}</strong></span>
             <span><small>VITESSE</small><strong>+{formatBigValue(equipmentBonuses.attackSpeed)}</strong></span>
+            <span><small>QUANTITÉ D'INVOCATIONS</small><strong>×{equipmentSummonBonuses.countMultiplier} · +{equipmentSummonBonuses.additionalCount}</strong></span>
+            <span><small>STATISTIQUES DES INVOCATIONS</small><strong>PV ×{formatBigValue(equipmentSummonBonuses.healthMultiplier)} · DÉG ×{formatBigValue(equipmentSummonBonuses.damageMultiplier)} · DÉF ×{formatBigValue(equipmentSummonBonuses.defenseMultiplier)} · APS ×{equipmentSummonBonuses.attackSpeedMultiplier.toFixed(2)}</strong></span>
           </div>
           <div className="inventory-list">
             <span className="eyebrow">OBJETS POSSÉDÉS</span>
@@ -837,7 +852,7 @@ export default function App() {
               const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
               const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + affix.stat).join(" · ") : ""}</small></div>
+                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
                 {equipped ? <span className="equipped-label">ÉQUIPÉ</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
               </div>;
             })}
@@ -857,7 +872,7 @@ export default function App() {
               const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
               const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
               return <div className="inventory-item" key={drop.instanceId}>
-                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + affix.stat).join(" · ") : ""}</small></div>
+                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
                 <span className="equipped-label">AJOUTÉ</span>
               </div>;
             })}

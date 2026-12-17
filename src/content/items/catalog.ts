@@ -90,6 +90,30 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     slot: "amulet",
     rarity: "legendary",
     statModifiers: { attackDamage: bigValue(48), maxHealth: bigValue(42), attackSpeed: bigValue("0.1") }
+  },
+  {
+    id: "astral-summoner-focus",
+    name: "Focaliseur de légion astrale",
+    slot: "weapon",
+    rarity: "epic",
+    classRestrictions: ["arcanist"],
+    statModifiers: { summonCountMultiplier: bigValue(2), summonDamageMultiplier: bigValue(1.1) }
+  },
+  {
+    id: "technomancer-drone-controller",
+    name: "Contrôleur d'essaim",
+    slot: "weapon",
+    rarity: "legendary",
+    classRestrictions: ["technomancer"],
+    statModifiers: { summonCountMultiplier: bigValue(2), summonAttackSpeedMultiplier: bigValue(1.1) }
+  },
+  {
+    id: "guardian-oath-standard",
+    name: "Étendard du serment",
+    slot: "amulet",
+    rarity: "legendary",
+    classRestrictions: ["guardian"],
+    statModifiers: { summonAdditionalCount: bigValue(1), summonHealthMultiplier: bigValue(1.15), summonDefenseMultiplier: bigValue(1.1) }
   }
 ];
 
@@ -99,7 +123,13 @@ export const affixCatalog: AffixDefinition[] = [
   { id: "vitality", name: "Vitalité", stat: "maxHealth", minValue: bigValue(8), maxValue: bigValue(16), weight: 5 },
   { id: "deep-vitality", name: "Vitalité profonde", stat: "maxHealth", minValue: bigValue(16), maxValue: bigValue(28), weight: 2 },
   { id: "quickening", name: "Accélération", stat: "attackSpeed", minValue: bigValue("0.02"), maxValue: bigValue("0.04"), weight: 4 },
-  { id: "temporal-haste", name: "Hâte temporelle", stat: "attackSpeed", minValue: bigValue("0.04"), maxValue: bigValue("0.07"), weight: 1 }
+  { id: "temporal-haste", name: "Hâte temporelle", stat: "attackSpeed", minValue: bigValue("0.04"), maxValue: bigValue("0.07"), weight: 1 },
+  { id: "summon-swarm", name: "Essaim supplémentaire", stat: "summonAdditionalCount", minValue: bigValue(1), maxValue: bigValue(2), weight: 2 },
+  { id: "summon-multiplicity", name: "Multiplicité d'invocation", stat: "summonCountMultiplier", minValue: bigValue(2), maxValue: bigValue(3), weight: 1 },
+  { id: "summon-vitality", name: "Vitalité invoquée", stat: "summonHealthMultiplier", minValue: bigValue(1.1), maxValue: bigValue(1.3), weight: 3 },
+  { id: "summon-force", name: "Force invoquée", stat: "summonDamageMultiplier", minValue: bigValue(1.1), maxValue: bigValue(1.25), weight: 3 },
+  { id: "summon-ward", name: "Égide invoquée", stat: "summonDefenseMultiplier", minValue: bigValue(1.1), maxValue: bigValue(1.25), weight: 2 },
+  { id: "summon-tempo", name: "Cadence invoquée", stat: "summonAttackSpeedMultiplier", minValue: bigValue(1.05), maxValue: bigValue(1.15), weight: 2 }
 ];
 
 export const starterLootTable: LootTable = {
@@ -123,7 +153,8 @@ export const lootTableCatalog: LootTable[] = [
     entries: [
       { definitionId: "void-thread-mantle", weight: 55 },
       { definitionId: "fractured-star", weight: 35 },
-      { definitionId: "crystal-bloom-circlet", weight: 10 }
+      { definitionId: "crystal-bloom-circlet", weight: 10 },
+      { definitionId: "astral-summoner-focus", weight: 5 }
     ]
   },
   {
@@ -153,7 +184,8 @@ export const lootTableCatalog: LootTable[] = [
     entries: [
       { definitionId: "prismatic-gauntlets", weight: 40 },
       { definitionId: "rift-scepter", weight: 40 },
-      { definitionId: "crystal-vine-greaves", weight: 20 }
+      { definitionId: "crystal-vine-greaves", weight: 20 },
+      { definitionId: "technomancer-drone-controller", weight: 8 }
     ]
   },
   {
@@ -162,7 +194,8 @@ export const lootTableCatalog: LootTable[] = [
     creditsMax: 125,
     entries: [
       { definitionId: "abyssal-cuirass", weight: 55 },
-      { definitionId: "singularity-core", weight: 45 }
+      { definitionId: "singularity-core", weight: 45 },
+      { definitionId: "guardian-oath-standard", weight: 10 }
     ]
   }
 ];

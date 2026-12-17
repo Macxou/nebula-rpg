@@ -3,7 +3,7 @@ import { bigValue } from "../combat/bigValue";
 import { equipmentCatalog } from "../../content/items/catalog";
 import {
   addOwnedItem, calculateCharacterStats, createEquipmentState, equipItem,
-  getEquipmentBonuses, removeOwnedItem, unequipItem
+  getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, unequipItem
 } from "./equipment";
 
 describe("inventory and equipment", () => {
@@ -62,6 +62,47 @@ describe("inventory and equipment", () => {
     const bonuses = getEquipmentBonuses(state, equipmentCatalog);
     expect(bonuses.attackDamage).toEqual(bigValue(11));
     expect(bonuses.attackSpeed).toEqual(bigValue("0.08"));
+  });
+
+  it("combines equipment summon quantity and stat multipliers", () => {
+    let state = addOwnedItem(createEquipmentState(), {
+      instanceId: "drone-controller",
+      definitionId: "technomancer-drone-controller",
+      affixes: [
+        { id: "count", name: "Essaim", stat: "summonAdditionalCount", value: bigValue(2) },
+        { id: "multiplicity", name: "Multiplicité", stat: "summonCountMultiplier", value: bigValue(3) },
+        { id: "health", name: "Vitalité", stat: "summonHealthMultiplier", value: bigValue(1.2) },
+        { id: "damage", name: "Force", stat: "summonDamageMultiplier", value: bigValue(1.15) },
+        { id: "defense", name: "Égide", stat: "summonDefenseMultiplier", value: bigValue(1.1) },
+        { id: "tempo", name: "Cadence", stat: "summonAttackSpeedMultiplier", value: bigValue(1.05) }
+      ]
+    }, equipmentCatalog);
+    state = equipItem(state, "drone-controller", ["technomancer"], equipmentCatalog);
+    const modifiers = getEquipmentSummonModifiers(state, equipmentCatalog);
+    expect(modifiers.additionalCount).toBe("2");
+    expect(modifiers.countMultiplier).toBe("6");
+    expect(modifiers.healthMultiplier).toEqual(bigValue(1.2));
+    expect(modifiers.damageMultiplier).toEqual(bigValue(1.15));
+    expect(modifiers.defenseMultiplier).toEqual(bigValue(1.1));
+    expect(modifiers.attackSpeedMultiplier).toBeCloseTo(1.155);
+  });
+
+  it("ignores class-restricted summon gear outside the active build", () => {
+    let state = addOwnedItem(createEquipmentState(), { instanceId: "astral-focus", definitionId: "astral-summoner-focus" }, equipmentCatalog);
+    state = equipItem(state, "astral-focus", ["arcanist"], equipmentCatalog);
+    const modifiers = getEquipmentSummonModifiers(state, equipmentCatalog, ["guardian"]);
+    expect(modifiers.countMultiplier).toBe("1");
+    expect(modifiers.damageMultiplier).toEqual(bigValue(1));
+  });
+
+  it("rejects fractional summon count affixes", () => {
+    let state = addOwnedItem(createEquipmentState(), {
+      instanceId: "fractional-count",
+      definitionId: "technomancer-drone-controller",
+      affixes: [{ id: "count", name: "Essaim", stat: "summonAdditionalCount", value: bigValue(1.5) }]
+    }, equipmentCatalog);
+    state = equipItem(state, "fractional-count", ["technomancer"], equipmentCatalog);
+    expect(() => getEquipmentSummonModifiers(state, equipmentCatalog)).toThrow("integer");
   });
 
   it("rejects invalid and duplicate affixes", () => {
