@@ -22,4 +22,4 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Validate Wrangler deployment configuration
-        run: npx --yes wrangler@4.175.0 deploy --dry-run
+        run: npm exec -- wrangler deploy --dry-run
