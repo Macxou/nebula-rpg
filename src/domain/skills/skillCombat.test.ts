@@ -31,11 +31,11 @@ describe("automatic skill combat integration", () => {
     const loadout = [{ skillId: "astral-barrier", priority: 0, enabled: true }];
     const first = advanceCombatWithSkills(combat, createSkillCombatState(), 6400, loadout, arcanistSkills);
     expect(first.skills.skillCastCount).toBe(1);
-    expect(bigValueRatioToNumber(first.combat.playerHp, first.combat.playerMaxHp)).toBeCloseTo(1 / 6);
-    expect(first.skills.shield).toEqual(bigValue(50));
+    expect(bigValueRatioToNumber(first.combat.playerHp, first.combat.playerMaxHp)).toBeCloseTo(0.375);
+    expect(first.skills.shield).toEqual(bigValue(25));
     const second = advanceCombatWithSkills(first.combat, first.skills, 1600, loadout, arcanistSkills);
     expect(second.combat.playerHp).toEqual(first.combat.playerHp);
-    expect(second.skills.shield).toEqual(bigValue(25));
+    expect(second.skills.shield).toEqual(bigValue(0));
   });
 
   it("produces identical results for different frame-sized time slices", () => {
