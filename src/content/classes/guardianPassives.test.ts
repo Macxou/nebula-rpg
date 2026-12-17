@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../../domain/combat/bigValue";
-import { createCharacterState, grantSharedExperience, setBuildClasses, setBuildPassives, unlockClass } from "../../domain/character/character";
-import { getBuildPassiveModifiers, getBuildSummonModifiers } from "../../domain/character/passives";
+import { createCharacterState, grantSharedExperience, setBuildClasses, unlockClass } from "../../domain/character/character";
+import { getBuildPassiveModifiers, getBuildSummonModifiers, setBuildPassives } from "../../domain/character/passives";
 import { classPassiveCatalog } from "./classPassives";
 
 describe("Guardian passive progression", () => {
