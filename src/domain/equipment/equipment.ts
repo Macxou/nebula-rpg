@@ -79,7 +79,7 @@ export function addOwnedItem(
       if (affix.stat !== "summonAdditionalCount" && affix.stat !== "summonCountMultiplier") {
         throw new Error("Exact integer values are only valid for summon count affixes");
       }
-      const pattern = affix.stat === "summonAdditionalCount" ? /^(0|[1-9]\\d*)$/ : /^[1-9]\\d*$/;
+      const pattern = affix.stat === "summonAdditionalCount" ? /^(0|[1-9]\d*)$/ : /^[1-9]\d*$/;
       if (!pattern.test(affix.exactIntegerValue)) throw new RangeError("Exact summon affix value is invalid");
     }
     affixIds.add(affix.id);
