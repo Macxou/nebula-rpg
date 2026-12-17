@@ -3,6 +3,13 @@ import { bigValue, compareBigValues } from "./bigValue";
 import { advanceCombat, changeAttackSpeed, createCombatState } from "./combat";
 
 describe("combat simulation", () => {
+  it("creates encounters from their own enemy combat profile", () => {
+    const state = createCombatState({ health: bigValue("1e500"), damage: bigValue(77) });
+    expect(state.enemyHp).toEqual(bigValue("1e500"));
+    expect(state.enemyMaxHp).toEqual(bigValue("1e500"));
+    expect(state.enemyDamage).toEqual(bigValue(77));
+  });
+
   it("uses attack speed to determine attack cadence", () => {
     const start = createCombatState();
     const result = advanceCombat(start, 800);

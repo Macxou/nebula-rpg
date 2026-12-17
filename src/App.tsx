@@ -150,12 +150,17 @@ function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   return isSkillCombatState((value as unknown as Record<string, unknown>).skillCombat);
 }
 function isWorldState(value: unknown): value is WorldState {
-  return isRecord(value) &&
-    typeof value.activeZoneId === "string" &&
-    Number.isSafeInteger(value.encounterIndex) && (value.encounterIndex as number) >= 0 &&
-    Array.isArray(value.unlockedZoneIds) &&
-    value.unlockedZoneIds.every(id => typeof id === "string") &&
-    value.unlockedZoneIds.includes(value.activeZoneId);
+  if (!isRecord(value) ||
+      typeof value.activeZoneId !== "string" ||
+      !Number.isSafeInteger(value.encounterIndex) ||
+      (value.encounterIndex as number) < 0 ||
+      !Array.isArray(value.unlockedZoneIds) ||
+      !value.unlockedZoneIds.every(id => typeof id === "string") ||
+      !value.unlockedZoneIds.includes(value.activeZoneId)) return false;
+  const zone = zoneCatalog.find(item => item.id === value.activeZoneId);
+  return !!zone &&
+    (value.encounterIndex as number) < zone.enemyIds.length &&
+    value.unlockedZoneIds.every(id => zoneCatalog.some(item => item.id === id));
 }
 function isGameSaveState(value: unknown): value is GameSaveState {
   if (!isSkillGameSaveState(value)) return false;
@@ -522,7 +527,7 @@ export default function App() {
         <div className="orb"><span>✦</span></div>
         <div className="resource"><span>ÉNERGIE ASTRALE</span><strong>{formatBigValue(skillCombat.resource)} <small>/ {formatBigValue(skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.resource, skillCombat.maxResource) * 100) + "%" }} /></div></div>
         <div className="xp-progress">
-          <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+35 XP / ÉLITE</strong></div>
+          <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+{formatBigValue(activeEnemy.experienceReward)} XP / VICTOIRE</strong></div>
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
           <div className="xp-values"><span>{formatBigValue(earnedThisLevel)} XP</span><span>{formatBigValue(requiredThisLevel)} XP</span></div>
         </div>
