@@ -4,6 +4,7 @@ import { createCharacterState, grantSharedExperience, unlockClass, setBuildClass
 import {
   getAvailablePassivePoints,
   getBuildPassiveModifiers,
+  getBuildSummonModifiers,
   getBuildProcDefinitions,
   setBuildPassives,
   combineCombatModifiers,
@@ -57,6 +58,23 @@ describe("build passive points and modifiers", () => {
     const character = grantSharedExperience(createCharacterState(), bigValue(300));
     const selected = setBuildPassives(character, character.activeBuildId, ["focus"], passives);
     expect(getBuildProcDefinitions(selected, selected.activeBuildId, passives)).toEqual([]);
+  });
+
+  it("combines summon count and stat bonuses independently", () => {
+    const character = grantSharedExperience(createCharacterState(), bigValue(100));
+    const summonPassives: PassiveDefinition[] = [
+      { id: "legion", classId: "arcanist", name: "Legion", description: "", pointCost: 1, modifiers: {}, summonModifiers: {
+        additionalCount: "1", countMultiplier: "2", healthMultiplier: bigValue(1.2),
+        damageMultiplier: bigValue(1.15), defenseMultiplier: bigValue(1.1), attackSpeedMultiplier: 1.05
+      } }
+    ];
+    const selected = setBuildPassives(character, character.activeBuildId, ["legion"], summonPassives);
+    const modifiers = getBuildSummonModifiers(selected, selected.activeBuildId, summonPassives);
+    expect(modifiers.additionalCount).toBe("1");
+    expect(modifiers.countMultiplier).toBe("2");
+    expect(modifiers.healthMultiplier).toEqual(bigValue(1.2));
+    expect(modifiers.damageMultiplier).toEqual(bigValue(1.15));
+    expect(modifiers.attackSpeedMultiplier).toBe(1.05);
   });
 
   it("rejects passives from classes not in the active build", () => {
