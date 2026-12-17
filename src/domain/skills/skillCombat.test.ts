@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bigValue, bigValueRatioToNumber } from "../combat/bigValue";
 import { createCombatState } from "../combat/combat";
 import { arcanistSkills } from "../../content/classes/arcanist";
-import { createSkillCombatState, advanceCombatWithSkills } from "./skillCombat";
+import { createSkillCombatState, ensureSkillCombatResources, advanceCombatWithSkills } from "./skillCombat";
 import type { SkillLoadoutEntry } from "./automaticSkill";
 import { bigValue as makeBigValue } from "../combat/bigValue";
 import type { ProcDefinition } from "../combat/events";
@@ -81,6 +81,14 @@ describe("automatic skill combat integration", () => {
     expect(result.combat.enemyHp).toEqual(bigValue(850));
     expect(result.events.some(event => event.type === "skill-cast")).toBe(true);
     expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
+  });
+
+  it("migrates a legacy single-resource save without losing its current amount", () => {
+    const legacy = { ...createSkillCombatState(), resource: bigValue(37), classResources: undefined };
+    const migrated = ensureSkillCombatResources(legacy, ["arcanist", "technomancer", "guardian"]);
+    expect(migrated.classResources?.arcanist?.current).toEqual(bigValue(37));
+    expect(migrated.classResources?.technomancer?.current).toEqual(bigValue(60));
+    expect(migrated.classResources?.guardian?.current).toEqual(bigValue(0));
   });
 
   it("spends the resource pool owned by the casting class", () => {
