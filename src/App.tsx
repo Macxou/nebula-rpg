@@ -9,7 +9,7 @@ import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/cl
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
-import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, setBuildPassives } from "./domain/character/passives";
+import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonScalingModifiers, setBuildPassives } from "./domain/character/passives";
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
@@ -603,7 +603,8 @@ export default function App() {
               loadout: latestSkillLoadout.current,
               combatModifiers: latestCombatModifiers.current,
               skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
-              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
+              summonScaling: getBuildSummonScalingModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -662,7 +663,8 @@ export default function App() {
             getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
             latestCombatModifiers.current,
             getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
-            latestEnemy.current.bossPhases ?? []
+            latestEnemy.current.bossPhases ?? [],
+            getBuildSummonScalingModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;
@@ -767,7 +769,7 @@ export default function App() {
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong></span>)}</div>}
+          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong><small>{formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
           {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
