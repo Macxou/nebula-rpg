@@ -50,6 +50,37 @@ export const arcanistPassives: PassiveDefinition[] = [
     modifiers: { cooldownMultiplier: 0.95 }
   },
   {
+    id: "summoning-convergence",
+    classId: "arcanist",
+    name: "Convergence d'invocation",
+    description: "Double le nombre de créatures invoquées. +20 % de PV, dégâts et défense ; +10 % de vitesse d'attaque des invocations.",
+    pointCost: 1,
+    modifiers: {},
+    summonModifiers: {
+      countMultiplier: "2",
+      healthMultiplier: bigValue(1.2),
+      damageMultiplier: bigValue(1.2),
+      defenseMultiplier: bigValue(1.2),
+      attackSpeedMultiplier: 1.1
+    }
+  },
+  {
+    id: "summoning-overload",
+    classId: "arcanist",
+    name: "Essaim transcendant",
+    description: "Multiplie encore par deux le nombre d'invocations. +15 % de PV, dégâts et défense ; +10 % de vitesse d'attaque.",
+    pointCost: 1,
+    prerequisiteIds: ["summoning-convergence"],
+    modifiers: {},
+    summonModifiers: {
+      countMultiplier: "2",
+      healthMultiplier: bigValue(1.15),
+      damageMultiplier: bigValue(1.15),
+      defenseMultiplier: bigValue(1.15),
+      attackSpeedMultiplier: 1.1
+    }
+  },
+  {
     id: "weakening-field",
     procDefinitions: [{ id: "weakening-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.15) }] }],
     classId: "arcanist",
