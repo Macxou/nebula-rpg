@@ -32,7 +32,7 @@ describe("class skill catalog", () => {
     const cases = [
       { specialization: "defense", expected: ["oath-sentinel-call", "iron-wall"], absent: ["war-echo-call", "intimidating-roar"] },
       { specialization: "berserker", expected: ["war-echo-call", "rage-cleave"], absent: ["oath-sentinel-call", "intimidating-roar"] },
-      { specialization: "control", expected: ["intimidating-roar"], absent: ["oath-sentinel-call", "war-echo-call"] }
+      { specialization: "control", expected: ["intimidating-roar", "ground-breaker"], absent: ["oath-sentinel-call", "war-echo-call"] }
     ];
     for (const entry of cases) {
       const configured = {
