@@ -35,6 +35,13 @@ const CLASS_COLORS: Record<ClassId, number> = {
   guardian: 0xf2bd66
 };
 
+export function totalSummonCount(summons: readonly ArenaSummonView[]): string {
+  return summons.reduce((total, summon) => {
+    if (!/^[1-9]\\d*$/.test(summon.count)) throw new RangeError("Summon count must be a positive decimal integer");
+    return total + BigInt(summon.count);
+  }, 0n).toString();
+}
+
 function clampRatio(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 }
@@ -43,6 +50,8 @@ export class ArenaScene extends Phaser.Scene {
   private graphics?: Phaser.GameObjects.Graphics;
   private enemyLabel?: Phaser.GameObjects.Text;
   private attackLabel?: Phaser.GameObjects.Text;
+  private summonCountLabels: Phaser.GameObjects.Text[] = [];
+  private overflowLabel?: Phaser.GameObjects.Text;
   private viewState: ArenaViewState = INITIAL_VIEW;
   private lastAttackCount = "0";
   private attackPulseAt = -10000;
@@ -74,6 +83,20 @@ export class ArenaScene extends Phaser.Scene {
       fontSize: "9px",
       color: "#bfc9e8"
     }).setOrigin(0.5).setDepth(3);
+    this.summonCountLabels = Array.from({ length: 4 }, () => this.add.text(0, 0, "", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "8px",
+      color: "#ffffff",
+      backgroundColor: "#11182a",
+      padding: { x: 3, y: 1 }
+    }).setOrigin(0.5).setDepth(4).setVisible(false));
+    this.overflowLabel = this.add.text(180, 150, "", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "8px",
+      color: "#d9d4f5",
+      backgroundColor: "#0d1324",
+      padding: { x: 5, y: 2 }
+    }).setOrigin(0.5).setDepth(4).setVisible(false);
     this.drawArena(0);
   }
 
@@ -117,7 +140,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.enemyLabel?.setPosition(enemyX, 18);
     this.enemyLabel?.setText(this.viewState.enemyName + " · Niv. " + this.viewState.enemyLevel);
-    this.attackLabel?.setText("FRAPPES " + this.viewState.attackCount + "   ·   INVOCATIONS " + this.viewState.summons.length);
+    this.attackLabel?.setText("FRAPPES " + this.viewState.attackCount + "   ·   UNITÉS " + totalSummonCount(this.viewState.summons) + "   ·   GROUPES " + this.viewState.summons.length);
   }
 
   private drawFloor(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
@@ -212,6 +235,21 @@ export class ArenaScene extends Phaser.Scene {
 
   private drawSummons(g: Phaser.GameObjects.Graphics, heroX: number, floorY: number, time: number): void {
     const visibleGroups = this.viewState.summons.slice(0, 4);
+    this.summonCountLabels.forEach((label, index) => {
+      const summon = visibleGroups[index];
+      if (!summon) {
+        label.setVisible(false);
+        return;
+      }
+      const x = heroX - 28 + (index % 2) * 36;
+      const y = floorY - 27 - Math.floor(index / 2) * 29 + Math.sin(time / 260 + index) * 2;
+      label.setPosition(x + 16, y - 12).setText("×" + summon.count).setVisible(true);
+    });
+    if (this.viewState.summons.length > 4) {
+      this.overflowLabel?.setText("+" + (this.viewState.summons.length - 4) + " groupes").setVisible(true);
+    } else {
+      this.overflowLabel?.setVisible(false);
+    }
     visibleGroups.forEach((summon, index) => {
       const x = heroX - 28 + (index % 2) * 36;
       const y = floorY - 27 - Math.floor(index / 2) * 29 + Math.sin(time / 260 + index) * 2;
