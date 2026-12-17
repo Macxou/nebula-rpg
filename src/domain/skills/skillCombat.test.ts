@@ -98,7 +98,7 @@ describe("automatic skill combat integration", () => {
       condition: { kind: "always" as const }, effect: { kind: "damage" as const, baseDamage: bigValue(25) }
     };
     const result = advanceCombatWithSkills(
-      createCombatState(), skills, 0,
+      { ...createCombatState(), playerDamage: bigValue(0) }, skills, 0,
       [{ skillId: "tech-shot", priority: 0, enabled: true }],
       [techSkill]
     );
@@ -125,7 +125,8 @@ describe("automatic skill combat integration", () => {
   });
 
   it("applies Invocation's resource regeneration multiplier", () => {
-    const skills = { ...createSkillCombatState(), resource: bigValue(50) };
+    const base = createSkillCombatState();
+    const skills = { ...base, resource: bigValue(50), classResources: { ...base.classResources, arcanist: { ...base.classResources!.arcanist!, current: bigValue(50) } } };
     const modifiers = { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1.25, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 };
     const result = advanceCombatWithSkills(createCombatState(), skills, 1000, [], [], modifiers);
     expect(result.skills.resource).toEqual(bigValue("56.25"));
