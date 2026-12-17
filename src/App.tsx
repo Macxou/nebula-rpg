@@ -10,6 +10,7 @@ import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtract
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, setBuildPassives } from "./domain/character/passives";
+import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
@@ -263,8 +264,9 @@ export default function App() {
   const passiveIdsForDisplay = activeBuild?.passiveIds ?? [];
   const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, arcanistPassives);
   const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, arcanistPassives);
+  const classModifierResult = getBuildClassModifiers(character, character.activeBuildId, classCatalog);
   latestCombatModifiers.current = combineCombatModifiers(
-    activeSpecialization?.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
+    classModifierResult.modifiers,
     passiveModifiers
   );
   const defaultSkillSlots = activeClassIds.includes("arcanist")
@@ -848,6 +850,12 @@ export default function App() {
               })}
             </div>
             <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; les classes en aperçu restent indisponibles tant que leur kit de compétences n'est pas finalisé.</p>
+            {classModifierResult.activeSynergies.length > 0 && <div className="class-synergy-list">
+              <span className="eyebrow">SYNERGIES HYBRIDES ACTIVES</span>
+              {classModifierResult.activeSynergies.map(synergy => <div className="class-synergy-card" key={synergy.id}>
+                <strong>{synergy.name}</strong><small>{synergy.description}</small>
+              </div>)}
+            </div>}
           </div>
           <div className="specialization-section">
             <span className="eyebrow">SPÉCIALISATION ACTIVE</span>
