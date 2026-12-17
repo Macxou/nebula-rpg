@@ -61,4 +61,15 @@ describe("loot rewards", () => {
     expect(state.drops).toHaveLength(0);
     expect(inventory.items).toHaveLength(0);
   });
+
+  it("registers a dedicated loot table for every enemy and improves boss rewards by zone", async () => {
+    const { enemyCatalog } = await import("../../content/world/zones");
+    const { lootTableCatalog } = await import("../../content/items/catalog");
+    expect(enemyCatalog.every(enemy => lootTableCatalog.some(table => table.id === enemy.lootTableId))).toBe(true);
+    const starter = lootTableCatalog.find(table => table.id === "forgotten-sanctuary")!;
+    const finalBoss = lootTableCatalog.find(table => table.id === "abyssal-engine")!;
+    expect(finalBoss.creditsMin).toBeGreaterThan(starter.creditsMax);
+    expect(finalBoss.entries.every(entry => ["abyssal-cuirass", "singularity-core"].includes(entry.definitionId))).toBe(true);
+  });
+
 });

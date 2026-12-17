@@ -15,7 +15,7 @@ import { advanceWorldEncounter, getCurrentEnemy, unlockAvailableZones } from "..
 import { applyEquipmentStatsToCombat } from "../equipment/applyEquipmentStatsToCombat";
 import { getArcanistSkillsForSpecialization } from "../../content/classes/arcanist";
 import { enemyCatalog, zoneCatalog } from "../../content/world/zones";
-import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
+import { affixCatalog, equipmentCatalog, lootTableCatalog } from "../../content/items/catalog";
 
 export interface OfflineProgressInput {
   elapsedMs: number;
@@ -121,16 +121,15 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
     const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
     if (defeatedEvents.length > 0) {
       const defeatedEnemy = getCurrentEnemy(world, zoneCatalog, enemyCatalog);
-      if (defeatedEnemy.lootTableId !== starterLootTable.id) {
-        throw new Error("No loot table is registered for enemy: " + defeatedEnemy.id);
-      }
+      const lootTable = lootTableCatalog.find(table => table.id === defeatedEnemy.lootTableId);
+      if (!lootTable) throw new Error("No loot table is registered for enemy: " + defeatedEnemy.id);
       character = unlockAvailableSpecializations(grantCombatExperienceRewards(character, defeatedEvents, defeatedEnemy.experienceReward));
       experienceAwarded = addBigValues(experienceAwarded, defeatedEnemy.experienceReward);
       for (const event of defeatedEvents) {
         const reward = rollLoot(
           loot,
           inventory,
-          starterLootTable,
+          lootTable,
           defeatedEnemy.id,
           event.id + loot.nextDropSequence,
           equipmentCatalog,

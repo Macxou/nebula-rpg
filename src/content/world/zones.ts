@@ -19,17 +19,17 @@ export const enemyCatalog: EnemyDefinition[] = [
       { id: "warden-wrath", name: "Courroux astral", healthThresholdPercent: 35, enemyDamageMultiplier: 1.4, attackSpeedMultiplier: 1.25 }
     ], name: "Gardien du sanctuaire", level: 3, rarity: "boss",
     health: bigValue(1850), damage: bigValue(38), attacksPerSecond: 0.75,
-    experienceReward: bigValue(90), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(90), lootTableId: "sanctuary-warden"
   },
   {
     id: "thorn-stalker", name: "Traqueur d'épines", level: 5, rarity: "normal",
     health: bigValue(2400), damage: bigValue(42), attacksPerSecond: 0.8,
-    experienceReward: bigValue(110), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(110), lootTableId: "fractured-gardens"
   },
   {
     id: "crystal-hunter", name: "Chasseur cristallin", level: 6, rarity: "elite",
     health: bigValue(3200), damage: bigValue(48), attacksPerSecond: 0.85,
-    experienceReward: bigValue(145), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(145), lootTableId: "fractured-gardens"
   },
   {
     id: "garden-colossus",
@@ -38,17 +38,17 @@ export const enemyCatalog: EnemyDefinition[] = [
       { id: "colossus-crush", name: "Écrasement", healthThresholdPercent: 30, enemyDamageMultiplier: 1.6, attackSpeedMultiplier: 1.2 }
     ], name: "Colosse des jardins", level: 7, rarity: "boss",
     health: bigValue(5200), damage: bigValue(62), attacksPerSecond: 0.9,
-    experienceReward: bigValue(260), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(260), lootTableId: "garden-colossus"
   },
   {
     id: "void-forger", name: "Forgeron du Néant", level: 10, rarity: "normal",
     health: bigValue(6500), damage: bigValue(70), attacksPerSecond: 0.9,
-    experienceReward: bigValue(320), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(320), lootTableId: "void-forge"
   },
   {
     id: "rift-guardian", name: "Gardien de la faille", level: 12, rarity: "elite",
     health: bigValue(9200), damage: bigValue(88), attacksPerSecond: 1,
-    experienceReward: bigValue(460), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(460), lootTableId: "void-forge"
   },
   {
     id: "abyssal-engine",
@@ -57,7 +57,7 @@ export const enemyCatalog: EnemyDefinition[] = [
       { id: "engine-core-break", name: "Rupture du noyau", healthThresholdPercent: 30, enemyDamageMultiplier: 1.7, attackSpeedMultiplier: 1.35 }
     ], name: "Moteur abyssal", level: 15, rarity: "boss",
     health: bigValue(16000), damage: bigValue(115), attacksPerSecond: 1.1,
-    experienceReward: bigValue(850), lootTableId: "forgotten-sanctuary"
+    experienceReward: bigValue(850), lootTableId: "abyssal-engine"
   }
 ];
 
