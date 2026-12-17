@@ -237,10 +237,6 @@ export default function App() {
     startEncounter(selectZone(worldState, zoneId, character.level, zoneCatalog));
   }
 
-  function onNextEncounter() {
-    startEncounter(advanceWorldEncounter(worldState, zoneCatalog));
-  }
-
   function updateEquipment(nextInventory: EquipmentState) {
     const nextCombat = applyEquipmentStatsToCombat(latestCombat.current, nextInventory, activeClassIds);
     latestInventory.current = nextInventory;
@@ -443,41 +439,60 @@ export default function App() {
       if (accumulator >= 50) {
         const elapsed = Math.floor(accumulator / 50) * 50;
         accumulator %= 50;
-        const result = advanceCombatWithSkills(
-          latestCombat.current,
-          latestSkillCombat.current,
-          elapsed,
-          latestSkillLoadout.current,
-          arcanistSkills
-        );
-        latestCombat.current = result.combat;
-        latestSkillCombat.current = result.skills;
-        setCombat(result.combat);
-        setSkillCombat(result.skills);
-        const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
-        if (defeatedEvents.length > 0) {
-          const defeatedEnemy = latestEnemy.current;
-          const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents, defeatedEnemy.experienceReward);
-          latestCharacter.current = rewardedCharacter;
-          setCharacter(rewardedCharacter);
-          for (const event of defeatedEvents) {
-            const reward = rollLoot(
-              latestLoot.current,
-              latestInventory.current,
-              starterLootTable,
-              defeatedEnemy.id,
-              event.id + latestLoot.current.nextDropSequence,
-              equipmentCatalog
-            );
-            latestLoot.current = reward.state;
-            latestInventory.current = reward.inventory;
-          }
-          setLoot(latestLoot.current);
-          setInventory(latestInventory.current);
-          const unlockedWorld = unlockAvailableZones(latestWorldState.current, rewardedCharacter.level, zoneCatalog);
-          if (unlockedWorld.unlockedZoneIds.length !== latestWorldState.current.unlockedZoneIds.length) {
-            latestWorldState.current = unlockedWorld;
-            setWorldState(unlockedWorld);
+        if (latestCombat.current.defeated) {
+          // A victory is already rewarded; start the next encounter without waiting for input.
+          const nextWorld = advanceWorldEncounter(latestWorldState.current, zoneCatalog);
+          const nextEnemy = getCurrentEnemy(nextWorld, zoneCatalog, enemyCatalog);
+          latestWorldState.current = nextWorld;
+          latestEnemy.current = nextEnemy;
+          setWorldState(nextWorld);
+          const activeBuild = latestCharacter.current.builds[latestCharacter.current.activeBuildId];
+          const nextCombat = applyEquipmentStatsToCombat(
+            createCombatState({ health: nextEnemy.health, damage: nextEnemy.damage }),
+            latestInventory.current,
+            activeBuild?.classIds ?? ["arcanist"]
+          );
+          latestCombat.current = nextCombat;
+          latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond);
+          setCombat(nextCombat);
+          setSkillCombat(latestSkillCombat.current);
+        } else if (!latestSkillCombat.current.playerDefeated) {
+          const result = advanceCombatWithSkills(
+            latestCombat.current,
+            latestSkillCombat.current,
+            elapsed,
+            latestSkillLoadout.current,
+            arcanistSkills
+          );
+          latestCombat.current = result.combat;
+          latestSkillCombat.current = result.skills;
+          setCombat(result.combat);
+          setSkillCombat(result.skills);
+          const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
+          if (defeatedEvents.length > 0) {
+            const defeatedEnemy = latestEnemy.current;
+            const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents, defeatedEnemy.experienceReward);
+            latestCharacter.current = rewardedCharacter;
+            setCharacter(rewardedCharacter);
+            for (const event of defeatedEvents) {
+              const reward = rollLoot(
+                latestLoot.current,
+                latestInventory.current,
+                starterLootTable,
+                defeatedEnemy.id,
+                event.id + latestLoot.current.nextDropSequence,
+                equipmentCatalog
+              );
+              latestLoot.current = reward.state;
+              latestInventory.current = reward.inventory;
+            }
+            setLoot(latestLoot.current);
+            setInventory(latestInventory.current);
+            const unlockedWorld = unlockAvailableZones(latestWorldState.current, rewardedCharacter.level, zoneCatalog);
+            if (unlockedWorld.unlockedZoneIds.length !== latestWorldState.current.unlockedZoneIds.length) {
+              latestWorldState.current = unlockedWorld;
+              setWorldState(unlockedWorld);
+            }
           }
         }
       }
@@ -528,7 +543,7 @@ export default function App() {
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(combat.defeated || skillCombat.playerDefeated) && <button className="next" onClick={() => combat.defeated ? onNextEncounter() : startEncounter(worldState)}>{combat.defeated ? "Ennemi suivant" : "Recommencer"} <span>↗</span></button>}
+          {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
         <section className="inventory-card">
