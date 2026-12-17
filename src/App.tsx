@@ -387,7 +387,7 @@ export default function App() {
         latestInventory.current = starterInventory;
         latestLoot.current = createLootState();
         setLoot(latestLoot.current);
-        latestSkillCombat.current = createSkillCombatState();
+        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
         setSkillCombat(latestSkillCombat.current);
       } else if (envelope?.schemaVersion === 2 && isEquipmentGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
@@ -403,7 +403,7 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = createLootState();
         setLoot(latestLoot.current);
-        latestSkillCombat.current = createSkillCombatState();
+        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
         setSkillCombat(latestSkillCombat.current);
       } else if (envelope?.schemaVersion === 3 && isLootGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
@@ -419,7 +419,7 @@ export default function App() {
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = createSkillCombatState();
+        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
         setSkillCombat(latestSkillCombat.current);
       } else if (envelope?.schemaVersion === 4 && isPreviousGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
@@ -435,7 +435,7 @@ export default function App() {
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = createSkillCombatState();
+        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
         setSkillCombat(latestSkillCombat.current);
       } else if (envelope?.schemaVersion === 5 && isSkillGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
