@@ -61,20 +61,25 @@ describe("build passive points and modifiers", () => {
   });
 
   it("combines summon count and stat bonuses independently", () => {
-    const character = grantSharedExperience(createCharacterState(), bigValue(100));
+    const character = grantSharedExperience(createCharacterState(), bigValue(300));
     const summonPassives: PassiveDefinition[] = [
       { id: "legion", classId: "arcanist", name: "Legion", description: "", pointCost: 1, modifiers: {}, summonModifiers: {
         additionalCount: "1", countMultiplier: "2", healthMultiplier: bigValue(1.2),
         damageMultiplier: bigValue(1.15), defenseMultiplier: bigValue(1.1), attackSpeedMultiplier: 1.05
+      } },
+      { id: "swarm", classId: "arcanist", name: "Swarm", description: "", pointCost: 1, prerequisiteIds: ["legion"], modifiers: {}, summonModifiers: {
+        countMultiplier: "3", healthMultiplier: bigValue(1.5), damageMultiplier: bigValue(1.2),
+        defenseMultiplier: bigValue(1.1), attackSpeedMultiplier: 1.1
       } }
     ];
-    const selected = setBuildPassives(character, character.activeBuildId, ["legion"], summonPassives);
+    const selected = setBuildPassives(character, character.activeBuildId, ["legion", "swarm"], summonPassives);
     const modifiers = getBuildSummonModifiers(selected, selected.activeBuildId, summonPassives);
     expect(modifiers.additionalCount).toBe("1");
-    expect(modifiers.countMultiplier).toBe("2");
-    expect(modifiers.healthMultiplier).toEqual(bigValue(1.2));
-    expect(modifiers.damageMultiplier).toEqual(bigValue(1.15));
-    expect(modifiers.attackSpeedMultiplier).toBe(1.05);
+    expect(modifiers.countMultiplier).toBe("6");
+    expect(modifiers.healthMultiplier).toEqual(bigValue(1.8));
+    expect(modifiers.damageMultiplier).toEqual(bigValue(1.38));
+    expect(modifiers.defenseMultiplier).toEqual(bigValue(1.21));
+    expect(modifiers.attackSpeedMultiplier).toBeCloseTo(1.155);
   });
 
   it("rejects passives from classes not in the active build", () => {
