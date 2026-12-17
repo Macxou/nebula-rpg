@@ -201,7 +201,7 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
       typeof group.count === "string" && /^[1-9]\d*$/.test(group.count) &&
       isRecord(group.statsPerUnit) && isBigValue(group.statsPerUnit.health) && isBigValue(group.statsPerUnit.damage) &&
       isBigValue(group.statsPerUnit.defense) &&
-      (group.currentHealth === undefined || (isBigValue(group.currentHealth) && group.currentHealth.mantissa >= 0)) &&
+      (group.currentHealth === undefined || (isBigValue(group.currentHealth) && group.currentHealth.mantissa > 0)) &&
       (group.aggroPriority === undefined || (typeof group.aggroPriority === "number" && Number.isFinite(group.aggroPriority) && group.aggroPriority >= 0)) &&
       typeof group.statsPerUnit.attacksPerSecond === "number" &&
       Number.isFinite(group.statsPerUnit.attacksPerSecond) && group.statsPerUnit.attacksPerSecond > 0 &&
