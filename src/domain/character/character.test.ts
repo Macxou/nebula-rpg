@@ -98,11 +98,10 @@ describe("shared character progression and class switching", () => {
   });
 
   it("preserves specialization choices independently per class", () => {
-    let character = createCharacterState();
+    let character = { ...createCharacterState(), level: 8 };
     character = selectSpecialization(character, "arcanist", "destruction");
     character = unlockClass(character, "technomancer");
-    character = unlockSpecialization(character, "arcanist", "summoning");
-    character = { ...character, classProgress: { ...character.classProgress, technomancer: { unlockedSpecializationIds: ["drones"] } } };
+    character = unlockAvailableSpecializations(character);
     character = selectSpecialization(character, "technomancer", "drones");
     expect(character.classProgress.arcanist.activeSpecializationId).toBe("destruction");
     expect(character.classProgress.technomancer.activeSpecializationId).toBe("drones");
