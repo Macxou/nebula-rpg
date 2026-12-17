@@ -27,10 +27,10 @@ export const classCatalog: ClassDefinition[] = [
     ]
   },
   {
-    id: "technomancer", name: "Technomancien", role: "Technologie avancée", unlockLevel: 8, playable: false, specializations: [
-      { id: "drones", name: "Drones", unlockLevel: 8, description: "Déploie des unités autonomes et des essaims mécaniques.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 } },
-      { id: "artillery", name: "Artillerie", unlockLevel: 12, description: "Concentre les dégâts dans des salves technologiques.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 } },
-      { id: "support", name: "Support", unlockLevel: 16, description: "Optimise les ressources, les protections et les alliés.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 } }
+    id: "technomancer", name: "Technomancien", role: "Technologie avancée", unlockLevel: 8, playable: true, specializations: [
+      { id: "drones", name: "Drones", unlockLevel: 8, description: "Déploie des unités autonomes et des essaims mécaniques.", combatModifiers: { skillDamageMultiplier: 1.05, resourceRegenerationMultiplier: 1.15, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 0.95 } },
+      { id: "artillery", name: "Artillerie", unlockLevel: 12, description: "Concentre les dégâts dans des salves technologiques.", combatModifiers: { skillDamageMultiplier: 1.2, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1.05 } },
+      { id: "support", name: "Support", unlockLevel: 16, description: "Optimise les ressources, les protections et les alliés.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1.1, shieldStrengthMultiplier: 1.25, enemyDamageMultiplier: 0.9, cooldownMultiplier: 1 } }
     ]
   },
   {
