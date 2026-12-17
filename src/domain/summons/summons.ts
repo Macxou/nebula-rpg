@@ -180,7 +180,7 @@ export function normalizeSummonGroups(groups: readonly SummonGroup[]): SummonGro
     if (!definition) throw new Error("Unknown saved summon definition: " + group.definitionId);
     const currentHealth = group.currentHealth ?? group.statsPerUnit.health;
     const aggroPriority = group.aggroPriority ?? definition.aggroPriority;
-    if (compareBigValues(currentHealth, BIG_ZERO) < 0 ||
+    if (compareBigValues(currentHealth, BIG_ZERO) <= 0 ||
         compareBigValues(currentHealth, group.statsPerUnit.health) > 0 ||
         !Number.isFinite(aggroPriority) || aggroPriority < 0) {
       throw new RangeError("Saved summon runtime state is invalid");
