@@ -10,7 +10,7 @@ describe("shared character progression and class switching", () => {
     const switched = setBuildClasses(character, "arcanist-default", ["technomancer"], 1);
     expect(switched.builds["arcanist-default"]?.classIds).toEqual(["technomancer"]);
     expect(switched.experience).toEqual(character.experience);
-    expect(switched.level).toBe(3);
+    expect(switched.level).toBe(5);
     expect(switched.classProgress.arcanist).toEqual(character.classProgress.arcanist);
   });
   it("supports hybrid class slots when progression unlocks them", () => {

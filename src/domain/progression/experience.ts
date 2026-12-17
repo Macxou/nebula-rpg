@@ -2,9 +2,7 @@ import { bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type 
 
 /**
  * Cumulative XP required to reach a level.
- * The initial curve is deliberately simple and data-independent:
- * level 1 = 0 XP; level N = 50 * N * (N - 1).
- * Keep this function as the single tuning point for future balancing.
+ * Initial tuning curve: level 1 = 0 XP; level N = 50 * N * (N - 1).
  */
 export function experienceRequiredForLevel(level: number): BigValue {
   if (!Number.isSafeInteger(level) || level < 1) {
@@ -17,10 +15,14 @@ export function experienceRequiredForLevel(level: number): BigValue {
   );
 }
 
-/** Resolves the highest level whose cumulative threshold has been reached. */
+/** Resolves the highest reachable level without silently saturating the numeric level field. */
 export function levelForExperience(totalExperience: BigValue): number {
   if (compareBigValues(totalExperience, bigValue(0)) < 0) {
     throw new RangeError("Total experience cannot be negative");
+  }
+  const maximumSupportedExperience = experienceRequiredForLevel(Number.MAX_SAFE_INTEGER);
+  if (compareBigValues(totalExperience, maximumSupportedExperience) >= 0) {
+    throw new RangeError("Level exceeds the safe integer range; migrate character level to an arbitrary-precision representation");
   }
 
   let low = 1;
