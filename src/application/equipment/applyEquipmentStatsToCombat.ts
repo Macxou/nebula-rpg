@@ -1,5 +1,5 @@
 import { bigValue, bigValueRatioToNumber, bigValueToFiniteNumber, multiplyBigValues } from "../../domain/combat/bigValue";
-import { changeAttackSpeed, normalizeCombatState, type PersistedCombatState } from "../../domain/combat/combat";
+import { changeAttackSpeed, normalizeCombatState, type CombatState, type PersistedCombatState } from "../../domain/combat/combat";
 import { calculateCharacterStats, type EquipmentState } from "../../domain/equipment/equipment";
 import { equipmentCatalog } from "../../content/items/catalog";
 import type { ClassId } from "../../content/classes/catalog";
