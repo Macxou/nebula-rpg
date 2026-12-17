@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bigValue } from "./bigValue";
+import { bigValue } from "../combat/bigValue";
 import { createClassResourceState, gainClassResource, regenerateClassResources, spendClassResource } from "./classResources";
 
 describe("class resource pools", () => {
