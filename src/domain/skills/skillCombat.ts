@@ -230,7 +230,7 @@ export function advanceCombatWithSkills(
   if (initialSkills.criticalMultiplier && compareBigValues(initialSkills.criticalMultiplier, bigValue(1)) < 0) {
     throw new RangeError("criticalMultiplier must be at least one");
   }
-  const skillClassIds = [...new Set<ClassId>(["arcanist", ...definitions.map(skill => skill.classId as ClassId)])];
+  const skillClassIds = [...new Set<ClassId>(definitions.length > 0 ? definitions.map(skill => skill.classId as ClassId) : Object.keys(initialSkills.classResources ?? { arcanist: true }) as ClassId[])];
   let skills: SkillCombatState = {
     ...ensureSkillCombatResources(initialSkills, skillClassIds),
     nextReadyAtBySkill: { ...initialSkills.nextReadyAtBySkill },
