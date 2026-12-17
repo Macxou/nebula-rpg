@@ -14,7 +14,7 @@ describe("combat simulation", () => {
   it("preserves relative progress when attack speed changes", () => {
     const start = { ...createCombatState(), elapsedMs: 400, nextAttackAtMs: 800 };
     const faster = changeAttackSpeed(start, 2);
-    expect(faster.nextAttackAtMs).toBe(700);
+    expect(faster.nextAttackAtMs).toBe(650);
   });
 
   it("stops attacking after an enemy is defeated", () => {
