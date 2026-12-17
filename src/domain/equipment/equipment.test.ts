@@ -87,6 +87,14 @@ describe("inventory and equipment", () => {
     expect(modifiers.attackSpeedMultiplier).toBeCloseTo(1.155);
   });
 
+  it("ignores class-restricted summon gear outside the active build", () => {
+    let state = addOwnedItem(createEquipmentState(), { instanceId: "astral-focus", definitionId: "astral-summoner-focus" }, equipmentCatalog);
+    state = equipItem(state, "astral-focus", ["arcanist"], equipmentCatalog);
+    const modifiers = getEquipmentSummonModifiers(state, equipmentCatalog, ["guardian"]);
+    expect(modifiers.countMultiplier).toBe("1");
+    expect(modifiers.damageMultiplier).toEqual(bigValue(1));
+  });
+
   it("rejects fractional summon count affixes", () => {
     let state = addOwnedItem(createEquipmentState(), {
       instanceId: "fractional-count",
