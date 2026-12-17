@@ -118,8 +118,8 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
         isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
         ["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(String(affix.stat)) && isBigValue(affix.value) &&
         (affix.exactIntegerValue === undefined || (typeof affix.exactIntegerValue === "string" &&
-          ((affix.stat === "summonAdditionalCount" && /^(0|[1-9]\\d*)$/.test(affix.exactIntegerValue)) ||
-           (affix.stat === "summonCountMultiplier" && /^[1-9]\\d*$/.test(affix.exactIntegerValue)))))
+          ((affix.stat === "summonAdditionalCount" && /^(0|[1-9]\d*)$/.test(affix.exactIntegerValue)) ||
+           (affix.stat === "summonCountMultiplier" && /^[1-9]\d*$/.test(affix.exactIntegerValue)))))
       )))) &&
     isRecord(value["inventory"].equippedBySlot);
 }
