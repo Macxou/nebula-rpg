@@ -13,7 +13,11 @@ export const enemyCatalog: EnemyDefinition[] = [
     experienceReward: bigValue(45), lootTableId: "forgotten-sanctuary"
   },
   {
-    id: "sanctuary-warden", name: "Gardien du sanctuaire", level: 3, rarity: "boss",
+    id: "sanctuary-warden",
+    bossPhases: [
+      { id: "warden-awakening", name: "Sceau brisé", healthThresholdPercent: 70, enemyDamageMultiplier: 1, attackSpeedMultiplier: 1.15 },
+      { id: "warden-wrath", name: "Courroux astral", healthThresholdPercent: 35, enemyDamageMultiplier: 1.4, attackSpeedMultiplier: 1.25 }
+    ], name: "Gardien du sanctuaire", level: 3, rarity: "boss",
     health: bigValue(1850), damage: bigValue(38), attacksPerSecond: 0.75,
     experienceReward: bigValue(90), lootTableId: "forgotten-sanctuary"
   },
@@ -28,7 +32,11 @@ export const enemyCatalog: EnemyDefinition[] = [
     experienceReward: bigValue(145), lootTableId: "forgotten-sanctuary"
   },
   {
-    id: "garden-colossus", name: "Colosse des jardins", level: 7, rarity: "boss",
+    id: "garden-colossus",
+    bossPhases: [
+      { id: "colossus-roots", name: "Racines éveillées", healthThresholdPercent: 70, enemyDamageMultiplier: 1.1, attackSpeedMultiplier: 1.1 },
+      { id: "colossus-crush", name: "Écrasement", healthThresholdPercent: 30, enemyDamageMultiplier: 1.6, attackSpeedMultiplier: 1.2 }
+    ], name: "Colosse des jardins", level: 7, rarity: "boss",
     health: bigValue(5200), damage: bigValue(62), attacksPerSecond: 0.9,
     experienceReward: bigValue(260), lootTableId: "forgotten-sanctuary"
   },
@@ -43,7 +51,11 @@ export const enemyCatalog: EnemyDefinition[] = [
     experienceReward: bigValue(460), lootTableId: "forgotten-sanctuary"
   },
   {
-    id: "abyssal-engine", name: "Moteur abyssal", level: 15, rarity: "boss",
+    id: "abyssal-engine",
+    bossPhases: [
+      { id: "engine-overheat", name: "Surchauffe", healthThresholdPercent: 70, enemyDamageMultiplier: 1.2, attackSpeedMultiplier: 1.2 },
+      { id: "engine-core-break", name: "Rupture du noyau", healthThresholdPercent: 30, enemyDamageMultiplier: 1.7, attackSpeedMultiplier: 1.35 }
+    ], name: "Moteur abyssal", level: 15, rarity: "boss",
     health: bigValue(16000), damage: bigValue(115), attacksPerSecond: 1.1,
     experienceReward: bigValue(850), lootTableId: "forgotten-sanctuary"
   }

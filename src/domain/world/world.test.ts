@@ -53,4 +53,18 @@ describe("world zones and encounters", () => {
     state = advanceWorldEncounter(state, zoneCatalog);
     expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("thorn-stalker");
   });
+
+  it("defines ordered, valid phases only for bosses", () => {
+    const bosses = enemyCatalog.filter(enemy => enemy.rarity === "boss");
+    expect(bosses.every(enemy => (enemy.bossPhases?.length ?? 0) >= 2)).toBe(true);
+    const invalid = {
+      ...enemyCatalog.find(enemy => enemy.rarity === "boss")!,
+      bossPhases: [
+        { id: "first", name: "First", healthThresholdPercent: 30, enemyDamageMultiplier: 1, attackSpeedMultiplier: 1 },
+        { id: "second", name: "Second", healthThresholdPercent: 70, enemyDamageMultiplier: 1, attackSpeedMultiplier: 1 }
+      ]
+    };
+    expect(isWorldState(createWorldState(zoneCatalog), zoneCatalog, [invalid, ...enemyCatalog.filter(enemy => enemy.id !== invalid.id)])).toBe(false);
+  });
+
 });

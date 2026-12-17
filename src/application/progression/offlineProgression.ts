@@ -92,6 +92,7 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
       continue;
     }
 
+    const activeEnemy = getCurrentEnemy(world, zoneCatalog, enemyCatalog);
     const result = advanceCombatWithSkills(
       combat,
       skillCombat,
@@ -99,7 +100,8 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
       input.loadout,
       input.skills ?? getArcanistSkillsForSpecialization(character.classProgress.arcanist.activeSpecializationId),
       input.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
-      input.procDefinitions ?? []
+      input.procDefinitions ?? [],
+      activeEnemy.bossPhases ?? []
     );
     const consumed = result.combat.elapsedMs - combat.elapsedMs;
     if (!Number.isFinite(consumed) || consumed < 0 || consumed > remainingMs) {

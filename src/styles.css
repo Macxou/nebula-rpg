@@ -70,3 +70,5 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .passive-card strong{display:block;font-size:9px}
 .passive-card small{display:block;margin-top:3px;font-size:7px;line-height:1.4;color:#aaa6c7}
 .passive-card em{flex-shrink:0;font-size:7px;font-style:normal;letter-spacing:.5px;color:#b9a2f5}
+
+.boss-phase{display:inline-block;margin-top:5px;padding:3px 6px;border:1px solid #986ed0;border-radius:5px;background:#302345;color:#d9b8ff;font-size:8px;letter-spacing:.5px}

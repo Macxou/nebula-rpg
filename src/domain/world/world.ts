@@ -1,6 +1,14 @@
 import { BIG_ZERO, compareBigValues } from "../combat/bigValue";
 import type { BigValue } from "../combat/bigValue";
 
+export interface BossPhaseDefinition {
+  id: string;
+  name: string;
+  /** Enter this phase when remaining boss health reaches this percentage or lower. */
+  healthThresholdPercent: number;
+  enemyDamageMultiplier: number;
+  attackSpeedMultiplier: number;
+}
 export interface EnemyDefinition {
   id: string;
   name: string;
@@ -11,6 +19,7 @@ export interface EnemyDefinition {
   attacksPerSecond: number;
   experienceReward: BigValue;
   lootTableId: string;
+  bossPhases?: BossPhaseDefinition[];
 }
 export interface ZoneDefinition {
   id: string;
@@ -38,6 +47,22 @@ function validateCatalog(zones: readonly ZoneDefinition[], enemies?: readonly En
         compareBigValues(enemy.experienceReward, BIG_ZERO) < 0) throw new RangeError("Enemy health must be positive; damage and experience non-negative");
     if (!Number.isFinite(enemy.attacksPerSecond) || enemy.attacksPerSecond <= 0) throw new RangeError("Enemy attack speed must be positive and finite");
     if (!enemy.lootTableId.trim()) throw new Error("Enemy loot table ID is required");
+    if (enemy.bossPhases?.length && enemy.rarity !== "boss") throw new Error("Only bosses can define boss phases: " + enemy.id);
+    const phaseIds = new Set<string>();
+    let previousThreshold = 101;
+    for (const phase of enemy.bossPhases ?? []) {
+      if (!phase.id.trim() || phaseIds.has(phase.id) || !phase.name.trim()) throw new Error("Boss phase IDs and names must be unique and non-empty");
+      phaseIds.add(phase.id);
+      if (!Number.isFinite(phase.healthThresholdPercent) || phase.healthThresholdPercent <= 0 ||
+          phase.healthThresholdPercent >= 100 || phase.healthThresholdPercent >= previousThreshold) {
+        throw new RangeError("Boss phase thresholds must be strictly descending percentages between zero and one hundred");
+      }
+      if (!Number.isFinite(phase.enemyDamageMultiplier) || phase.enemyDamageMultiplier <= 0 ||
+          !Number.isFinite(phase.attackSpeedMultiplier) || phase.attackSpeedMultiplier <= 0) {
+        throw new RangeError("Boss phase multipliers must be positive and finite");
+      }
+      previousThreshold = phase.healthThresholdPercent;
+    }
   }
   for (const zone of zones) {
     if (!zone.id.trim() || zoneIds.has(zone.id)) throw new Error("Zone IDs must be unique and non-empty");
