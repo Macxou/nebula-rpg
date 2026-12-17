@@ -574,7 +574,8 @@ export function advanceCombatWithSkills(
         type: "enemy-hit",
         damage: damageToPlayer,
         atMs: combat.elapsedMs
-      });\n      if (compareBigValues(effectiveEnemyDamage, BIG_ZERO) > 0 && skills.classResources) {
+      });
+      if (compareBigValues(effectiveEnemyDamage, BIG_ZERO) > 0 && skills.classResources) {
         const activeClassIds = [...new Set(definitions.map(skill => skill.classId as ClassId))];
         let classResources = skills.classResources;
         for (const classId of activeClassIds) {
