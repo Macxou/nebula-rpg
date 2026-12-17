@@ -71,6 +71,16 @@ export const arcanistSkills: SkillDefinition[] = [
     effect: { kind: "summon", summonId: "astral-familiar" }
   },
   {
+    id: "astral-guardian-call",
+    name: "Invocation du gardien de constellation",
+    classId: "arcanist",
+    specializationId: "summoning",
+    cooldownMs: 26000,
+    resourceCost: bigValue(50),
+    condition: { kind: "always" },
+    effect: { kind: "summon", summonId: "astral-guardian" }
+  },
+  {
     id: "astral-sentinel",
     name: "Sentinelle astrale",
     classId: "arcanist",
