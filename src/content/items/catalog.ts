@@ -1,5 +1,6 @@
 import { bigValue } from "../../domain/combat/bigValue";
 import { addOwnedItem, createEquipmentState, equipItem, type EquipmentDefinition, type EquipmentState } from "../../domain/equipment/equipment";
+import type { LootTable } from "../../domain/loot/loot";
 
 export const equipmentCatalog: EquipmentDefinition[] = [
   {
@@ -31,8 +32,35 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     slot: "ring",
     rarity: "uncommon",
     statModifiers: { attackDamage: bigValue(4), attackSpeed: bigValue("0.03") }
+  },
+  {
+    id: "void-thread-mantle",
+    name: "Manteau de fil du Néant",
+    slot: "legs",
+    rarity: "rare",
+    classRestrictions: ["arcanist"],
+    statModifiers: { maxHealth: bigValue(38), attackSpeed: bigValue("0.08") }
+  },
+  {
+    id: "fractured-star",
+    name: "Étoile fracturée",
+    slot: "amulet",
+    rarity: "epic",
+    statModifiers: { attackDamage: bigValue(22), maxHealth: bigValue(18) }
   }
 ];
+
+export const starterLootTable: LootTable = {
+  id: "forgotten-sanctuary",
+  creditsMin: 8,
+  creditsMax: 15,
+  entries: [
+    { definitionId: "wanderer-hood", weight: 55 },
+    { definitionId: "prismatic-ring", weight: 30 },
+    { definitionId: "void-thread-mantle", weight: 12 },
+    { definitionId: "fractured-star", weight: 3 }
+  ]
+};
 
 export function createStarterEquipmentState(): EquipmentState {
   let state = createEquipmentState();
