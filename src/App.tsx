@@ -20,7 +20,7 @@ import {
   EQUIPMENT_SLOTS, equipItem, getEquipmentBonuses, unequipItem,
   type EquipmentSlot, type EquipmentState
 } from "./domain/equipment/equipment";
-import { affixCatalog, createStarterEquipmentState, equipmentCatalog } from "./content/items/catalog";
+import { createStarterEquipmentState, equipmentCatalog } from "./content/items/catalog";
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 
