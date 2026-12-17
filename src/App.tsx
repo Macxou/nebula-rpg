@@ -5,7 +5,12 @@ import { formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { createCharacterState, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
-import { createEquipmentState, type EquipmentState } from "./domain/equipment/equipment";
+import {
+  EQUIPMENT_SLOTS, equipItem, getEquipmentBonuses, unequipItem,
+  type EquipmentSlot, type EquipmentState
+} from "./domain/equipment/equipment";
+import { createStarterEquipmentState, equipmentCatalog } from "./content/items/catalog";
+import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 
 interface LegacyGameSaveState {
@@ -48,18 +53,39 @@ function isGameSaveState(value: unknown): value is GameSaveState {
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
+type Screen = "combat" | "inventory";
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
   const repository = useRef<SaveRepository<unknown> | null>(null);
   const latestCombat = useRef<CombatState>(createCombatState());
   const latestCharacter = useRef<CharacterState>(createCharacterState());
-  const latestInventory = useRef<EquipmentState>(createEquipmentState());
-  const [combat, setCombat] = useState<CombatState>(() => createCombatState());
+  const latestInventory = useRef<EquipmentState>(createStarterEquipmentState());
+  const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState(), createStarterEquipmentState(), ["arcanist"]));
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
-  const [inventory, setInventory] = useState<EquipmentState>(() => createEquipmentState());
+  const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
+  const [screen, setScreen] = useState<Screen>("combat");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
+
+  const activeClassIds = character.builds[character.activeBuildId]?.classIds ?? ["arcanist"];
+  const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
+
+  function updateEquipment(nextInventory: EquipmentState) {
+    const nextCombat = applyEquipmentStatsToCombat(latestCombat.current, nextInventory, activeClassIds);
+    latestInventory.current = nextInventory;
+    latestCombat.current = nextCombat;
+    setInventory(nextInventory);
+    setCombat(nextCombat);
+  }
+
+  function onEquip(instanceId: string) {
+    updateEquipment(equipItem(inventory, instanceId, activeClassIds, equipmentCatalog));
+  }
+
+  function onUnequip(slot: EquipmentSlot) {
+    updateEquipment(unequipItem(inventory, slot));
+  }
 
   useEffect(() => {
     if (!arenaHost.current) return;
@@ -79,22 +105,24 @@ export default function App() {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
         };
-        const initialInventory = createEquipmentState();
-        setCombat(envelope.state.combat);
+        const starterInventory = createStarterEquipmentState();
+        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, starterInventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
         setCharacter(restoredCharacter);
-        setInventory(initialInventory);
-        latestCombat.current = envelope.state.combat;
+        setInventory(starterInventory);
+        latestCombat.current = restoredCombat;
         latestCharacter.current = restoredCharacter;
-        latestInventory.current = initialInventory;
+        latestInventory.current = starterInventory;
       } else if (envelope?.schemaVersion === 2 && isGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
         };
-        setCombat(envelope.state.combat);
+        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
         setCharacter(restoredCharacter);
         setInventory(envelope.state.inventory);
-        latestCombat.current = envelope.state.combat;
+        latestCombat.current = restoredCombat;
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
       }
@@ -207,17 +235,57 @@ export default function App() {
           <div className="xp-values"><span>{formatBigValue(earnedThisLevel)} XP</span><span>{formatBigValue(requiredThisLevel)} XP</span></div>
         </div>
       </section>
-      <section className="combat-card">
-        <div className="section-heading"><div><span className="eyebrow">ZONE 01 · FAILLE</span><h2>Sanctuaire oublié</h2></div><span className="live"><i /> AUTO</span></div>
-        <div className="arena" ref={arenaHost} />
-        <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{Math.ceil(combat.enemyHp)} <small>/ {combat.enemyMaxHp}</small></strong></div>
-        <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
-        <div className="player-row"><span>PV du héros</span><strong>{Math.ceil(combat.playerHp)} / {combat.playerMaxHp}</strong></div>
-        <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
-        <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{combat.playerDamage}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-        {combat.defeated && <button className="next" onClick={() => { const nextCombat = createCombatState(); latestCombat.current = nextCombat; setCombat(nextCombat); }}>Nouvel affrontement <span>↗</span></button>}
-      </section>
-      <nav className="bottom-nav"><button className="selected"><b>✧</b>Combat</button><button><b>♙</b>Héros</button><button><b>◈</b>Butin</button><button><b>⌘</b>Monde</button></nav>
+      {screen === "combat" ? (
+        <section className="combat-card">
+          <div className="section-heading"><div><span className="eyebrow">ZONE 01 · FAILLE</span><h2>Sanctuaire oublié</h2></div><span className="live"><i /> AUTO</span></div>
+          <div className="arena" ref={arenaHost} />
+          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{Math.ceil(combat.enemyHp)} <small>/ {combat.enemyMaxHp}</small></strong></div>
+          <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
+          <div className="player-row"><span>PV du héros</span><strong>{Math.ceil(combat.playerHp)} / {combat.playerMaxHp}</strong></div>
+          <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
+          <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{combat.playerDamage}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
+          {combat.defeated && <button className="next" onClick={() => { const nextCombat = createCombatState(); latestCombat.current = applyEquipmentStatsToCombat(nextCombat, inventory, activeClassIds); setCombat(latestCombat.current); }}>Nouvel affrontement <span>↗</span></button>}
+        </section>
+      ) : (
+        <section className="inventory-card">
+          <div className="section-heading"><div><span className="eyebrow">ÉQUIPEMENT DU HÉROS</span><h2>Arsenal astral</h2></div><span className="inventory-count">{inventory.items.length} OBJETS</span></div>
+          <div className="equipment-slots">
+            {EQUIPMENT_SLOTS.map(slot => {
+              const instanceId = inventory.equippedBySlot[slot];
+              const owned = inventory.items.find(item => item.instanceId === instanceId);
+              const definition = owned ? equipmentCatalog.find(item => item.id === owned.definitionId) : undefined;
+              return <div className="equipment-slot" key={slot}>
+                <span className="slot-name">{slot.toUpperCase()}</span>
+                <span className={`item-name ${definition?.rarity ?? "empty"}`}>{definition?.name ?? "Emplacement vide"}</span>
+                {instanceId && <button className="small-action" onClick={() => onUnequip(slot)}>Retirer</button>}
+              </div>;
+            })}
+          </div>
+          <div className="inventory-stats">
+            <span><small>ATTAQUE</small><strong>+{formatBigValue(equipmentBonuses.attackDamage)}</strong></span>
+            <span><small>VIE</small><strong>+{formatBigValue(equipmentBonuses.maxHealth)}</strong></span>
+            <span><small>VITESSE</small><strong>+{formatBigValue(equipmentBonuses.attackSpeed)}</strong></span>
+          </div>
+          <div className="inventory-list">
+            <span className="eyebrow">OBJETS POSSÉDÉS</span>
+            {inventory.items.map(item => {
+              const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
+              if (!definition) return null;
+              const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
+              const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
+              return <div className="inventory-item" key={item.instanceId}>
+                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}</small></div>
+                {equipped ? <span className="equipped-label">ÉQUIPÉ</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
+              </div>;
+            })}
+          </div>
+        </section>
+      )}
+      <nav className="bottom-nav">
+        <button className={screen === "combat" ? "selected" : ""} onClick={() => setScreen("combat")}><b>✧</b>Combat</button>
+        <button className={screen === "inventory" ? "selected" : ""} onClick={() => setScreen("inventory")}><b>♙</b>Héros</button>
+        <button disabled><b>◈</b>Butin</button><button disabled><b>⌘</b>Monde</button>
+      </nav>
     </main>
   );
 }
