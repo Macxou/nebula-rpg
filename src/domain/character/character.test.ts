@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
-import { createCharacterState, createBuild, grantSharedExperience, unlockClass, setActiveBuild, setBuildClasses, selectSpecialization, unlockSpecialization } from "./character";
+import { createCharacterState, createBuild, grantSharedExperience, unlockClass, setActiveBuild, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockSpecialization } from "./character";
 
 describe("shared character progression and class switching", () => {
   it("switches class without spending or resetting shared progression", () => {
@@ -37,6 +37,32 @@ describe("shared character progression and class switching", () => {
     character = setActiveBuild(character, "arcanist-default");
     expect(character.activeBuildId).toBe("arcanist-default");
   });
+
+  it("configures six ordered skill slots and can disable all skills", () => {
+    const character = createCharacterState();
+    const definitions = [
+      { id: "bolt", classId: "arcanist", cooldownMs: 1000, resourceCost: bigValue(1), condition: { kind: "always" as const }, effect: { kind: "damage" as const, baseDamage: bigValue(1) } },
+      { id: "shield", classId: "arcanist", cooldownMs: 1000, resourceCost: bigValue(1), condition: { kind: "always" as const }, effect: { kind: "shield" as const, amount: bigValue(1), durationMs: 1000 } }
+    ];
+    const configured = setBuildSkillSlots(character, "arcanist-default", ["bolt", "shield", null, null, null, null], definitions);
+    expect(configured.builds["arcanist-default"]?.skillLoadoutConfigured).toBe(true);
+    expect(configured.builds["arcanist-default"]?.skillSlots.slice(0, 2)).toEqual(["bolt", "shield"]);
+    const disabled = setBuildSkillSlots(configured, "arcanist-default", [null, null, null, null, null, null], definitions);
+    expect(disabled.builds["arcanist-default"]?.skillSlots.every(slot => slot === null)).toBe(true);
+  });
+
+  it("rejects duplicate, unknown, incompatible skills and invalid slot counts", () => {
+    const character = createCharacterState();
+    const definitions = [
+      { id: "bolt", classId: "arcanist", cooldownMs: 1000, resourceCost: bigValue(1), condition: { kind: "always" as const }, effect: { kind: "damage" as const, baseDamage: bigValue(1) } },
+      { id: "drone", classId: "technomancer", cooldownMs: 1000, resourceCost: bigValue(1), condition: { kind: "always" as const }, effect: { kind: "damage" as const, baseDamage: bigValue(1) } }
+    ];
+    expect(() => setBuildSkillSlots(character, "arcanist-default", ["bolt", "bolt", null, null, null, null], definitions)).toThrow("multiple slots");
+    expect(() => setBuildSkillSlots(character, "arcanist-default", ["missing", null, null, null, null, null], definitions)).toThrow("Unknown skill");
+    expect(() => setBuildSkillSlots(character, "arcanist-default", ["drone", null, null, null, null, null], definitions)).toThrow("incompatible");
+    expect(() => setBuildSkillSlots(character, "arcanist-default", ["bolt"], definitions)).toThrow("six skill slots");
+  });
+
   it("preserves specialization choices independently per class", () => {
     let character = createCharacterState();
     character = selectSpecialization(character, "arcanist", "destruction");

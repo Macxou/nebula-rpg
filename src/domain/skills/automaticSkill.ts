@@ -11,6 +11,7 @@ export type SkillEffect =
 
 export interface SkillDefinition {
   id: string;
+  name?: string;
   classId: string;
   cooldownMs: number;
   resourceCost: BigValue;
