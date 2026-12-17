@@ -432,8 +432,9 @@ export function advanceCombatWithSkills(
       processQueuedEvents();
       processDueScheduledHits();
     } else if (decision.skill.effect.kind === "summon") {
-      const definition = summonCatalog.find(item => item.id === decision.skill.effect.summonId);
-      if (!definition) throw new Error("Unknown summon definition: " + decision.skill.effect.summonId);
+      const summonId = decision.skill.effect.summonId;
+      const definition = summonCatalog.find(item => item.id === summonId);
+      if (!definition) throw new Error("Unknown summon definition: " + summonId);
       if (definition.classId !== decision.skill.classId) throw new Error("Summon class does not match the casting skill");
       const sequence = skills.nextSummonSequence ?? "1";
       const group = resolveSummonGroup(definition, summonScaling, combat.elapsedMs, definition.id + ":" + sequence);
