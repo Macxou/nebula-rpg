@@ -29,6 +29,11 @@ describe("skills for active class builds", () => {
     expect(ids).not.toContain("war-echo-call");
   });
 
+  it("includes summon skills for all three founding classes", () => {
+    const summonSkills = classSkillCatalog.filter(skill => skill.effect.kind === "summon");
+    expect(new Set(summonSkills.map(skill => skill.classId))).toEqual(new Set(["arcanist", "technomancer", "guardian"]));
+  });
+
   it("keeps every skill definition globally unique", () => {
     const ids = classSkillCatalog.map(skill => skill.id);
     expect(new Set(ids).size).toBe(ids.length);
