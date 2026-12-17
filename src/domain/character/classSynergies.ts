@@ -36,7 +36,9 @@ export function getBuildClassModifiers(character: CharacterState, buildId: strin
     if (!specialization) throw new Error("Unknown active specialization: " + specializationId);
     multiplyModifiers(result, specialization.combatModifiers);
   }
-  const activeSynergies = synergies.filter(synergy => synergy.classIds.every(classId => build.classIds.includes(classId)));
+  const activeSynergies = synergies.filter(synergy => synergy.classIds.every(classId =>
+    build.classIds.includes(classId) && Boolean(character.classProgress[classId]?.activeSpecializationId)
+  ));
   for (const synergy of activeSynergies) multiplyModifiers(result, synergy.modifiers);
   return { modifiers: result, activeSynergies };
 }

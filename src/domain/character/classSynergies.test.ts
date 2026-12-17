@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCharacterState, unlockClass, selectSpecialization, unlockSpecialization } from "./character";
+import { createCharacterState, unlockClass, selectSpecialization, unlockSpecialization, type CharacterState } from "./character";
 import { getBuildClassModifiers, type ClassSynergyDefinition } from "./classSynergies";
 
 describe("build class synergies", () => {
@@ -37,11 +37,11 @@ describe("build class synergies", () => {
 
   it("rejects locked classes and invalid synergy multipliers", () => {
     const base = createCharacterState();
-    const hybrid = { ...base, builds: { ...base.builds, "arcanist-default": { ...base.builds["arcanist-default"]!, classIds: ["arcanist", "technomancer"] } } };
+    const hybrid: CharacterState = { ...base, builds: { ...base.builds, "arcanist-default": { ...base.builds["arcanist-default"]!, classIds: ["arcanist", "technomancer"] } } };
     expect(() => getBuildClassModifiers(hybrid, "arcanist-default")).toThrow("Class is locked");
     const invalid: ClassSynergyDefinition = { id: "invalid", classIds: ["arcanist", "technomancer"], name: "Invalid", description: "Invalid test modifier", modifiers: { skillDamageMultiplier: 0 } };
     const unlocked = unlockClass(base, "technomancer");
-    const withHybrid = { ...unlocked, builds: { ...unlocked.builds, "arcanist-default": { ...unlocked.builds["arcanist-default"]!, classIds: ["arcanist", "technomancer"] } } };
+    const withHybrid: CharacterState = { ...unlocked, builds: { ...unlocked.builds, "arcanist-default": { ...unlocked.builds["arcanist-default"]!, classIds: ["arcanist", "technomancer"] } } };
     expect(() => getBuildClassModifiers(withHybrid, "arcanist-default", undefined, [invalid])).toThrow("positive and finite");
   });
 });
