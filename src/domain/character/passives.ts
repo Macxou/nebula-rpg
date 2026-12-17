@@ -1,8 +1,6 @@
 import type { CharacterState } from "./character";
 import type { ClassId } from "../../content/classes/catalog";
 import type { ProcDefinition } from "../combat/events";
-import { BIG_ZERO, compareBigValues, multiplyBigValues } from "../combat/bigValue";
-import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
 import { multiplyBigValues } from "../combat/bigValue";
 import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
 import {
@@ -169,59 +167,3 @@ export function getBuildProcDefinitions(
 }
 
 
-/** Combines summon bonuses multiplicatively; integer quantity modifiers remain exact decimal strings. */
-export function getBuildSummonScalingModifiers(
-  character: CharacterState,
-  buildId: string,
-  catalog: readonly PassiveDefinition[]
-): SummonScalingModifiers {
-  const build = character.builds[buildId];
-  if (!build) throw new Error("Unknown build: " + buildId);
-  let additionalCount = BigInt(DEFAULT_SUMMON_SCALING.additionalCount);
-  let countMultiplier = BigInt(DEFAULT_SUMMON_SCALING.countMultiplier);
-  let healthMultiplier = DEFAULT_SUMMON_SCALING.healthMultiplier;
-  let damageMultiplier = DEFAULT_SUMMON_SCALING.damageMultiplier;
-  let defenseMultiplier = DEFAULT_SUMMON_SCALING.defenseMultiplier;
-  let attackSpeedMultiplier = DEFAULT_SUMMON_SCALING.attackSpeedMultiplier;
-
-  for (const passiveId of build.passiveIds) {
-    const passive = catalog.find(item => item.id === passiveId);
-    if (!passive) throw new Error("Unknown selected passive: " + passiveId);
-    if (!build.classIds.includes(passive.classId) || !passive.summonModifiers) continue;
-    const modifiers = passive.summonModifiers;
-    if (modifiers.additionalCount !== undefined) {
-      if (!/^(0|[1-9]\d*)$/.test(modifiers.additionalCount)) throw new RangeError("Summon additionalCount must be a non-negative decimal integer");
-      additionalCount += BigInt(modifiers.additionalCount);
-    }
-    if (modifiers.countMultiplier !== undefined) {
-      if (!/^[1-9]\d*$/.test(modifiers.countMultiplier)) throw new RangeError("Summon countMultiplier must be a positive decimal integer");
-      countMultiplier *= BigInt(modifiers.countMultiplier);
-    }
-    if (modifiers.healthMultiplier !== undefined) {
-      if (compareBigValues(modifiers.healthMultiplier, BIG_ZERO) <= 0) throw new RangeError("Summon health multiplier must be positive");
-      healthMultiplier = multiplyBigValues(healthMultiplier, modifiers.healthMultiplier);
-    }
-    if (modifiers.damageMultiplier !== undefined) {
-      if (compareBigValues(modifiers.damageMultiplier, BIG_ZERO) < 0) throw new RangeError("Summon damage multiplier must be non-negative");
-      damageMultiplier = multiplyBigValues(damageMultiplier, modifiers.damageMultiplier);
-    }
-    if (modifiers.defenseMultiplier !== undefined) {
-      if (compareBigValues(modifiers.defenseMultiplier, BIG_ZERO) < 0) throw new RangeError("Summon defense multiplier must be non-negative");
-      defenseMultiplier = multiplyBigValues(defenseMultiplier, modifiers.defenseMultiplier);
-    }
-    if (modifiers.attackSpeedMultiplier !== undefined) {
-      if (!Number.isFinite(modifiers.attackSpeedMultiplier) || modifiers.attackSpeedMultiplier <= 0) throw new RangeError("Summon attack speed multiplier must be positive and finite");
-      attackSpeedMultiplier *= modifiers.attackSpeedMultiplier;
-      if (!Number.isFinite(attackSpeedMultiplier) || attackSpeedMultiplier <= 0) throw new RangeError("Combined summon attack speed multiplier overflow");
-    }
-  }
-
-  return {
-    additionalCount: additionalCount.toString(),
-    countMultiplier: countMultiplier.toString(),
-    healthMultiplier,
-    damageMultiplier,
-    defenseMultiplier,
-    attackSpeedMultiplier
-  };
-}
