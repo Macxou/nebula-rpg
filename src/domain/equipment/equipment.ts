@@ -178,7 +178,8 @@ function summonMultiplierNumber(value: BigValue, label: string): number {
 
 export function getEquipmentSummonModifiers(
   state: EquipmentState,
-  catalog: readonly EquipmentDefinition[]
+  catalog: readonly EquipmentDefinition[],
+  activeClassIds?: readonly ClassId[]
 ): SummonScalingModifiers {
   const result = { ...DEFAULT_SUMMON_SCALING };
   const apply = (stat: EquipmentStat, value: BigValue): void => {
@@ -216,6 +217,8 @@ export function getEquipmentSummonModifiers(
     if (!owned) throw new Error("Equipped item is missing from inventory: " + instanceId);
     const definition = catalog.find(item => item.id === owned.definitionId);
     if (!definition) throw new Error("Unknown equipped item definition: " + owned.definitionId);
+    if (activeClassIds && definition.classRestrictions?.length &&
+        !definition.classRestrictions.some(classId => activeClassIds.includes(classId))) continue;
     for (const [stat, value] of Object.entries(definition.statModifiers) as [EquipmentStat, BigValue][]) {
       if (value) apply(stat, value);
     }
