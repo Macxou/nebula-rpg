@@ -123,7 +123,7 @@ export function advanceCombatWithSkills(
   }
 
   let combat = { ...initialCombat };
-  let skills = {
+  let skills: SkillCombatState = {
     ...initialSkills,
     nextReadyAtBySkill: { ...initialSkills.nextReadyAtBySkill },
     enemyDamageMultiplier: initialSkills.enemyDamageMultiplier ?? 1,
