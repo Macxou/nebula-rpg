@@ -155,14 +155,14 @@ function countAffixValueToIntegerString(value: BigValue, label: string, allowZer
   }
   const mantissa = value.mantissa.toString();
   const [whole, fraction = ""] = mantissa.split(".");
-  const digits = (whole + fraction).replace(/^0+(?=\\d)/, "");
+  const digits = (whole + fraction).replace(/^0+(?=\d)/, "");
   const power = value.exponent - fraction.length;
   if (power >= 0) return digits + "0".repeat(power);
   const decimalPlaces = -power;
   if (decimalPlaces >= digits.length) throw new RangeError(label + " must be an integer");
   const split = digits.length - decimalPlaces;
   if (/[1-9]/.test(digits.slice(split))) throw new RangeError(label + " must be an integer");
-  const result = digits.slice(0, split).replace(/^0+(?=\\d)/, "");
+  const result = digits.slice(0, split).replace(/^0+(?=\d)/, "");
   if (!allowZero && /^0+$/.test(result)) throw new RangeError(label + " must be positive");
   return result;
 }
