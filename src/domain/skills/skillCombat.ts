@@ -4,7 +4,7 @@ import {
 } from "../combat/bigValue";
 import { advanceCombat, normalizeCombatState, type CombatEvent, type PersistedCombatState, type CombatState } from "../combat/combat";
 import type { BossPhaseDefinition } from "../world/world";
-import { createClassResourceState, regenerateClassResources, type ClassResourceState } from "../character/classResources";
+import { createClassResourceState, ensureClassResourcePools, regenerateClassResources, type ClassResourceState } from "../character/classResources";
 import type { ClassId } from "../../content/classes/catalog";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 import {
@@ -61,6 +61,21 @@ export interface SkillCombatState {
   bossPhaseAttackSpeedMultiplier?: number;
   scheduledHits?: ScheduledMultiHit[];
   nextScheduledHitSequence?: string;
+}
+
+export function ensureSkillCombatResources(state: SkillCombatState, classIds: readonly ClassId[]): SkillCombatState {
+  const pools = state.classResources
+    ? ensureClassResourcePools(state.classResources, classIds)
+    : createClassResourceState(classIds);
+  const legacyPrimary = pools.arcanist
+    ? { ...pools.arcanist, current: state.resource, maximum: state.maxResource, regenerationPerSecond: state.regenerationPerSecond }
+    : undefined;
+  const classResources = !state.classResources && legacyPrimary
+    ? { ...pools, arcanist: legacyPrimary }
+    : pools;
+  const primaryPool = classResources.arcanist ?? Object.values(classResources)[0];
+  if (!primaryPool) throw new Error("At least one class resource pool is required");
+  return { ...state, classResources, resource: primaryPool.current, maxResource: primaryPool.maximum, regenerationPerSecond: primaryPool.regenerationPerSecond };
 }
 
 export function createSkillCombatState(enemyAttacksPerSecond = 0.625, classIds: readonly ClassId[] = ["arcanist"]): SkillCombatState {
@@ -215,8 +230,9 @@ export function advanceCombatWithSkills(
   if (initialSkills.criticalMultiplier && compareBigValues(initialSkills.criticalMultiplier, bigValue(1)) < 0) {
     throw new RangeError("criticalMultiplier must be at least one");
   }
+  const skillClassIds = [...new Set<ClassId>(["arcanist", ...definitions.map(skill => skill.classId as ClassId)])];
   let skills: SkillCombatState = {
-    ...initialSkills,
+    ...ensureSkillCombatResources(initialSkills, skillClassIds),
     nextReadyAtBySkill: { ...initialSkills.nextReadyAtBySkill },
     enemyDamageMultiplier: initialSkills.enemyDamageMultiplier ?? 1,
     enemyDamageReductionExpiresAtMs: initialSkills.enemyDamageReductionExpiresAtMs ?? 0,
@@ -314,7 +330,7 @@ export function advanceCombatWithSkills(
     if (combat.defeated || skills.playerDefeated) return;
     const decision = chooseAutomaticSkill(
       { nowMs: combat.elapsedMs, resource: skills.resource,
-        resourceByClass: skills.classResources ? Object.fromEntries(Object.entries(skills.classResources).map(([id, pool]) => [id, pool.current])) : undefined,
+        resourceByClass: skills.classResources ? Object.fromEntries(Object.entries(skills.classResources).flatMap(([id, pool]) => pool ? [[id, pool.current]] : [])) : undefined,
         nextReadyAtBySkill: skills.nextReadyAtBySkill },
       {
         playerHp: combat.playerHp,
@@ -332,9 +348,9 @@ export function advanceCombatWithSkills(
         ? (decision.state.resourceByClass.arcanist ?? Object.values(decision.state.resourceByClass)[0] ?? decision.state.resource)
         : decision.state.resource,
       classResources: skills.classResources && decision.state.resourceByClass
-        ? Object.fromEntries(Object.entries(skills.classResources).map(([id, pool]) => [id, {
+        ? Object.fromEntries(Object.entries(skills.classResources).flatMap(([id, pool]) => pool ? [[id, {
             ...pool, current: decision.state.resourceByClass?.[id] ?? pool.current
-          }])) as ClassResourceState
+          }]] : [])) as ClassResourceState
         : skills.classResources,
       nextReadyAtBySkill: decision.state.nextReadyAtBySkill,
       skillCastCount: incrementDecimalCounter(skills.skillCastCount)
