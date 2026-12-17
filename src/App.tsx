@@ -5,13 +5,13 @@ import { isCombatEventState } from "./domain/combat/events";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
-import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/classes/arcanist";
+import { classSkillCatalog, getSkillsForBuild } from "./content/classes/skills";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
-import { arcanistPassives } from "./content/classes/arcanistPassives";
+import { classPassiveCatalog } from "./content/classes/passives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
 import { summonCatalog } from "./domain/summons/summons";
@@ -279,18 +279,23 @@ export default function App() {
     item => item.id === activeClassProgress?.activeSpecializationId
   );
   const activeSpecializationName = activeSpecialization?.name ?? "Sans spécialisation";
-  const activeArcanistSkills = getArcanistSkillsForSpecialization(activeClassProgress?.activeSpecializationId);
+  const activeClassSkills = getSkillsForBuild(character, character.activeBuildId);
   const passiveIdsForDisplay = activeBuild?.passiveIds ?? [];
-  const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, arcanistPassives);
-  const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, arcanistPassives);
+  const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, classPassiveCatalog);
+  const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, classPassiveCatalog);
   const classModifierResult = getBuildClassModifiers(character, character.activeBuildId, classCatalog);
   latestCombatModifiers.current = combineCombatModifiers(
     classModifierResult.modifiers,
     passiveModifiers
   );
-  const defaultSkillSlots = activeClassIds.includes("arcanist")
-    ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
-    : [null, null, null, null, null, null];
+  const defaultSkillIds = activeClassIds
+    .map(classId => activeClassSkills.find(skill => skill.classId === classId)?.id)
+    .filter((id): id is string => id !== undefined);
+  for (const skill of activeClassSkills) {
+    if (defaultSkillIds.length >= 6) break;
+    if (!defaultSkillIds.includes(skill.id)) defaultSkillIds.push(skill.id);
+  }
+  const defaultSkillSlots = [...defaultSkillIds, ...Array(Math.max(0, 6 - defaultSkillIds.length)).fill(null)].slice(0, 6);
   const skillSlotsForDisplay = activeBuild?.skillLoadoutConfigured
     ? activeBuild.skillSlots
     : defaultSkillSlots;
@@ -322,7 +327,7 @@ export default function App() {
   function onSkillSlotChange(slotIndex: number, skillId: string | null) {
     const nextSlots = [...skillSlotsForDisplay];
     nextSlots[slotIndex] = skillId;
-    const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, arcanistSkills);
+    const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, classSkillCatalog);
     latestCharacter.current = nextCharacter;
     setCharacter(nextCharacter);
   }
@@ -331,7 +336,7 @@ export default function App() {
     const nextPassiveIds = selected
       ? [...passiveIdsForDisplay, passiveId]
       : passiveIdsForDisplay.filter(id => id !== passiveId);
-    const nextCharacter = setBuildPassives(character, character.activeBuildId, nextPassiveIds, arcanistPassives);
+    const nextCharacter = setBuildPassives(character, character.activeBuildId, nextPassiveIds, classPassiveCatalog);
     latestCharacter.current = nextCharacter;
     setCharacter(nextCharacter);
   }
@@ -602,9 +607,9 @@ export default function App() {
               world: latestWorldState.current,
               loadout: latestSkillLoadout.current,
               combatModifiers: latestCombatModifiers.current,
-              skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
-              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
-              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+              skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
+              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
+              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -660,11 +665,11 @@ export default function App() {
             latestSkillCombat.current,
             elapsed,
             latestSkillLoadout.current,
-            getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
+            getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
             latestCombatModifiers.current,
-            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
+            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
             latestEnemy.current.bossPhases ?? [],
-            getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+            getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;
@@ -881,28 +886,35 @@ export default function App() {
             </div>}
           </div>
           <div className="specialization-section">
-            <span className="eyebrow">SPÉCIALISATION ACTIVE</span>
-            <div className="specialization-list">
-              {activeClassDefinition?.specializations.map(specialization => {
-                const unlocked = activeClassProgress.unlockedSpecializationIds.includes(specialization.id);
-                const active = activeClassProgress.activeSpecializationId === specialization.id;
-                return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(primaryClassId, specialization.id)}>
-                  <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
-                  <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
-                </button>;
-              })}
-            </div>
+            <span className="eyebrow">SPÉCIALISATIONS DES CLASSES ACTIVES</span>
+            {activeClassIds.map(classId => {
+              const definition = classCatalog.find(item => item.id === classId);
+              const progress = character.classProgress[classId];
+              return <div className="class-specialization-group" key={classId}>
+                <strong>{definition?.name ?? classId}</strong>
+                <div className="specialization-list">
+                  {definition?.specializations.map(specialization => {
+                    const unlocked = progress?.unlockedSpecializationIds.includes(specialization.id) ?? false;
+                    const active = progress?.activeSpecializationId === specialization.id;
+                    return <button key={specialization.id} className={'specialization-card ' + (active ? 'active' : '') + (unlocked ? '' : ' locked')} disabled={!unlocked || active} onClick={() => onSelectSpecialization(classId, specialization.id)}>
+                      <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
+                      <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
+                    </button>;
+                  })}
+                </div>
+              </div>;
+            })}
           </div>
           <div className="passive-section">
             <div className="passive-heading">
-              <div><span className="eyebrow">ARBRE DE TALENTS · ARCANISTE</span><strong>Passifs du build</strong></div>
+              <div><span className="eyebrow">ARBRES DE TALENTS DES CLASSES ACTIVES</span><strong>Passifs du build</strong></div>
               <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
             </div>
             <div className="passive-list">
-              {arcanistPassives.filter(passive => activeClassIds.includes(passive.classId)).map(passive => {
+              {classPassiveCatalog.filter(passive => activeClassIds.includes(passive.classId)).map(passive => {
                 const selected = passiveIdsForDisplay.includes(passive.id);
                 const prerequisitesMet = (passive.prerequisiteIds ?? []).every(id => passiveIdsForDisplay.includes(id));
-                const hasSelectedDependents = arcanistPassives.some(other =>
+                const hasSelectedDependents = classPassiveCatalog.some(other =>
                   passiveIdsForDisplay.includes(other.id) && (other.prerequisiteIds ?? []).includes(passive.id)
                 );
                 const disabled = selected ? hasSelectedDependents : !prerequisitesMet || passivePointsAvailable < passive.pointCost;
@@ -917,13 +929,13 @@ export default function App() {
           <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; les coûts en énergie et les cooldowns restent actifs.</p>
           <div className="skill-slot-list">
             {skillSlotsForDisplay.map((skillId, index) => {
-              const selected = arcanistSkills.find(skill => skill.id === skillId);
+              const selected = classSkillCatalog.find(skill => skill.id === skillId);
               return <label className="skill-slot-row" key={index}>
                 <span className="skill-slot-index">PRIORITÉ {index + 1}</span>
                 <select className="skill-slot-select" value={skillId ?? ""} onChange={event => onSkillSlotChange(index, event.target.value || null)}>
                   <option value="">Emplacement vide</option>
-                  {skillId && !activeArcanistSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{arcanistSkills.find(skill => skill.id === skillId)?.name ?? skillId} · spécialisation inactive</option>}
-                  {activeArcanistSkills.filter(skill => activeClassIds.includes(skill.classId as "arcanist" | "technomancer" | "guardian")).map(skill => {
+                  {skillId && !activeClassSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{classSkillCatalog.find(skill => skill.id === skillId)?.name ?? skillId} · classe ou spécialisation inactive</option>}
+                  {activeClassSkills.map(skill => {
                     const usedElsewhere = skillSlotsForDisplay.some((other, otherIndex) => otherIndex !== index && other === skill.id);
                     return <option key={skill.id} value={skill.id} disabled={usedElsewhere}>{skill.name ?? skill.id}</option>;
                   })}
