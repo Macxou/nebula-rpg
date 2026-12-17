@@ -5,9 +5,15 @@ function normalize(mantissa: number, exponent: number): BigValue {
   if (!Number.isFinite(mantissa) || !Number.isSafeInteger(exponent)) throw new RangeError("BigValue outside supported bounds");
   if (mantissa === 0) return { ...ZERO };
   const shift = Math.floor(Math.log10(Math.abs(mantissa)));
-  const nextExponent = exponent + shift;
+  let nextExponent = exponent + shift;
+  let normalizedMantissa = Math.sign(mantissa) * Math.abs(mantissa) / Math.pow(10, shift);
+  normalizedMantissa = Number(normalizedMantissa.toPrecision(15));
+  if (Math.abs(normalizedMantissa) >= 10) {
+    normalizedMantissa /= 10;
+    nextExponent += 1;
+  }
   if (!Number.isSafeInteger(nextExponent)) throw new RangeError("BigValue exponent outside safe integer range");
-  return { mantissa: Math.sign(mantissa) * Math.abs(mantissa) / Math.pow(10, shift), exponent: nextExponent };
+  return { mantissa: normalizedMantissa, exponent: nextExponent };
 }
 
 /** Base-10 scientific number. Mantissa precision is limited to ~15 significant digits. */
