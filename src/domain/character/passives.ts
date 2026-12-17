@@ -1,6 +1,8 @@
 import type { CharacterState } from "./character";
 import type { ClassId } from "../../content/classes/catalog";
 import type { ProcDefinition } from "../combat/events";
+import { addBigValues, bigValue, multiplyBigValues } from "../combat/bigValue";
+import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
 import {
   DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
   type CombatSpecializationModifiers
@@ -15,6 +17,7 @@ export interface PassiveDefinition {
   prerequisiteIds?: string[];
   modifiers: Partial<CombatSpecializationModifiers>;
   procDefinitions?: ProcDefinition[];
+  summonModifiers?: Partial<SummonScalingModifiers>;
 }
 
 export function getAvailablePassivePoints(
