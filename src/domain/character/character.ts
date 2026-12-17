@@ -50,9 +50,47 @@ export function setBuildClasses(character: CharacterState, buildId: string, clas
   return { ...character, builds: { ...character.builds, [buildId]: { ...build, classIds: [...classIds] } } };
 }
 
+export function createBuild(
+  character: CharacterState,
+  buildId: string,
+  name: string,
+  classIds: ClassId[],
+  maxActiveClasses: number
+): CharacterState {
+  if (!buildId.trim() || !name.trim()) throw new Error("Build ID and name are required");
+  if (character.builds[buildId]) throw new Error("Build already exists: " + buildId);
+  const temporary = {
+    ...character,
+    builds: { ...character.builds, [buildId]: {
+      id: buildId, name, classIds: [], skillSlots: [null, null, null, null, null, null], passiveIds: []
+    }}
+  };
+  return setBuildClasses(temporary, buildId, classIds, maxActiveClasses);
+}
+
 export function setActiveBuild(character: CharacterState, buildId: string): CharacterState {
   if (!character.builds[buildId]) throw new Error("Unknown build: " + buildId);
   return { ...character, activeBuildId: buildId };
+}
+
+export function unlockSpecialization(
+  character: CharacterState,
+  classId: ClassId,
+  specializationId: string,
+  catalog: ClassDefinition[] = classCatalog
+): CharacterState {
+  if (!character.unlockedClassIds.includes(classId)) throw new Error("Class is locked: " + classId);
+  const definition = catalog.find(item => item.id === classId);
+  if (!definition?.specializations.some(item => item.id === specializationId)) throw new Error("Unknown specialization: " + specializationId);
+  const progress = character.classProgress[classId];
+  if (progress.unlockedSpecializationIds.includes(specializationId)) return character;
+  return {
+    ...character,
+    classProgress: {
+      ...character.classProgress,
+      [classId]: { ...progress, unlockedSpecializationIds: [...progress.unlockedSpecializationIds, specializationId] }
+    }
+  };
 }
 
 export function selectSpecialization(character: CharacterState, classId: ClassId, specializationId: string, catalog: ClassDefinition[] = classCatalog): CharacterState {
