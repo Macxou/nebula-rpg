@@ -1,5 +1,5 @@
 import { bigValue } from "../../domain/combat/bigValue";
-import type { EquipmentDefinition } from "../../domain/equipment/equipment";
+import { addOwnedItem, createEquipmentState, equipItem, type EquipmentDefinition, type EquipmentState } from "../../domain/equipment/equipment";
 
 export const equipmentCatalog: EquipmentDefinition[] = [
   {
@@ -33,3 +33,16 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     statModifiers: { attackDamage: bigValue(4), attackSpeed: bigValue("0.03") }
   }
 ];
+
+export function createStarterEquipmentState(): EquipmentState {
+  let state = createEquipmentState();
+  const starterItems = [
+    { instanceId: "starter-astral-focus", definitionId: "arcanist-astral-focus" },
+    { instanceId: "starter-hood", definitionId: "wanderer-hood" },
+    { instanceId: "starter-starglass-robe", definitionId: "arcanist-starglass-robe" },
+    { instanceId: "starter-prismatic-ring", definitionId: "prismatic-ring" }
+  ];
+  for (const item of starterItems) state = addOwnedItem(state, item, equipmentCatalog);
+  for (const item of starterItems) state = equipItem(state, item.instanceId, ["arcanist"], equipmentCatalog);
+  return state;
+}

@@ -67,4 +67,14 @@ export function formatBigValue(value: BigValue, significantDigits = 3): string {
     ? (Number(rounded) * Math.pow(10, value.exponent)).toLocaleString("fr-FR", { maximumFractionDigits: 2 })
     : rounded.replace(".", ",") + " × 10^" + value.exponent;
 }
+
+/** Converts only values representable as finite JavaScript numbers. */
+export function bigValueToFiniteNumber(value: BigValue): number {
+  if (value.mantissa === 0) return 0;
+  const result = value.mantissa * Math.pow(10, value.exponent);
+  if (!Number.isFinite(result) || result === 0) {
+    throw new RangeError("BigValue cannot be represented as a finite JavaScript number");
+  }
+  return result;
+}
 export const BIG_ZERO = ZERO;
