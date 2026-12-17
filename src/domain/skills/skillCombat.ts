@@ -89,7 +89,7 @@ export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillComb
 }
 
 function incrementDecimalSequence(value: string): string {
-  if (!/^[1-9]\\d*$/.test(value)) throw new Error("Scheduled hit sequence must be a positive decimal string");
+  if (!/^[1-9]\d*$/.test(value)) throw new Error("Scheduled hit sequence must be a positive decimal string");
   return (BigInt(value) + 1n).toString();
 }
 
@@ -314,7 +314,7 @@ export function advanceCombatWithSkills(
       processQueuedEvents();
     } else if (decision.skill.effect.kind === "multi-hit") {
       const effect = decision.skill.effect;
-      if (!/^[1-9]\\d*$/.test(effect.hitCount)) throw new RangeError("Multi-hit count must be a positive decimal integer string");
+      if (!/^[1-9]\d*$/.test(effect.hitCount)) throw new RangeError("Multi-hit count must be a positive decimal integer string");
       if (!Number.isFinite(effect.intervalMs) || effect.intervalMs <= 0) throw new RangeError("Multi-hit interval must be positive and finite");
       if (compareBigValues(effect.baseDamage, BIG_ZERO) < 0 || compareBigValues(effect.damageCoefficient, BIG_ZERO) <= 0) {
         throw new RangeError("Multi-hit damage and coefficient are invalid");
