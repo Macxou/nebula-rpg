@@ -35,6 +35,17 @@ describe("automatic skill selection", () => {
     expect(decision?.skill.id).toBe("barrier");
   });
 
+  it("spends from the skill owner's class pool instead of the legacy shared resource", () => {
+    const decision = chooseAutomaticSkill(
+      { nowMs: 0, resource: bigValue(100), resourceByClass: { arcanist: bigValue(100), technomancer: bigValue(20) }, nextReadyAtBySkill: {} },
+      context,
+      [{ skillId: "tech-shot", priority: 0, enabled: true }],
+      [{ id: "tech-shot", classId: "technomancer", cooldownMs: 1000, resourceCost: bigValue(5), condition: { kind: "always" }, effect: { kind: "damage", baseDamage: bigValue(10) } }]
+    );
+    expect(decision?.state.resource).toEqual(bigValue(100));
+    expect(decision?.state.resourceByClass?.technomancer).toEqual(bigValue(15));
+  });
+
   it("does not cast when resource is insufficient", () => {
     const decision = chooseAutomaticSkill(
       { nowMs: 0, resource: bigValue(10), nextReadyAtBySkill: {} },
