@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
 import { advanceCombat, createCombatState, type CombatState } from "./domain/combat/combat";
-import { bigValue, formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
+import { formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { createCharacterState, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
