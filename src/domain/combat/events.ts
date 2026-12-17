@@ -100,7 +100,7 @@ export function processNextCombatEvent(
   if (current.kind === "hit") {
     const target = next.targets[current.targetId];
     if (!target) throw new Error("Unknown combat target: " + current.targetId);
-    if (compareBigValues(target.hp, BIG_ZERO) <= 0) {
+    if (compareBigValues(target.hp, BIG_ZERO) <= 0 || compareBigValues(current.damage, BIG_ZERO) <= 0) {
       eligibleForProcs = false;
     } else {
       const remaining = subtractBigValues(target.hp, current.damage);
@@ -155,6 +155,16 @@ export function processCombatEventQueue(
   initialState: CombatEventState,
   procDefinitions: readonly ProcDefinition[]
 ): { state: CombatEventState; processedEvents: CombatEvent[] } {
+  const ids = new Set<string>();
+  for (const proc of procDefinitions) {
+    if (!proc.id.trim() || ids.has(proc.id)) throw new Error("Proc IDs must be non-empty and unique");
+    ids.add(proc.id);
+    for (const effect of proc.effects) {
+      if (!effect.target.trim() || compareBigValues(effect.damageMultiplier, BIG_ZERO) < 0) {
+        throw new RangeError("Proc extra-hit target and multiplier are invalid");
+      }
+    }
+  }
   let state = initialState;
   const processedEvents: CombatEvent[] = [];
   while (state.queue.length > 0) {

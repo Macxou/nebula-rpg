@@ -180,7 +180,7 @@ export function advanceCombatWithSkills(
     eventState = processed.state;
     skills = { ...skills, eventState };
     for (const event of processed.processedEvents) {
-      if (event.kind === "hit") {
+      if (event.kind === "hit" && compareBigValues(event.damage, BIG_ZERO) > 0) {
         skills = emit(skills, events, {
           type: "player-hit",
           damage: event.damage,
@@ -228,11 +228,11 @@ export function advanceCombatWithSkills(
     if (decision.skill.effect.kind === "damage") {
       const effectiveDamage = multiplyBigValues(decision.skill.effect.baseDamage, bigValue(modifiers.skillDamageMultiplier));
       const criticalHit = rollCritical(effectiveDamage);
-      eventState = enqueueRootHit(eventState, {
-        sourceId: "hero", targetId: "enemy", damage: criticalHit.damage, critical: criticalHit.critical
-      });
       eventState = enqueueRootSkillCast(eventState, {
         sourceId: "hero", skillId: decision.skill.id, targetId: "enemy", damage: criticalHit.damage
+      });
+      eventState = enqueueRootHit(eventState, {
+        sourceId: "hero", targetId: "enemy", damage: criticalHit.damage, critical: criticalHit.critical
       });
       skills = { ...skills, eventState };
       skills = emit(skills, events, {
