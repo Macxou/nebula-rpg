@@ -116,7 +116,8 @@ describe("automatic skill combat integration", () => {
       procs
     );
     expect(result.skills.skillCastCount).toBe(1);
-    expect(result.combat.enemyHp).toEqual(bigValue(813));
+    // BigValue stores two significant digits: 813 is represented as 8.1e2.
+    expect(result.combat.enemyHp).toEqual(bigValue(810));
     expect(result.skills.eventState?.queue).toHaveLength(0);
   });
 
