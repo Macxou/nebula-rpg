@@ -580,7 +580,8 @@ export function advanceCombatWithSkills(
                 currentHealth: compareBigValues(remainingCurrentHealth, BIG_ZERO) === 0
                   ? group.statsPerUnit.health
                   : remainingCurrentHealth,
-                aggregateHealth: multiplyBigValues(group.statsPerUnit.health, bigValue(remainingCount.toString()))
+                aggregateHealth: multiplyBigValues(group.statsPerUnit.health, bigValue(remainingCount.toString())),
+                aggregateDamagePerAttack: multiplyBigValues(group.statsPerUnit.damage, bigValue(remainingCount.toString()))
               });
         skills = { ...skills, summons };
         skills = emit(skills, events, {
