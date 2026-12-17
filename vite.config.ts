@@ -9,7 +9,7 @@ function pwaServiceWorker(): Plugin {
     apply: "build",
     generateBundle(_options, bundle) {
       const assets = Object.keys(bundle)
-        .filter(fileName => /\\.(js|css)$/.test(fileName))
+        .filter(fileName => fileName.endsWith(".js") || fileName.endsWith(".css"))
         .map(fileName => "/" + fileName);
       const source = serviceWorkerTemplate.replace("/*__BUILD_ASSETS__*/", JSON.stringify(assets));
       this.emitFile({ type: "asset", fileName: "sw.js", source });
