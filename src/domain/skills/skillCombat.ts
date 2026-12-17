@@ -3,6 +3,7 @@ import {
   multiplyBigValues, type BigValue
 } from "../combat/bigValue";
 import { advanceCombat, type CombatEvent, type CombatState } from "../combat/combat";
+import type { BossPhaseDefinition } from "../world/world";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 import {
   createCombatEventState, enqueueRootHit, enqueueRootSkillCast, processCombatEventQueue,
@@ -44,6 +45,9 @@ export interface SkillCombatState {
   criticalChance?: number;
   criticalMultiplier?: BigValue;
   criticalRandomState?: number;
+  bossPhaseId?: string;
+  bossPhaseDamageMultiplier?: number;
+  bossPhaseAttackSpeedMultiplier?: number;
 }
 
 export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillCombatState {
@@ -88,6 +92,26 @@ function emit(
   return { ...state, eventSequence: state.eventSequence + 1 };
 }
 
+function updateBossPhase(combat: CombatState, skills: SkillCombatState, phases: readonly BossPhaseDefinition[]): SkillCombatState {
+  if (phases.length === 0) return skills;
+  const candidate = [...phases].reverse().find(phase => compareBigValues(
+    multiplyBigValues(combat.enemyHp, bigValue(100)),
+    multiplyBigValues(combat.enemyMaxHp, bigValue(phase.healthThresholdPercent))
+  ) <= 0);
+  if (!candidate) return skills;
+  const candidateIndex = phases.findIndex(phase => phase.id === candidate.id);
+  const currentIndex = phases.findIndex(phase => phase.id === skills.bossPhaseId);
+  if (currentIndex >= 0 && candidateIndex <= currentIndex) return skills;
+  const oldSpeed = skills.bossPhaseAttackSpeedMultiplier ?? 1;
+  const oldInterval = 1000 / (skills.enemyAttacksPerSecond * oldSpeed);
+  const newInterval = 1000 / (skills.enemyAttacksPerSecond * candidate.attackSpeedMultiplier);
+  const remaining = Math.max(0, skills.nextEnemyAttackAtMs - combat.elapsedMs);
+  const progress = Math.max(0, Math.min(1, 1 - remaining / oldInterval));
+  const nextEnemyAttackAtMs = combat.elapsedMs + (1 - progress) * newInterval;
+  if (!Number.isFinite(nextEnemyAttackAtMs) || nextEnemyAttackAtMs < combat.elapsedMs) throw new RangeError("Boss phase produced an invalid enemy attack schedule");
+  return { ...skills, bossPhaseId: candidate.id, bossPhaseDamageMultiplier: candidate.enemyDamageMultiplier, bossPhaseAttackSpeedMultiplier: candidate.attackSpeedMultiplier, nextEnemyAttackAtMs };
+}
+
 function regenerateResource(state: SkillCombatState, elapsedMs: number, multiplier: number): SkillCombatState {
   if (elapsedMs <= 0 || state.regenerationPerSecond.mantissa === 0) return state;
   const effectiveRate = multiplyBigValues(state.regenerationPerSecond, bigValue(multiplier));
@@ -110,7 +134,8 @@ export function advanceCombatWithSkills(
   loadout: readonly SkillLoadoutEntry[],
   definitions: readonly SkillDefinition[],
   modifiers: CombatSpecializationModifiers = DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
-  procDefinitions: readonly ProcDefinition[] = []
+  procDefinitions: readonly ProcDefinition[] = [],
+  bossPhases: readonly BossPhaseDefinition[] = []
 ): { combat: CombatState; skills: SkillCombatState; events: CombatEvent[] } {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
     throw new RangeError("elapsedMs must be a finite non-negative number");
@@ -192,6 +217,7 @@ export function advanceCombatWithSkills(
     if (!enemyTarget) throw new Error("Combat event state is missing the active enemy target");
     const defeated = compareBigValues(enemyTarget.hp, BIG_ZERO) <= 0;
     combat = { ...combat, enemyHp: defeated ? BIG_ZERO : enemyTarget.hp, defeated };
+    skills = updateBossPhase(combat, skills, bossPhases);
     if (defeated && !wasDefeated) {
       const lastHit = [...processed.processedEvents].reverse().find(event => event.kind === "hit");
       skills = emit(skills, events, {
@@ -201,6 +227,7 @@ export function advanceCombatWithSkills(
       });
     }
   };
+  skills = updateBossPhase(combat, skills, bossPhases);
   const targetElapsedMs = combat.elapsedMs + elapsedMs;
   if (!Number.isFinite(targetElapsedMs)) throw new RangeError("Combat elapsed time overflow");
 
@@ -334,7 +361,7 @@ export function advanceCombatWithSkills(
       const activeWeaknessMultiplier = combat.elapsedMs < (skills.enemyDamageReductionExpiresAtMs ?? 0)
         ? (skills.enemyDamageMultiplier ?? 1)
         : 1;
-      const combinedEnemyDamageMultiplier = modifiers.enemyDamageMultiplier * activeWeaknessMultiplier;
+      const combinedEnemyDamageMultiplier = modifiers.enemyDamageMultiplier * activeWeaknessMultiplier * (skills.bossPhaseDamageMultiplier ?? 1);
       if (!Number.isFinite(combinedEnemyDamageMultiplier) || combinedEnemyDamageMultiplier <= 0) {
         throw new RangeError("Combined enemy damage multiplier must be positive and finite");
       }
@@ -365,7 +392,7 @@ export function advanceCombatWithSkills(
         });
         break;
       }
-      const interval = 1000 / skills.enemyAttacksPerSecond;
+      const interval = 1000 / (skills.enemyAttacksPerSecond * (skills.bossPhaseAttackSpeedMultiplier ?? 1));
       const nextEnemyAttackAtMs = skills.nextEnemyAttackAtMs + interval;
       if (!Number.isFinite(nextEnemyAttackAtMs) || nextEnemyAttackAtMs <= skills.nextEnemyAttackAtMs) {
         throw new RangeError("Enemy attack interval is below simulation time resolution");

@@ -152,6 +152,9 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     Number.isSafeInteger(value.enemyAttackCount) && (value.enemyAttackCount as number) >= 0 &&
     Number.isSafeInteger(value.skillCastCount) && (value.skillCastCount as number) >= 0 &&
     typeof value.started === "boolean" &&
+    (value.bossPhaseId === undefined || typeof value.bossPhaseId === "string") &&
+    (value.bossPhaseDamageMultiplier === undefined || (typeof value.bossPhaseDamageMultiplier === "number" && Number.isFinite(value.bossPhaseDamageMultiplier) && value.bossPhaseDamageMultiplier > 0)) &&
+    (value.bossPhaseAttackSpeedMultiplier === undefined || (typeof value.bossPhaseAttackSpeedMultiplier === "number" && Number.isFinite(value.bossPhaseAttackSpeedMultiplier) && value.bossPhaseAttackSpeedMultiplier > 0)) &&
     (value.eventState === undefined || (isCombatEventState(value.eventState) && isRecord(value.eventState.targets.enemy))) &&
     (value.criticalChance === undefined ||
       (typeof value.criticalChance === "number" && Number.isFinite(value.criticalChance) && value.criticalChance >= 0 && value.criticalChance <= 1)) &&
@@ -220,6 +223,7 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
   const activeEnemy = getCurrentEnemy(worldState, zoneCatalog, enemyCatalog);
+  const activeBossPhase = activeEnemy.bossPhases?.find(phase => phase.id === skillCombat.bossPhaseId);
   const activeZone = zoneCatalog.find(zone => zone.id === worldState.activeZoneId)!;
   latestWorldState.current = worldState;
   latestEnemy.current = activeEnemy;
@@ -599,7 +603,8 @@ export default function App() {
             latestSkillLoadout.current,
             getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
             latestCombatModifiers.current,
-            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
+            latestEnemy.current.bossPhases ?? []
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;
@@ -683,7 +688,7 @@ export default function App() {
         <section className="combat-card">
           <div className="section-heading"><div><span className="eyebrow">ZONE · NIVEAU REQUIS {activeZone.requiredLevel}</span><h2>{activeZone.name}</h2></div><span className="live"><i /> AUTO</span></div>
           <div className="arena" ref={arenaHost} />
-          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · {activeEnemy.rarity.toUpperCase()} · NIVEAU {activeEnemy.level}</span><strong>{combat.defeated ? activeEnemy.name + " vaincu" : skillCombat.playerDefeated ? "Héros vaincu" : activeEnemy.name}</strong></div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
+          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · {activeEnemy.rarity.toUpperCase()} · NIVEAU {activeEnemy.level}</span><strong>{combat.defeated ? activeEnemy.name + " vaincu" : skillCombat.playerDefeated ? "Héros vaincu" : activeEnemy.name}</strong>{activeBossPhase && <small className="boss-phase">{activeBossPhase.name}</small>}</div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
           <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>

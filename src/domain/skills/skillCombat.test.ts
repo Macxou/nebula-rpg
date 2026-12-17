@@ -167,4 +167,31 @@ describe("automatic skill combat integration", () => {
     expect(result.skills.eventState?.queue).toHaveLength(0);
   });
 
+  it("activates a boss phase at its health threshold and reschedules attacks without resetting cycle progress", () => {
+    const phases = [
+      { id: "awakening", name: "Awakening", healthThresholdPercent: 70, enemyDamageMultiplier: 1.5, attackSpeedMultiplier: 2 },
+      { id: "final", name: "Final", healthThresholdPercent: 30, enemyDamageMultiplier: 2, attackSpeedMultiplier: 3 }
+    ];
+    const combat = { ...createCombatState(), enemyHp: bigValue(600), enemyMaxHp: bigValue(1000) };
+    const result = advanceCombatWithSkills(combat, createSkillCombatState(), 1, [], [], undefined, [], phases);
+    expect(result.skills.bossPhaseId).toBe("awakening");
+    expect(result.skills.bossPhaseDamageMultiplier).toBe(1.5);
+    expect(result.skills.bossPhaseAttackSpeedMultiplier).toBe(2);
+    expect(result.skills.nextEnemyAttackAtMs).toBe(800);
+  });
+
+  it("moves forward to the lower-health boss phase and never regresses", () => {
+    const phases = [
+      { id: "awakening", name: "Awakening", healthThresholdPercent: 70, enemyDamageMultiplier: 1.5, attackSpeedMultiplier: 2 },
+      { id: "final", name: "Final", healthThresholdPercent: 30, enemyDamageMultiplier: 2, attackSpeedMultiplier: 3 }
+    ];
+    const initial = { ...createSkillCombatState(), bossPhaseId: "awakening", bossPhaseDamageMultiplier: 1.5, bossPhaseAttackSpeedMultiplier: 2 };
+    const combat = { ...createCombatState(), enemyHp: bigValue(250), enemyMaxHp: bigValue(1000) };
+    const final = advanceCombatWithSkills(combat, initial, 1, [], [], undefined, [], phases);
+    expect(final.skills.bossPhaseId).toBe("final");
+    const healed = { ...combat, enemyHp: bigValue(800) };
+    const noRegression = advanceCombatWithSkills(healed, final.skills, 1, [], [], undefined, [], phases);
+    expect(noRegression.skills.bossPhaseId).toBe("final");
+  });
+
 });
