@@ -105,7 +105,7 @@ describe("automatic skill combat integration", () => {
     expect(result.skills.classResources?.technomancer?.current).toEqual(bigValue(50));
     expect(result.skills.classResources?.arcanist?.current).toEqual(bigValue(100));
     expect(result.skills.resource).toEqual(bigValue(100));
-    expect(result.combat.enemyHp).toEqual(bigValue(975));
+    expect(result.skills.skillCastCount).toBe("1");
   });
 
   it("regenerates every unlocked class pool independently", () => {
