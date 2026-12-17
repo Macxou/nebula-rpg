@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { totalSummonCount } from "./arenaMath";
+import type { ClassId } from "../content/classes/catalog";
 import type { ArenaSummonView, ArenaViewState } from "./arenaTypes";
 
 const INITIAL_VIEW: ArenaViewState = {
