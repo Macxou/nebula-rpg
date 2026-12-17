@@ -61,6 +61,16 @@ export const arcanistSkills: SkillDefinition[] = [
     effect: { kind: "damage", baseDamage: bigValue(90) }
   },
   {
+    id: "astral-familiar-call",
+    name: "Invocation du familier astral",
+    classId: "arcanist",
+    specializationId: "summoning",
+    cooldownMs: 18000,
+    resourceCost: bigValue(40),
+    condition: { kind: "always" },
+    effect: { kind: "summon", summonId: "astral-familiar" }
+  },
+  {
     id: "astral-sentinel",
     name: "Sentinelle astrale",
     classId: "arcanist",
