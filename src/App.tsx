@@ -5,6 +5,8 @@ import { formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { createCharacterState, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
+import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
+import { starterLootTable } from "./content/items/catalog";
 import {
   EQUIPMENT_SLOTS, equipItem, getEquipmentBonuses, unequipItem,
   type EquipmentSlot, type EquipmentState
@@ -17,8 +19,11 @@ interface LegacyGameSaveState {
   combat: CombatState;
   character: CharacterState;
 }
-interface GameSaveState extends LegacyGameSaveState {
+interface EquipmentGameSaveState extends LegacyGameSaveState {
   inventory: EquipmentState;
+}
+interface GameSaveState extends EquipmentGameSaveState {
+  loot: LootState;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -44,16 +49,26 @@ function isLegacyGameSaveState(value: unknown): value is LegacyGameSaveState {
     typeof character.activeBuildId === "string";
 }
 
-function isGameSaveState(value: unknown): value is GameSaveState {
+function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveState {
   return isRecord(value) &&
     isLegacyGameSaveState(value) &&
     isRecord(value["inventory"]) &&
     Array.isArray(value["inventory"].items) &&
     isRecord(value["inventory"].equippedBySlot);
 }
+function isGameSaveState(value: unknown): value is GameSaveState {
+  return isEquipmentGameSaveState(value) &&
+    isRecord(value["loot"]) &&
+    Array.isArray(value["loot"].drops) &&
+    isRecord(value["loot"].credits) &&
+    typeof value["loot"].credits.mantissa === "number" &&
+    typeof value["loot"].credits.exponent === "number" &&
+    Number.isSafeInteger(value["loot"].nextDropSequence) &&
+    (value["loot"].nextDropSequence as number) >= 1;
+}
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
-type Screen = "combat" | "inventory";
+type Screen = "combat" | "inventory" | "loot";
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
@@ -61,9 +76,11 @@ export default function App() {
   const latestCombat = useRef<CombatState>(createCombatState());
   const latestCharacter = useRef<CharacterState>(createCharacterState());
   const latestInventory = useRef<EquipmentState>(createStarterEquipmentState());
+  const latestLoot = useRef<LootState>(createLootState());
   const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState(), createStarterEquipmentState(), ["arcanist"]));
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
   const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
+  const [loot, setLoot] = useState<LootState>(() => createLootState());
   const [screen, setScreen] = useState<Screen>("combat");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
@@ -113,7 +130,9 @@ export default function App() {
         latestCombat.current = restoredCombat;
         latestCharacter.current = restoredCharacter;
         latestInventory.current = starterInventory;
-      } else if (envelope?.schemaVersion === 2 && isGameSaveState(envelope.state)) {
+        latestLoot.current = createLootState();
+        setLoot(latestLoot.current);
+      } else if (envelope?.schemaVersion === 2 && isEquipmentGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -125,6 +144,22 @@ export default function App() {
         latestCombat.current = restoredCombat;
         latestCharacter.current = restoredCharacter;
         latestInventory.current = envelope.state.inventory;
+        latestLoot.current = createLootState();
+        setLoot(latestLoot.current);
+      } else if (envelope?.schemaVersion === 3 && isGameSaveState(envelope.state)) {
+        const restoredCharacter = {
+          ...envelope.state.character,
+          level: levelForExperience(envelope.state.character.experience)
+        };
+        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
+        setCharacter(restoredCharacter);
+        setInventory(envelope.state.inventory);
+        setLoot(envelope.state.loot);
+        latestCombat.current = restoredCombat;
+        latestCharacter.current = restoredCharacter;
+        latestInventory.current = envelope.state.inventory;
+        latestLoot.current = envelope.state.loot;
       }
       setSaveStatus("saved");
       setIsLoaded(true);
@@ -140,6 +175,7 @@ export default function App() {
   useEffect(() => { latestCombat.current = combat; }, [combat]);
   useEffect(() => { latestCharacter.current = character; }, [character]);
   useEffect(() => { latestInventory.current = inventory; }, [inventory]);
+  useEffect(() => { latestLoot.current = loot; }, [loot]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -152,8 +188,9 @@ export default function App() {
         await repository.current.save({
           combat: latestCombat.current,
           character: latestCharacter.current,
-          inventory: latestInventory.current
-        }, 2);
+          inventory: latestInventory.current,
+          loot: latestLoot.current
+        }, 3);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -191,10 +228,25 @@ export default function App() {
         const result = advanceCombat(latestCombat.current, elapsed);
         latestCombat.current = result.state;
         setCombat(result.state);
-        if (result.events.some(event => event.type === "enemy-defeated")) {
-          const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, result.events);
+        const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
+        if (defeatedEvents.length > 0) {
+          const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents);
           latestCharacter.current = rewardedCharacter;
           setCharacter(rewardedCharacter);
+          for (const event of defeatedEvents) {
+            const reward = rollLoot(
+              latestLoot.current,
+              latestInventory.current,
+              starterLootTable,
+              "forgotten-sentinel",
+              event.id + latestLoot.current.nextDropSequence,
+              equipmentCatalog
+            );
+            latestLoot.current = reward.state;
+            latestInventory.current = reward.inventory;
+          }
+          setLoot(latestLoot.current);
+          setInventory(latestInventory.current);
         }
       }
       frame = requestAnimationFrame(tick);
@@ -246,7 +298,7 @@ export default function App() {
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{combat.playerDamage}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
           {combat.defeated && <button className="next" onClick={() => { const nextCombat = createCombatState(); latestCombat.current = applyEquipmentStatsToCombat(nextCombat, inventory, activeClassIds); setCombat(latestCombat.current); }}>Nouvel affrontement <span>↗</span></button>}
         </section>
-      ) : (
+      ) : screen === "inventory" ? (
         <section className="inventory-card">
           <div className="section-heading"><div><span className="eyebrow">ÉQUIPEMENT DU HÉROS</span><h2>Arsenal astral</h2></div><span className="inventory-count">{inventory.items.length} OBJETS</span></div>
           <div className="equipment-slots">
@@ -280,11 +332,30 @@ export default function App() {
             })}
           </div>
         </section>
+      ) : (
+        <section className="inventory-card">
+          <div className="section-heading"><div><span className="eyebrow">RÉCOMPENSES DE COMBAT</span><h2>Butin récupéré</h2></div><span className="inventory-count">{loot.drops.length} OBJETS</span></div>
+          <div className="inventory-stats">
+            <span><small>CRÉDITS</small><strong>{formatBigValue(loot.credits)}</strong></span>
+            <span><small>OBJETS</small><strong>{loot.drops.length}</strong></span>
+            <span><small>PROCHAIN ID</small><strong>{loot.nextDropSequence}</strong></span>
+          </div>
+          <div className="inventory-list">
+            <span className="eyebrow">HISTORIQUE DES BUTINS</span>
+            {loot.drops.length === 0 ? <p className="empty-loot">Aucune récompense pour le moment. Éliminez une sentinelle pour obtenir des crédits et une chance d'objet.</p> : loot.drops.map(drop => {
+              const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
+              return <div className="inventory-item" key={drop.instanceId}>
+                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}</small></div>
+                <span className="equipped-label">AJOUTÉ</span>
+              </div>;
+            })}
+          </div>
+        </section>
       )}
       <nav className="bottom-nav">
         <button className={screen === "combat" ? "selected" : ""} onClick={() => setScreen("combat")}><b>✧</b>Combat</button>
         <button className={screen === "inventory" ? "selected" : ""} onClick={() => setScreen("inventory")}><b>♙</b>Héros</button>
-        <button disabled><b>◈</b>Butin</button><button disabled><b>⌘</b>Monde</button>
+        <button className={screen === "loot" ? "selected" : ""} onClick={() => setScreen("loot")}><b>◈</b>Butin</button><button disabled><b>⌘</b>Monde</button>
       </nav>
     </main>
   );
