@@ -5,7 +5,7 @@ import { getBuildPassiveModifiers, getBuildSummonModifiers, setBuildPassives } f
 import { classPassiveCatalog } from "./classPassives";
 
 describe("Technomancer passive progression", () => {
-  it("applies drone quantity, summon stats and combat bonuses to a Technomancer build", () => {
+  it("applies summon quantity, stats and combat bonuses to a Technomancer build", () => {
     let character = grantSharedExperience(createCharacterState(), bigValue(10000));
     character = unlockClass(character, "technomancer");
     character = {
@@ -16,15 +16,15 @@ describe("Technomancer passive progression", () => {
       }
     };
     character = setBuildClasses(character, character.activeBuildId, ["technomancer"], 1);
-    character = setBuildPassives(character, character.activeBuildId, ["drone-network", "precision-targeting"], classPassiveCatalog);
+    character = setBuildPassives(character, character.activeBuildId, ["drone-overclock", "modular-hulls", "swarm-control"], classPassiveCatalog);
 
     const summonModifiers = getBuildSummonModifiers(character, character.activeBuildId, classPassiveCatalog);
     const combatModifiers = getBuildPassiveModifiers(character, character.activeBuildId, classPassiveCatalog);
 
-    expect(summonModifiers.countMultiplier).toBe("2");
-    expect(summonModifiers.healthMultiplier).toEqual(bigValue(1.1));
-    expect(summonModifiers.damageMultiplier).toEqual(bigValue(1.15));
-    expect(combatModifiers.skillDamageMultiplier).toBeCloseTo(1.12);
+    expect(summonModifiers.additionalCount).toBe("1");
+    expect(summonModifiers.healthMultiplier).toEqual(bigValue(1.15));
+    expect(summonModifiers.attackSpeedMultiplier).toBe(1.05);
+    expect(combatModifiers.skillDamageMultiplier).toBeCloseTo(1.05);
   });
 
   it("does not apply Technomancer passives to an Arcanist-only build", () => {
@@ -34,10 +34,11 @@ describe("Technomancer passive progression", () => {
       ...character,
       builds: {
         ...character.builds,
-        [character.activeBuildId]: { ...character.builds[character.activeBuildId]!, passiveIds: ["drone-network"] }
+        [character.activeBuildId]: { ...character.builds[character.activeBuildId]!, passiveIds: ["drone-overclock"] }
       }
     };
     const summonModifiers = getBuildSummonModifiers(character, character.activeBuildId, classPassiveCatalog);
     expect(summonModifiers.countMultiplier).toBe("1");
+    expect(summonModifiers.additionalCount).toBe("0");
   });
 });
