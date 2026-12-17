@@ -197,6 +197,12 @@ export default function App() {
   latestEnemy.current = activeEnemy;
   const activeBuild = character.builds[character.activeBuildId];
   const activeClassIds = activeBuild?.classIds ?? ["arcanist"];
+  const primaryClassId: ClassId = activeClassIds[0] ?? "arcanist";
+  const activeClassDefinition = classCatalog.find(item => item.id === primaryClassId);
+  const activeClassProgress = character.classProgress[primaryClassId];
+  const activeSpecializationName = activeClassDefinition?.specializations.find(
+    item => item.id === activeClassProgress?.activeSpecializationId
+  )?.name ?? "Sans spécialisation";
   const defaultSkillSlots = activeClassIds.includes("arcanist")
     ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
     : [null, null, null, null, null, null];
@@ -522,7 +528,7 @@ export default function App() {
         <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div></div>
       </header>
       <section className="hero-card">
-        <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{classCatalog.find(item => item.id === activeClassIds[0])?.name ?? "Classe"} · {classCatalog.find(item => item.id === activeClassIds[0])?.specializations.find(item => item.id === character.classProgress[activeClassIds[0]]?.activeSpecializationId)?.name ?? "Sans spécialisation"}</p></div>
+        <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
         <div className="orb"><span>✦</span></div>
         <div className="resource"><span>ÉNERGIE ASTRALE</span><strong>{formatBigValue(skillCombat.resource)} <small>/ {formatBigValue(skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.resource, skillCombat.maxResource) * 100) + "%" }} /></div></div>
         <div className="xp-progress">
@@ -601,11 +607,10 @@ export default function App() {
           <div className="specialization-section">
             <span className="eyebrow">SPÉCIALISATION ACTIVE</span>
             <div className="specialization-list">
-              {classCatalog.find(item => item.id === activeClassIds[0])?.specializations.map(specialization => {
-                const progress = character.classProgress[activeClassIds[0]];
-                const unlocked = progress?.unlockedSpecializationIds.includes(specialization.id) ?? false;
-                const active = progress?.activeSpecializationId === specialization.id;
-                return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(activeClassIds[0], specialization.id)}>
+              {activeClassDefinition?.specializations.map(specialization => {
+                const unlocked = activeClassProgress.unlockedSpecializationIds.includes(specialization.id);
+                const active = activeClassProgress.activeSpecializationId === specialization.id;
+                return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(primaryClassId, specialization.id)}>
                   <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
                   <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
                 </button>;
