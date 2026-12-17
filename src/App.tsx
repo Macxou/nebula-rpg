@@ -14,13 +14,13 @@ import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { classPassiveCatalog } from "./content/classes/classPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
-import { summonCatalog } from "./domain/summons/summons";
+import { combineSummonScalingModifiers, summonCatalog } from "./domain/summons/summons";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
-  equipItem, getEquipmentBonuses, unequipItem,
+  equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
   type EquipmentSlot, type EquipmentState
 } from "./domain/equipment/equipment";
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
@@ -104,7 +104,7 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
       typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
       (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
         isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
-        ["attackDamage", "maxHealth", "attackSpeed"].includes(String(affix.stat)) && isBigValue(affix.value)
+        ["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(String(affix.stat)) && isBigValue(affix.value)
       )))) &&
     isRecord(value["inventory"].equippedBySlot);
 }
@@ -613,7 +613,7 @@ export default function App() {
               combatModifiers: latestCombatModifiers.current,
               skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
               procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
-              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
+              summonScaling: combineSummonScalingModifiers(getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog), getEquipmentSummonModifiers(latestInventory.current, equipmentCatalog))
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
