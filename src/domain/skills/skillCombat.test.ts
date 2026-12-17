@@ -188,6 +188,7 @@ describe("automatic skill combat integration", () => {
     expect(result.skills.summons?.[0]?.count).toBe("1");
     expect(result.skills.summons?.[0]?.currentHealth).toEqual(bigValue(260));
     expect(result.skills.summons?.[0]?.aggregateHealth).toEqual(bigValue(260));
+    expect(result.skills.summons?.[0]?.aggregateDamagePerAttack).toEqual(bigValue(12));
 
     const exposed = advanceCombatWithSkills(result.combat, result.skills, 3200, [], []);
     expect(exposed.skills.summons).toHaveLength(0);
