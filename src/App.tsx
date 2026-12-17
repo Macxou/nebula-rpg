@@ -164,7 +164,7 @@ function isWorldState(value: unknown): value is WorldState {
 }
 function isGameSaveState(value: unknown): value is GameSaveState {
   if (!isSkillGameSaveState(value)) return false;
-  return isWorldState((value as unknown as Record<string, unknown>).world);
+  return isWorldSaveState((value as unknown as Record<string, unknown>).world);
 }
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {

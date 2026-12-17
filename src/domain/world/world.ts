@@ -1,3 +1,4 @@
+import { BIG_ZERO, compareBigValues } from "../combat/bigValue";
 import type { BigValue } from "../combat/bigValue";
 
 export interface EnemyDefinition {
@@ -24,10 +25,63 @@ export interface WorldState {
   unlockedZoneIds: string[];
 }
 
+function validateCatalog(zones: readonly ZoneDefinition[], enemies?: readonly EnemyDefinition[]): void {
+  if (zones.length === 0) throw new Error("World requires at least one zone");
+  const zoneIds = new Set<string>();
+  const enemyIds = new Set<string>();
+  for (const enemy of enemies ?? []) {
+    if (!enemy.id.trim() || enemyIds.has(enemy.id)) throw new Error("Enemy IDs must be unique and non-empty");
+    enemyIds.add(enemy.id);
+    if (!enemy.name.trim() || !Number.isSafeInteger(enemy.level) || enemy.level < 1) throw new Error("Enemy name and positive level are required");
+    if (enemy.rarity !== "normal" && enemy.rarity !== "elite" && enemy.rarity !== "boss") throw new Error("Invalid enemy rarity: " + enemy.id);
+    if (compareBigValues(enemy.health, BIG_ZERO) <= 0 || compareBigValues(enemy.damage, BIG_ZERO) < 0 ||
+        compareBigValues(enemy.experienceReward, BIG_ZERO) < 0) throw new RangeError("Enemy health must be positive; damage and experience non-negative");
+    if (!Number.isFinite(enemy.attacksPerSecond) || enemy.attacksPerSecond <= 0) throw new RangeError("Enemy attack speed must be positive and finite");
+    if (!enemy.lootTableId.trim()) throw new Error("Enemy loot table ID is required");
+  }
+  for (const zone of zones) {
+    if (!zone.id.trim() || zoneIds.has(zone.id)) throw new Error("Zone IDs must be unique and non-empty");
+    zoneIds.add(zone.id);
+    if (!zone.name.trim() || !zone.description.trim()) throw new Error("Zone name and description are required");
+    if (!Number.isSafeInteger(zone.requiredLevel) || zone.requiredLevel < 1) throw new RangeError("Zone required level must be a positive safe integer");
+    if (zone.enemyIds.length === 0) throw new Error("A zone must contain at least one encounter");
+    if (new Set(zone.enemyIds).size !== zone.enemyIds.length) throw new Error("A zone cannot repeat an enemy ID");
+    if (enemies && zone.enemyIds.some(id => !enemyIds.has(id))) throw new Error("Zone references an unknown enemy");
+  }
+  if (!zones.some(zone => zone.requiredLevel === 1)) throw new Error("World requires at least one level-one zone");
+}
+
 export function createWorldState(zones: readonly ZoneDefinition[]): WorldState {
-  const firstZone = zones.find(zone => zone.requiredLevel <= 1);
-  if (!firstZone) throw new Error("World requires at least one level-one zone");
+  validateCatalog(zones);
+  const firstZone = [...zones].sort((a, b) => a.requiredLevel - b.requiredLevel)[0];
   return { activeZoneId: firstZone.id, encounterIndex: 0, unlockedZoneIds: [firstZone.id] };
+}
+
+export function isWorldState(
+  value: unknown,
+  zones: readonly ZoneDefinition[],
+  enemies: readonly EnemyDefinition[]
+): value is WorldState {
+  try {
+    validateCatalog(zones, enemies);
+  } catch {
+    return false;
+  }
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (typeof record.activeZoneId !== "string" ||
+      !Number.isSafeInteger(record.encounterIndex) ||
+      (record.encounterIndex as number) < 0 ||
+      !Array.isArray(record.unlockedZoneIds) ||
+      !record.unlockedZoneIds.every(id => typeof id === "string")) return false;
+  const zone = zones.find(item => item.id === record.activeZoneId);
+  const knownZoneIds = new Set(zones.map(item => item.id));
+  return !!zone &&
+    (record.encounterIndex as number) < zone.enemyIds.length &&
+    record.unlockedZoneIds.length > 0 &&
+    new Set(record.unlockedZoneIds).size === record.unlockedZoneIds.length &&
+    record.unlockedZoneIds.every(id => knownZoneIds.has(id)) &&
+    record.unlockedZoneIds.includes(record.activeZoneId);
 }
 
 export function unlockAvailableZones(
@@ -39,9 +93,9 @@ export function unlockAvailableZones(
   const unlocked = new Set(state.unlockedZoneIds);
   for (const zone of zones) if (zone.requiredLevel <= characterLevel) unlocked.add(zone.id);
   if (!unlocked.has(state.activeZoneId)) {
-    const first = zones.find(zone => unlocked.has(zone.id));
+    const first = [...zones].sort((a, b) => a.requiredLevel - b.requiredLevel).find(zone => unlocked.has(zone.id));
     if (!first) throw new Error("No unlocked zone is available");
-    return { ...state, activeZoneId: first.id, encounterIndex: 0, unlockedZoneIds: [...unlocked] };
+    return { ...state, activeZoneId: first.id, encounterIndex: 0, unlockedZoneIds: zones.filter(zone => unlocked.has(zone.id)).map(zone => zone.id) };
   }
   const normalized = zones.filter(zone => unlocked.has(zone.id)).map(zone => zone.id);
   return { ...state, unlockedZoneIds: normalized };
@@ -53,6 +107,7 @@ export function selectZone(
   characterLevel: number,
   zones: readonly ZoneDefinition[]
 ): WorldState {
+  if (!Number.isSafeInteger(characterLevel) || characterLevel < 1) throw new RangeError("Character level must be a positive safe integer");
   const zone = zones.find(item => item.id === zoneId);
   if (!zone) throw new Error("Unknown zone: " + zoneId);
   if (zone.requiredLevel > characterLevel || !state.unlockedZoneIds.includes(zoneId)) {
@@ -67,6 +122,9 @@ export function advanceWorldEncounter(
 ): WorldState {
   const zone = zones.find(item => item.id === state.activeZoneId);
   if (!zone || zone.enemyIds.length === 0) throw new Error("Active zone has no encounters");
+  if (!Number.isSafeInteger(state.encounterIndex) || state.encounterIndex < 0 || state.encounterIndex >= zone.enemyIds.length) {
+    throw new RangeError("Encounter index is outside the active zone");
+  }
   return { ...state, encounterIndex: (state.encounterIndex + 1) % zone.enemyIds.length };
 }
 
@@ -80,6 +138,7 @@ export function getCurrentEnemy(
   if (!Number.isSafeInteger(state.encounterIndex) || state.encounterIndex < 0 || state.encounterIndex >= zone.enemyIds.length) {
     throw new RangeError("Encounter index is outside the active zone");
   }
+  if (!state.unlockedZoneIds.includes(zone.id)) throw new Error("Active zone is locked");
   const enemyId = zone.enemyIds[state.encounterIndex];
   const enemy = enemies.find(item => item.id === enemyId);
   if (!enemy) throw new Error("Zone references unknown enemy: " + enemyId);
