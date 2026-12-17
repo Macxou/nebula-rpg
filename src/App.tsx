@@ -860,7 +860,7 @@ export default function App() {
               const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
               const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
               return <div className="inventory-item" key={drop.instanceId}>
-                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + affix.stat).join(" · ") : ""}</small></div>
+                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
                 <span className="equipped-label">AJOUTÉ</span>
               </div>;
             })}
