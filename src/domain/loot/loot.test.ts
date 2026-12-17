@@ -27,10 +27,22 @@ describe("loot rewards", () => {
     const countAffix = { id: "count", name: "Essaim", stat: "summonAdditionalCount" as const, minValue: bigValue(1), maxValue: bigValue(2), weight: 1 };
     const result = rollItemAffixes(123, "rare", [countAffix]);
     expect(result).toHaveLength(1);
-    const rolled = result[0]!.value;
-    expect(rolled.mantissa * Math.pow(10, rolled.exponent)).toBeGreaterThanOrEqual(1);
-    expect(rolled.mantissa * Math.pow(10, rolled.exponent)).toBeLessThanOrEqual(2);
-    expect(Number.isInteger(rolled.mantissa * Math.pow(10, rolled.exponent))).toBe(true);
+    const rolled = BigInt(result[0]!.exactIntegerValue!);
+    expect(rolled >= 1n && rolled <= 2n).toBe(true);
+  });
+
+  it("rolls summon count affixes beyond Number safe integer precision", () => {
+    const countAffix = {
+      id: "large-count", name: "Essaim colossal", stat: "summonAdditionalCount" as const,
+      minValue: bigValue("100000000000000000000"),
+      maxValue: bigValue("200000000000000000000"),
+      weight: 1
+    };
+    const first = rollItemAffixes(987654, "rare", [countAffix]);
+    const second = rollItemAffixes(987654, "rare", [countAffix]);
+    expect(first).toEqual(second);
+    const exact = BigInt(first[0]!.exactIntegerValue!);
+    expect(exact >= 100000000000000000000n && exact <= 200000000000000000000n).toBe(true);
   });
 
   it("rolls no affixes for common equipment", () => {
