@@ -15,12 +15,12 @@ import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
-import { affixCatalog, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
+
 import {
   equipItem, getEquipmentBonuses, unequipItem,
   type EquipmentSlot, type EquipmentState
 } from "./domain/equipment/equipment";
-import { createStarterEquipmentState, equipmentCatalog } from "./content/items/catalog";
+import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 
