@@ -882,7 +882,7 @@ export default function App() {
                 </button>;
               })}
             </div>
-            <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; les classes en aperçu restent indisponibles tant que leur kit de compétences n'est pas finalisé.</p>
+            <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; chaque classe conserve ses spécialisations, ses compétences et sa ressource.</p>
             {classModifierResult.activeSynergies.length > 0 && <div className="class-synergy-list">
               <span className="eyebrow">SYNERGIES HYBRIDES ACTIVES</span>
               {classModifierResult.activeSynergies.map(synergy => <div className="class-synergy-card" key={synergy.id}>
@@ -931,7 +931,7 @@ export default function App() {
               })}
             </div>
           </div>
-          <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; les coûts en énergie et les cooldowns restent actifs.</p>
+          <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; chaque classe dépense sa propre ressource et conserve ses cooldowns.</p>
           <div className="skill-slot-list">
             {skillSlotsForDisplay.map((skillId, index) => {
               const selected = classSkillCatalog.find(skill => skill.id === skillId);
