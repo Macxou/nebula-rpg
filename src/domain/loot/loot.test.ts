@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { createEquipmentState } from "../equipment/equipment";
 import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
-import { createLootState, rollLoot } from "./loot";
+import { createLootState, rollItemAffixes, rollLoot } from "./loot";
 
 describe("loot rewards", () => {
   it("awards deterministic credits and one weighted equipment drop", () => {
@@ -21,6 +21,16 @@ describe("loot rewards", () => {
     expect(first).toEqual(second);
     expect(first.inventory.items[0]?.affixes).toHaveLength(2);
     expect(new Set(first.inventory.items[0]?.affixes?.map(affix => affix.id)).size).toBe(2);
+  });
+
+  it("rolls summon count affixes as whole-number bonuses", () => {
+    const countAffix = { id: "count", name: "Essaim", stat: "summonAdditionalCount" as const, minValue: bigValue(1), maxValue: bigValue(2), weight: 1 };
+    const result = rollItemAffixes(123, "rare", [countAffix]);
+    expect(result).toHaveLength(1);
+    const rolled = result[0]!.value;
+    expect(rolled.mantissa * Math.pow(10, rolled.exponent)).toBeGreaterThanOrEqual(1);
+    expect(rolled.mantissa * Math.pow(10, rolled.exponent)).toBeLessThanOrEqual(2);
+    expect(Number.isInteger(rolled.mantissa * Math.pow(10, rolled.exponent))).toBe(true);
   });
 
   it("rolls no affixes for common equipment", () => {
