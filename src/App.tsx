@@ -192,7 +192,8 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
       (typeof value.enemyDamageReductionExpiresAtMs === "number" && Number.isFinite(value.enemyDamageReductionExpiresAtMs) && value.enemyDamageReductionExpiresAtMs >= 0)) &&
     (value.classResources === undefined || (isRecord(value.classResources) && Object.values(value.classResources).every(pool =>
       isRecord(pool) && isBigValue(pool.current) && isBigValue(pool.maximum) && isBigValue(pool.regenerationPerSecond) &&
-      pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0
+      pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0 &&
+      (pool.gainOnDamage === undefined || isBigValue(pool.gainOnDamage) && pool.gainOnDamage.mantissa >= 0)
     ))) &&
     (value.nextSummonSequence === undefined || (typeof value.nextSummonSequence === "string" && /^[1-9]\d*$/.test(value.nextSummonSequence))) &&
     (value.summons === undefined || (Array.isArray(value.summons) && value.summons.every(group =>
@@ -282,7 +283,7 @@ export default function App() {
     item => item.id === activeClassProgress?.activeSpecializationId
   );
   const activeSpecializationName = activeSpecialization?.name ?? "Sans spécialisation";
-  const activeSkills = getSkillsForBuild(character, character.activeBuildId, classSkillCatalog);
+  const activeClassSkills = getSkillsForBuild(character, character.activeBuildId);
   const passiveIdsForDisplay = activeBuild?.passiveIds ?? [];
   const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, classPassiveCatalog);
   const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, classPassiveCatalog);
@@ -291,9 +292,14 @@ export default function App() {
     classModifierResult.modifiers,
     passiveModifiers
   );
-  const defaultSkillSlots = activeClassIds.includes("arcanist")
-    ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
-    : [...activeSkills.slice(0, 3).map(skill => skill.id), ...Array(3).fill(null)].slice(0, 6);
+  const defaultSkillIds = activeClassIds
+    .map(classId => activeClassSkills.find(skill => skill.classId === classId)?.id)
+    .filter((id): id is string => id !== undefined);
+  for (const skill of activeClassSkills) {
+    if (defaultSkillIds.length >= 6) break;
+    if (!defaultSkillIds.includes(skill.id)) defaultSkillIds.push(skill.id);
+  }
+  const defaultSkillSlots = [...defaultSkillIds, ...Array(Math.max(0, 6 - defaultSkillIds.length)).fill(null)].slice(0, 6);
   const skillSlotsForDisplay = activeBuild?.skillLoadoutConfigured
     ? activeBuild.skillSlots
     : defaultSkillSlots;
@@ -605,7 +611,7 @@ export default function App() {
               world: latestWorldState.current,
               loadout: latestSkillLoadout.current,
               combatModifiers: latestCombatModifiers.current,
-              skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId, classSkillCatalog),
+              skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
               procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
               summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
             });
@@ -663,7 +669,7 @@ export default function App() {
             latestSkillCombat.current,
             elapsed,
             latestSkillLoadout.current,
-            getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId, classSkillCatalog),
+            getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
             latestCombatModifiers.current,
             getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
             latestEnemy.current.bossPhases ?? [],
@@ -750,7 +756,12 @@ export default function App() {
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
         <div className="orb"><span>✦</span></div>
-        <div className="resource"><span>{classResourceCatalog.find(item => item.classId === primaryClassId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource)} <small>/ {formatBigValue(skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource, skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource) * 100) + "%" }} /></div></div>
+        <div className="resource-grid">{activeClassIds.map(classId => {
+          const pool = skillCombat.classResources?.[classId];
+          const current = pool?.current ?? (classId === primaryClassId ? skillCombat.resource : bigValue(0));
+          const maximum = pool?.maximum ?? (classId === primaryClassId ? skillCombat.maxResource : bigValue(100));
+          return <div className="resource" key={classId}><span>{classResourceCatalog.find(item => item.classId === classId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(current)} <small>/ {formatBigValue(maximum)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(current, maximum) * 100) + "%" }} /></div></div>;
+        })}</div>
         <div className="xp-progress">
           <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+{formatBigValue(activeEnemy.experienceReward)} XP / VICTOIRE</strong></div>
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
@@ -875,7 +886,7 @@ export default function App() {
                 </button>;
               })}
             </div>
-            <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; les classes en aperçu restent indisponibles tant que leur kit de compétences n'est pas finalisé.</p>
+            <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; chaque classe conserve ses spécialisations, ses compétences et sa ressource.</p>
             {classModifierResult.activeSynergies.length > 0 && <div className="class-synergy-list">
               <span className="eyebrow">SYNERGIES HYBRIDES ACTIVES</span>
               {classModifierResult.activeSynergies.map(synergy => <div className="class-synergy-card" key={synergy.id}>
@@ -884,21 +895,28 @@ export default function App() {
             </div>}
           </div>
           <div className="specialization-section">
-            <span className="eyebrow">SPÉCIALISATION ACTIVE</span>
-            <div className="specialization-list">
-              {activeClassDefinition?.specializations.map(specialization => {
-                const unlocked = activeClassProgress.unlockedSpecializationIds.includes(specialization.id);
-                const active = activeClassProgress.activeSpecializationId === specialization.id;
-                return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(primaryClassId, specialization.id)}>
-                  <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
-                  <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
-                </button>;
-              })}
-            </div>
+            <span className="eyebrow">SPÉCIALISATIONS DES CLASSES ACTIVES</span>
+            {activeClassIds.map(classId => {
+              const definition = classCatalog.find(item => item.id === classId);
+              const progress = character.classProgress[classId];
+              return <div className="class-specialization-group" key={classId}>
+                <strong>{definition?.name ?? classId}</strong>
+                <div className="specialization-list">
+                  {definition?.specializations.map(specialization => {
+                    const unlocked = progress?.unlockedSpecializationIds.includes(specialization.id) ?? false;
+                    const active = progress?.activeSpecializationId === specialization.id;
+                    return <button key={specialization.id} className={'specialization-card ' + (active ? 'active' : '') + (unlocked ? '' : ' locked')} disabled={!unlocked || active} onClick={() => onSelectSpecialization(classId, specialization.id)}>
+                      <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
+                      <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
+                    </button>;
+                  })}
+                </div>
+              </div>;
+            })}
           </div>
           <div className="passive-section">
             <div className="passive-heading">
-              <div><span className="eyebrow">ARBRE DE TALENTS · MULTICLASSE</span><strong>Passifs du build</strong></div>
+              <div><span className="eyebrow">ARBRES DE TALENTS DES CLASSES ACTIVES</span><strong>Passifs du build</strong></div>
               <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
             </div>
             <div className="passive-list">
@@ -917,7 +935,7 @@ export default function App() {
               })}
             </div>
           </div>
-          <p className="skill-config-intro">Les compétences des classes actives sont évaluées automatiquement. L'ordre des emplacements définit leur priorité ; chaque compétence consomme la ressource de sa classe et conserve son propre cooldown.</p>
+          <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; chaque classe dépense sa propre ressource et conserve ses cooldowns.</p>
           <div className="skill-slot-list">
             {skillSlotsForDisplay.map((skillId, index) => {
               const selected = classSkillCatalog.find(skill => skill.id === skillId);
@@ -925,8 +943,8 @@ export default function App() {
                 <span className="skill-slot-index">PRIORITÉ {index + 1}</span>
                 <select className="skill-slot-select" value={skillId ?? ""} onChange={event => onSkillSlotChange(index, event.target.value || null)}>
                   <option value="">Emplacement vide</option>
-                  {skillId && !activeSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{classSkillCatalog.find(skill => skill.id === skillId)?.name ?? skillId} · spécialisation inactive</option>}
-                  {activeSkills.map(skill => {
+                  {skillId && !activeClassSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{classSkillCatalog.find(skill => skill.id === skillId)?.name ?? skillId} · classe ou spécialisation inactive</option>}
+                  {activeClassSkills.map(skill => {
                     const usedElsewhere = skillSlotsForDisplay.some((other, otherIndex) => otherIndex !== index && other === skill.id);
                     return <option key={skill.id} value={skill.id} disabled={usedElsewhere}>{skill.name ?? skill.id}</option>;
                   })}

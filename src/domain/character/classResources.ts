@@ -9,12 +9,14 @@ export interface ClassResourceDefinition {
   maximum: BigValue;
   initial: BigValue;
   regenerationPerSecond: BigValue;
+  gainOnDamage?: BigValue;
 }
 
 export interface ClassResourcePool {
   current: BigValue;
   maximum: BigValue;
   regenerationPerSecond: BigValue;
+  gainOnDamage?: BigValue;
 }
 
 export type ClassResourceState = Partial<Record<ClassId, ClassResourcePool>>;
@@ -22,14 +24,15 @@ export type ClassResourceState = Partial<Record<ClassId, ClassResourcePool>>;
 export const classResourceCatalog: readonly ClassResourceDefinition[] = [
   { classId: "arcanist", id: "astral-energy", name: "Énergie astrale", maximum: bigValue(100), initial: bigValue(100), regenerationPerSecond: bigValue(5) },
   { classId: "technomancer", id: "technological-charge", name: "Charge technologique", maximum: bigValue(100), initial: bigValue(60), regenerationPerSecond: bigValue(3) },
-  { classId: "guardian", id: "combat-rage", name: "Rage de combat", maximum: bigValue(100), initial: bigValue(0), regenerationPerSecond: bigValue(0.5) }
+  { classId: "guardian", id: "combat-rage", name: "Rage de combat", maximum: bigValue(100), initial: bigValue(0), regenerationPerSecond: bigValue(0.5), gainOnDamage: bigValue(12) }
 ];
 
 function validatePool(pool: ClassResourcePool): void {
   if (compareBigValues(pool.maximum, BIG_ZERO) <= 0 ||
       compareBigValues(pool.current, BIG_ZERO) < 0 ||
       compareBigValues(pool.current, pool.maximum) > 0 ||
-      compareBigValues(pool.regenerationPerSecond, BIG_ZERO) < 0) {
+      compareBigValues(pool.regenerationPerSecond, BIG_ZERO) < 0 ||
+      (pool.gainOnDamage !== undefined && compareBigValues(pool.gainOnDamage, BIG_ZERO) < 0)) {
     throw new RangeError("Class resource pool values are invalid");
   }
 }
@@ -46,7 +49,8 @@ export function createClassResourceState(
     const pool = {
       current: definition.initial,
       maximum: definition.maximum,
-      regenerationPerSecond: definition.regenerationPerSecond
+      regenerationPerSecond: definition.regenerationPerSecond,
+      gainOnDamage: definition.gainOnDamage
     };
     validatePool(pool);
     state[classId] = pool;
@@ -61,7 +65,15 @@ export function ensureClassResourcePools(
 ): ClassResourceState {
   let next = state;
   for (const classId of classIds) {
-    if (next[classId]) continue;
+    const existing = next[classId];
+    if (existing) {
+      const definition = definitions.find(item => item.classId === classId);
+      if (existing.gainOnDamage === undefined && definition?.gainOnDamage !== undefined) {
+        if (next === state) next = { ...state };
+        next = { ...next, [classId]: { ...existing, gainOnDamage: definition.gainOnDamage } };
+      }
+      continue;
+    }
     const pool = createClassResourceState([classId], definitions)[classId]!;
     if (next === state) next = { ...state };
     next = { ...next, [classId]: pool };
