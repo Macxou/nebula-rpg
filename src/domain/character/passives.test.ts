@@ -4,6 +4,7 @@ import { createCharacterState, grantSharedExperience, unlockClass, setBuildClass
 import {
   getAvailablePassivePoints,
   getBuildPassiveModifiers,
+  getBuildProcDefinitions,
   setBuildPassives,
   combineCombatModifiers,
   type PassiveDefinition
@@ -50,6 +51,12 @@ describe("build passive points and modifiers", () => {
     character = setBuildClasses(character, character.activeBuildId, ["technomancer"], 1);
     expect(character.builds[character.activeBuildId]?.passiveIds).toEqual(["focus"]);
     expect(getBuildPassiveModifiers(character, character.activeBuildId, passives)).toEqual(DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS);
+  });
+
+  it("exposes proc definitions only from selected active-class passives", () => {
+    const character = grantSharedExperience(createCharacterState(), bigValue(300));
+    const selected = setBuildPassives(character, character.activeBuildId, ["focus"], passives);
+    expect(getBuildProcDefinitions(selected, selected.activeBuildId, passives)).toEqual([]);
   });
 
   it("rejects passives from classes not in the active build", () => {

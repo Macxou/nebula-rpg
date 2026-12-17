@@ -52,6 +52,16 @@ describe("combat event queue", () => {
     expect(state.queue).toHaveLength(2);
   });
 
+  it("keeps event identifiers exact beyond the JavaScript safe integer range", () => {
+    const initial = {
+      ...createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) } }),
+      nextEventId: "9007199254740993"
+    };
+    const state = enqueueRootHit(initial, { sourceId: "hero", targetId: "enemy", damage: bigValue(1), critical: false });
+    expect(state.queue[0]?.id).toBe("9007199254740993");
+    expect(state.nextEventId).toBe("9007199254740994");
+  });
+
   it("round-trips pending events through JSON", () => {
     let state = createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) } });
     state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(10), critical: false });
