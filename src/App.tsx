@@ -412,8 +412,8 @@ export default function App() {
       heroClassId: primaryClassId,
       heroHealthRatio: bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp),
       enemyHealthRatio: bigValueRatioToNumber(combat.enemyHp, combat.enemyMaxHp),
-      enemyName: enemy.name,
-      enemyLevel: enemy.level,
+      enemyName: activeEnemy.name,
+      enemyLevel: activeEnemy.level,
       attackCount: String(combat.attackCount),
       summons: (skillCombat.summons ?? []).map(group => ({
         instanceId: group.instanceId,
@@ -423,7 +423,7 @@ export default function App() {
         aggroPriority: group.aggroPriority ?? 0
       }))
     });
-  }, [combat, skillCombat, enemy, primaryClassId]);
+  }, [combat, skillCombat, activeEnemy, primaryClassId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1006,7 +1006,7 @@ export default function App() {
                 <p>{zone.description}</p>
                 <div className="zone-enemies">{zone.enemyIds.map(enemyId => {
                   const enemy = enemyCatalog.find(item => item.id === enemyId)!;
-                  return <span key={enemy.id} className={`enemy-chip ${enemy.rarity}`}>{enemy.name}</span>;
+                  return <span key={enemy.id} className={`enemy-chip ${enemy.rarity}`}>{activeEnemy.name}</span>;
                 })}</div>
                 <button className="small-action zone-action" disabled={!unlocked || active} onClick={() => onSelectZone(zone.id)}>{active ? "Zone actuelle" : unlocked ? "Explorer cette zone" : "Niveau " + zone.requiredLevel + " requis"}</button>
               </article>;
