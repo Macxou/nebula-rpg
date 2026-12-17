@@ -4,7 +4,7 @@ import {
 } from "../combat/bigValue";
 import { advanceCombat, normalizeCombatState, type CombatEvent, type PersistedCombatState, type CombatState } from "../combat/combat";
 import type { BossPhaseDefinition } from "../world/world";
-import { createClassResourceState, ensureClassResourcePools, regenerateClassResources, type ClassResourceState } from "../character/classResources";
+import { createClassResourceState, ensureClassResourcePools, gainClassResource, regenerateClassResources, type ClassResourceState } from "../character/classResources";
 import type { ClassId } from "../../content/classes/catalog";
 import { DEFAULT_SUMMON_SCALING, normalizeSummonGroups, resolveSummonGroup, summonCatalog, type SummonGroup, type SummonScalingModifiers } from "../summons/summons";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
@@ -605,6 +605,20 @@ export function advanceCombatWithSkills(
           atMs: combat.elapsedMs,
           targetId: "hero"
         });
+        if (compareBigValues(damageToPlayer, BIG_ZERO) > 0 && skills.classResources) {
+          const activeClassIds = [...new Set(definitions.map(skill => skill.classId as ClassId))];
+          let classResources = skills.classResources;
+          for (const classId of activeClassIds) {
+            const gain = classResources[classId]?.gainOnDamage;
+            if (gain && compareBigValues(gain, BIG_ZERO) > 0) {
+              classResources = gainClassResource(classResources, classId, gain);
+            }
+          }
+          if (classResources !== skills.classResources) {
+            const primaryPool = classResources.arcanist ?? Object.values(classResources)[0];
+            skills = { ...skills, classResources, resource: primaryPool?.current ?? skills.resource };
+          }
+        }
         if (compareBigValues(remainingHp, BIG_ZERO) === 0) {
           skills = { ...skills, playerDefeated: true };
           skills = emit(skills, events, {
