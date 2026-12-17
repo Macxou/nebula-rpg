@@ -819,13 +819,13 @@ export default function App() {
     if (!isLoaded || !repository.current) return;
     try {
       const state: GameSaveState = {
-        combat: latestCombat.current,
-        character: latestCharacter.current,
-        inventory: latestInventory.current,
-        loot: latestLoot.current,
-        skillCombat: latestSkillCombat.current,
-        world: latestWorldState.current,
-        pendingOfflineMs: latestOfflineRemaining.current
+        combat,
+        character,
+        inventory,
+        loot,
+        skillCombat,
+        world: worldState,
+        pendingOfflineMs: offlineRemainingMs
       };
       const envelope: PortableSaveEnvelope = { format: "nebula-rpg-save", schemaVersion: 10, savedAt: Date.now(), state };
       const filename = "nebula-save-" + new Date().toISOString().slice(0, 10) + ".json";
