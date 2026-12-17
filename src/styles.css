@@ -43,3 +43,12 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .enemy-chip.elite{color:#e0adff;background:#352546}
 .enemy-chip.boss{color:#f2c77b;background:#3a3023}
 .zone-action{width:100%;margin-top:5px;padding:8px}
+
+.specialization-section{margin:12px 0 18px}
+.specialization-list{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.specialization-card{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:11px;border:1px solid #373250;border-radius:9px;background:#111426;color:#eee9ff}
+.specialization-card.active{border-color:#9b7ce0;background:#201b37}
+.specialization-card.locked{opacity:.55}
+.specialization-card strong{display:block;font-size:11px}
+.specialization-card small{display:block;margin-top:4px;font-size:8px;line-height:1.4;color:#aaa6c7}
+.specialization-card em{flex-shrink:0;font-size:7px;font-style:normal;letter-spacing:.7px;color:#b9a2f5}

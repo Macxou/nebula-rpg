@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
-import { createCharacterState, createBuild, grantSharedExperience, unlockClass, setActiveBuild, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockSpecialization } from "./character";
+import { createCharacterState, createBuild, grantSharedExperience, unlockClass, setActiveBuild, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockSpecialization, unlockAvailableSpecializations } from "./character";
 
 describe("shared character progression and class switching", () => {
   it("switches class without spending or resetting shared progression", () => {
@@ -63,12 +63,45 @@ describe("shared character progression and class switching", () => {
     expect(() => setBuildSkillSlots(character, "arcanist-default", ["bolt"], definitions)).toThrow("six skill slots");
   });
 
-  it("preserves specialization choices independently per class", () => {
+
+  it("unlocks Arcanist specializations at their shared-level thresholds", () => {
     let character = createCharacterState();
+    expect(character.classProgress.arcanist.activeSpecializationId).toBe("destruction");
+    character = { ...character, level: 5 };
+    character = unlockAvailableSpecializations(character);
+    expect(character.classProgress.arcanist.unlockedSpecializationIds).toEqual(["destruction", "summoning"]);
+    expect(character.classProgress.arcanist.activeSpecializationId).toBe("destruction");
+    character = { ...character, level: 10 };
+    character = unlockAvailableSpecializations(character);
+    expect(character.classProgress.arcanist.unlockedSpecializationIds).toEqual(["destruction", "summoning", "control"]);
+  });
+
+
+  it("rejects manual specialization unlocks before their level requirement", () => {
+    expect(() => unlockSpecialization(createCharacterState(), "arcanist", "summoning")).toThrow("level 5");
+  });
+
+  it("does not unlock specializations for classes that are still locked", () => {
+    const character = unlockAvailableSpecializations({ ...createCharacterState(), level: 30 });
+    expect(character.classProgress.technomancer.unlockedSpecializationIds).toEqual([]);
+    expect(character.classProgress.guardian.unlockedSpecializationIds).toEqual([]);
+  });
+
+  it("preserves the selected specialization while unlocking new ones", () => {
+    let character = { ...createCharacterState(), level: 5 };
+    character = unlockSpecialization(character, "arcanist", "summoning");
+    character = selectSpecialization(character, "arcanist", "summoning");
+    character = { ...character, level: 10 };
+    character = unlockAvailableSpecializations(character);
+    expect(character.classProgress.arcanist.activeSpecializationId).toBe("summoning");
+    expect(character.classProgress.arcanist.unlockedSpecializationIds).toEqual(["destruction", "summoning", "control"]);
+  });
+
+  it("preserves specialization choices independently per class", () => {
+    let character = { ...createCharacterState(), level: 8 };
     character = selectSpecialization(character, "arcanist", "destruction");
     character = unlockClass(character, "technomancer");
-    character = unlockSpecialization(character, "arcanist", "summoning");
-    character = { ...character, classProgress: { ...character.classProgress, technomancer: { unlockedSpecializationIds: ["drones"] } } };
+    character = unlockAvailableSpecializations(character);
     character = selectSpecialization(character, "technomancer", "drones");
     expect(character.classProgress.arcanist.activeSpecializationId).toBe("destruction");
     expect(character.classProgress.technomancer.activeSpecializationId).toBe("drones");

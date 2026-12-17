@@ -6,7 +6,8 @@ import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
 import { arcanistSkills } from "./content/classes/arcanist";
 import { bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
-import { createCharacterState, setBuildSkillSlots, type CharacterState } from "./domain/character/character";
+import { createCharacterState, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
+import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
@@ -196,6 +197,12 @@ export default function App() {
   latestEnemy.current = activeEnemy;
   const activeBuild = character.builds[character.activeBuildId];
   const activeClassIds = activeBuild?.classIds ?? ["arcanist"];
+  const primaryClassId: ClassId = activeClassIds[0] ?? "arcanist";
+  const activeClassDefinition = classCatalog.find(item => item.id === primaryClassId);
+  const activeClassProgress = character.classProgress[primaryClassId];
+  const activeSpecializationName = activeClassDefinition?.specializations.find(
+    item => item.id === activeClassProgress?.activeSpecializationId
+  )?.name ?? "Sans spécialisation";
   const defaultSkillSlots = activeClassIds.includes("arcanist")
     ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
     : [null, null, null, null, null, null];
@@ -207,6 +214,12 @@ export default function App() {
     .map((skillId, priority) => skillId ? { skillId, priority, enabled: true } : null)
     .filter((entry): entry is { skillId: string; priority: number; enabled: boolean } => entry !== null);
   const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
+
+  function onSelectSpecialization(classId: ClassId, specializationId: string) {
+    const nextCharacter = selectSpecialization(character, classId, specializationId, classCatalog);
+    latestCharacter.current = nextCharacter;
+    setCharacter(nextCharacter);
+  }
 
   function onSkillSlotChange(slotIndex: number, skillId: string | null) {
     const nextSlots = [...skillSlotsForDisplay];
@@ -364,6 +377,9 @@ export default function App() {
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
       }
+      const specializationProgress = unlockAvailableSpecializations(latestCharacter.current);
+      latestCharacter.current = specializationProgress;
+      setCharacter(specializationProgress);
       const restoredWorld = envelope?.schemaVersion === 6 && isGameSaveState(envelope.state)
         ? envelope.state.world
         : createWorldState(zoneCatalog);
@@ -471,7 +487,9 @@ export default function App() {
           const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
           if (defeatedEvents.length > 0) {
             const defeatedEnemy = latestEnemy.current;
-            const rewardedCharacter = grantCombatExperienceRewards(latestCharacter.current, defeatedEvents, defeatedEnemy.experienceReward);
+            const rewardedCharacter = unlockAvailableSpecializations(
+              grantCombatExperienceRewards(latestCharacter.current, defeatedEvents, defeatedEnemy.experienceReward)
+            );
             latestCharacter.current = rewardedCharacter;
             setCharacter(rewardedCharacter);
             for (const event of defeatedEvents) {
@@ -525,7 +543,7 @@ export default function App() {
         <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div></div>
       </header>
       <section className="hero-card">
-        <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>Arcaniste · Destruction</p></div>
+        <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
         <div className="orb"><span>✦</span></div>
         <div className="resource"><span>ÉNERGIE ASTRALE</span><strong>{formatBigValue(skillCombat.resource)} <small>/ {formatBigValue(skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.resource, skillCombat.maxResource) * 100) + "%" }} /></div></div>
         <div className="xp-progress">
@@ -601,6 +619,19 @@ export default function App() {
       ) : screen === "skills" ? (
         <section className="inventory-card">
           <div className="section-heading"><div><span className="eyebrow">CONFIGURATION AUTOMATIQUE</span><h2>Compétences</h2></div><span className="inventory-count">6 EMPLACEMENTS</span></div>
+          <div className="specialization-section">
+            <span className="eyebrow">SPÉCIALISATION ACTIVE</span>
+            <div className="specialization-list">
+              {activeClassDefinition?.specializations.map(specialization => {
+                const unlocked = activeClassProgress.unlockedSpecializationIds.includes(specialization.id);
+                const active = activeClassProgress.activeSpecializationId === specialization.id;
+                return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(primaryClassId, specialization.id)}>
+                  <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
+                  <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
+                </button>;
+              })}
+            </div>
+          </div>
           <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; les coûts en énergie et les cooldowns restent actifs.</p>
           <div className="skill-slot-list">
             {skillSlotsForDisplay.map((skillId, index) => {
