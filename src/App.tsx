@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createArena } from "./rendering/arena";
+import { createArena, updateArena } from "./rendering/arena";
 import { createCombatState, type CombatState, type PersistedCombatState } from "./domain/combat/combat";
 import { isCombatEventState } from "./domain/combat/events";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
@@ -256,6 +256,7 @@ const OFFLINE_BATCH_MS = 60 * 60 * 1000;
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
+  const arenaGame = useRef<ReturnType<typeof createArena> | null>(null);
   const repository = useRef<SaveRepository<unknown> | null>(null);
   const [worldState, setWorldState] = useState<WorldState>(() => createWorldState(zoneCatalog));
   const initialEnemy = getCurrentEnemy(worldState, zoneCatalog, enemyCatalog);
@@ -398,8 +399,31 @@ export default function App() {
   useEffect(() => {
     if (screen !== "combat" || !arenaHost.current) return;
     const game = createArena(arenaHost.current);
-    return () => game.destroy(true);
+    arenaGame.current = game;
+    return () => {
+      arenaGame.current = null;
+      game.destroy(true);
+    };
   }, [screen]);
+
+  useEffect(() => {
+    if (!arenaGame.current) return;
+    updateArena(arenaGame.current, {
+      heroClassId: primaryClassId,
+      heroHealthRatio: bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp),
+      enemyHealthRatio: bigValueRatioToNumber(combat.enemyHp, combat.enemyMaxHp),
+      enemyName: enemy.name,
+      enemyLevel: enemy.level,
+      attackCount: String(combat.attackCount),
+      summons: (skillCombat.summons ?? []).map(group => ({
+        instanceId: group.instanceId,
+        classId: group.classId,
+        count: group.count,
+        healthRatio: bigValueRatioToNumber(group.currentHealth ?? group.statsPerUnit.health, group.statsPerUnit.health),
+        aggroPriority: group.aggroPriority ?? 0
+      }))
+    });
+  }, [combat, skillCombat, enemy, primaryClassId]);
 
   useEffect(() => {
     let cancelled = false;
