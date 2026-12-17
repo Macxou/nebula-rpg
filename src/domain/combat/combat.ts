@@ -25,6 +25,7 @@ export interface CombatEvent {
   damage: BigValue;
   atMs: number;
   skillId?: string;
+  targetId?: string;
 }
 
 export function createCombatState(enemy: EnemyCombatProfile = { health: bigValue(900), damage: bigValue(25) }): CombatState {
