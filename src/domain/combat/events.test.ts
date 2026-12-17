@@ -42,13 +42,14 @@ describe("combat event queue", () => {
 
   it("allows on-hit and on-critical to trigger from the same critical hit", () => {
     const procs: ProcDefinition[] = [
-      { id: "hit", trigger: "on-hit", effects: [] },
-      { id: "crit", trigger: "on-critical", effects: [] }
+      { id: "hit", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "other", damageMultiplier: bigValue(1) }] },
+      { id: "crit", trigger: "on-critical", effects: [{ kind: "extra-hit", target: "other", damageMultiplier: bigValue(2) }] }
     ];
-    let state = createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) } });
+    let state = createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) }, other: { hp: bigValue(100), maxHp: bigValue(100) } });
     state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(1), critical: true });
     state = processNextCombatEvent(state, procs).state;
     expect(state.consumedProcIdsByRoot["1"]).toEqual(["hit", "crit"]);
+    expect(state.queue).toHaveLength(2);
   });
 
   it("round-trips pending events through JSON", () => {

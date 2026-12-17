@@ -134,5 +134,11 @@ export function processNextCombatEvent(
     }
   }
 
+  const rootKey = String(current.rootId);
+  if (!next.queue.some(event => event.rootId === current.rootId)) {
+    delete next.consumedProcIdsByRoot[rootKey];
+    delete next.killedTargetIdsByRoot[rootKey];
+  }
+
   return { state: next, processedEvent: current };
 }
