@@ -5,6 +5,21 @@ import {
 import { advanceCombat, type CombatEvent, type CombatState } from "../combat/combat";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 
+export interface CombatSpecializationModifiers {
+  skillDamageMultiplier: number;
+  resourceRegenerationMultiplier: number;
+  shieldStrengthMultiplier: number;
+  enemyDamageMultiplier: number;
+  cooldownMultiplier: number;
+}
+export const DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS: CombatSpecializationModifiers = {
+  skillDamageMultiplier: 1,
+  resourceRegenerationMultiplier: 1,
+  shieldStrengthMultiplier: 1,
+  enemyDamageMultiplier: 1,
+  cooldownMultiplier: 1
+};
+
 export interface SkillCombatState {
   resource: BigValue;
   maxResource: BigValue;
@@ -58,9 +73,10 @@ function emit(
   return { ...state, eventSequence: state.eventSequence + 1 };
 }
 
-function regenerateResource(state: SkillCombatState, elapsedMs: number): SkillCombatState {
+function regenerateResource(state: SkillCombatState, elapsedMs: number, multiplier: number): SkillCombatState {
   if (elapsedMs <= 0 || state.regenerationPerSecond.mantissa === 0) return state;
-  const gain = multiplyBigValues(state.regenerationPerSecond, bigValue(elapsedMs / 1000));
+  const effectiveRate = multiplyBigValues(state.regenerationPerSecond, bigValue(multiplier));
+  const gain = multiplyBigValues(effectiveRate, bigValue(elapsedMs / 1000));
   const regenerated = addBigValues(state.resource, gain);
   return {
     ...state,
@@ -77,7 +93,8 @@ export function advanceCombatWithSkills(
   initialSkills: SkillCombatState,
   elapsedMs: number,
   loadout: readonly SkillLoadoutEntry[],
-  definitions: readonly SkillDefinition[]
+  definitions: readonly SkillDefinition[],
+  modifiers: CombatSpecializationModifiers = DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS
 ): { combat: CombatState; skills: SkillCombatState; events: CombatEvent[] } {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
     throw new RangeError("elapsedMs must be a finite non-negative number");
@@ -85,6 +102,14 @@ export function advanceCombatWithSkills(
   if (!Number.isFinite(initialSkills.enemyAttacksPerSecond) || initialSkills.enemyAttacksPerSecond <= 0) {
     throw new RangeError("enemyAttacksPerSecond must be positive and finite");
   }
+  for (const [name, value] of Object.entries(modifiers)) {
+    if (!Number.isFinite(value) || value <= 0) throw new RangeError(name + " must be positive and finite");
+  }
+  const adjustedDefinitions = definitions.map(skill => {
+    const cooldownMs = skill.cooldownMs * modifiers.cooldownMultiplier;
+    if (!Number.isFinite(cooldownMs) || cooldownMs <= 0) throw new RangeError("Adjusted skill cooldown must be positive and finite");
+    return { ...skill, cooldownMs };
+  });
   if (compareBigValues(initialSkills.resource, BIG_ZERO) < 0 ||
       compareBigValues(initialSkills.maxResource, BIG_ZERO) <= 0 ||
       compareBigValues(initialSkills.resource, initialSkills.maxResource) > 0 ||
@@ -110,7 +135,7 @@ export function advanceCombatWithSkills(
         targetMaxHp: combat.enemyMaxHp
       },
       [...loadout],
-      [...definitions]
+      adjustedDefinitions
     );
     if (!decision) return;
     skills = {
@@ -121,11 +146,12 @@ export function advanceCombatWithSkills(
     };
 
     if (decision.skill.effect.kind === "damage") {
-      const remaining = clampToZero(subtractBigValues(combat.enemyHp, decision.skill.effect.baseDamage));
+      const effectiveDamage = multiplyBigValues(decision.skill.effect.baseDamage, bigValue(modifiers.skillDamageMultiplier));
+      const remaining = clampToZero(subtractBigValues(combat.enemyHp, effectiveDamage));
       combat = { ...combat, enemyHp: remaining, defeated: compareBigValues(remaining, BIG_ZERO) === 0 };
       skills = emit(skills, events, {
         type: combat.defeated ? "enemy-defeated" : "skill-cast",
-        damage: decision.skill.effect.baseDamage,
+        damage: effectiveDamage,
         atMs: combat.elapsedMs,
         skillId: decision.skill.id
       });
@@ -135,7 +161,7 @@ export function advanceCombatWithSkills(
       if (!Number.isFinite(expiresAt)) throw new RangeError("Shield expiry timestamp overflow");
       skills = {
         ...skills,
-        shield: addBigValues(activeShield, decision.skill.effect.amount),
+        shield: addBigValues(activeShield, multiplyBigValues(decision.skill.effect.amount, bigValue(modifiers.shieldStrengthMultiplier))),
         shieldExpiresAtMs: Math.max(skills.shieldExpiresAtMs, expiresAt)
       };
       skills = emit(skills, events, {
@@ -157,7 +183,7 @@ export function advanceCombatWithSkills(
     const enemyAttackAt = Math.max(combat.elapsedMs, skills.nextEnemyAttackAtMs);
     const nextAt = Math.min(playerAttackAt, enemyAttackAt, targetElapsedMs);
     const delta = nextAt - combat.elapsedMs;
-    skills = regenerateResource(skills, delta);
+    skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
 
     const baseStep = advanceCombat(combat, delta);
     combat = baseStep.state;
@@ -176,11 +202,12 @@ export function advanceCombatWithSkills(
       if (combat.elapsedMs >= skills.shieldExpiresAtMs) {
         skills = { ...skills, shield: BIG_ZERO };
       }
-      const absorbed = compareBigValues(skills.shield, combat.enemyDamage) >= 0
-        ? combat.enemyDamage
+      const effectiveEnemyDamage = multiplyBigValues(combat.enemyDamage, bigValue(modifiers.enemyDamageMultiplier));
+      const absorbed = compareBigValues(skills.shield, effectiveEnemyDamage) >= 0
+        ? effectiveEnemyDamage
         : skills.shield;
       const remainingShield = clampToZero(subtractBigValues(skills.shield, absorbed));
-      const damageToPlayer = clampToZero(subtractBigValues(combat.enemyDamage, absorbed));
+      const damageToPlayer = clampToZero(subtractBigValues(effectiveEnemyDamage, absorbed));
       const remainingHp = clampToZero(subtractBigValues(combat.playerHp, damageToPlayer));
       combat = { ...combat, playerHp: remainingHp };
       skills = {
