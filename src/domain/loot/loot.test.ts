@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { createEquipmentState } from "../equipment/equipment";
-import { equipmentCatalog, starterLootTable } from "../../content/items/catalog";
+import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
 import { createLootState, rollLoot } from "./loot";
 
 describe("loot rewards", () => {
@@ -12,6 +12,21 @@ describe("loot rewards", () => {
     expect(reward.inventory.items).toHaveLength(1);
     expect(reward.state.drops[0].instanceId).toBe("loot-1");
     expect(rollLoot(createLootState(), createEquipmentState(), starterLootTable, "sentinel", 42, equipmentCatalog)).toEqual(reward);
+  });
+
+  it("rolls a deterministic number of affixes based on item rarity", () => {
+    const table = { id: "rare-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "void-thread-mantle", weight: 1 }] };
+    const first = rollLoot(createLootState(), createEquipmentState(), table, "boss", 77, equipmentCatalog, affixCatalog);
+    const second = rollLoot(createLootState(), createEquipmentState(), table, "boss", 77, equipmentCatalog, affixCatalog);
+    expect(first).toEqual(second);
+    expect(first.inventory.items[0]?.affixes).toHaveLength(2);
+    expect(new Set(first.inventory.items[0]?.affixes?.map(affix => affix.id)).size).toBe(2);
+  });
+
+  it("rolls no affixes for common equipment", () => {
+    const table = { id: "common-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "wanderer-hood", weight: 1 }] };
+    const result = rollLoot(createLootState(), createEquipmentState(), table, "enemy", 17, equipmentCatalog, affixCatalog);
+    expect(result.inventory.items[0]?.affixes).toEqual([]);
   });
 
   it("accumulates credits and generates unique persisted drop IDs", () => {

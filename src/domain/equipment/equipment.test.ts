@@ -49,6 +49,31 @@ describe("inventory and equipment", () => {
     expect(stats.attackSpeed).toEqual(bigValue("1.30"));
   });
 
+  it("adds rolled affixes to the equipment stat totals", () => {
+    let state = addOwnedItem(createEquipmentState(), {
+      instanceId: "affixed-ring",
+      definitionId: "prismatic-ring",
+      affixes: [
+        { id: "power", name: "Puissance", stat: "attackDamage", value: bigValue(7) },
+        { id: "haste", name: "Hâte", stat: "attackSpeed", value: bigValue("0.05") }
+      ]
+    }, equipmentCatalog);
+    state = equipItem(state, "affixed-ring", ["arcanist"], equipmentCatalog);
+    const bonuses = getEquipmentBonuses(state, equipmentCatalog);
+    expect(bonuses.attackDamage).toEqual(bigValue(11));
+    expect(bonuses.attackSpeed).toEqual(bigValue("0.08"));
+  });
+
+  it("rejects invalid and duplicate affixes", () => {
+    expect(() => addOwnedItem(createEquipmentState(), {
+      instanceId: "bad-affix", definitionId: "prismatic-ring",
+      affixes: [
+        { id: "same", name: "A", stat: "attackDamage", value: bigValue(1) },
+        { id: "same", name: "B", stat: "maxHealth", value: bigValue(1) }
+      ]
+    }, equipmentCatalog)).toThrow("unique");
+  });
+
   it("requires unequipping before removing an item", () => {
     let state = addOwnedItem(createEquipmentState(), { instanceId: "hood-1", definitionId: "wanderer-hood" }, equipmentCatalog);
     state = equipItem(state, "hood-1", ["arcanist"], equipmentCatalog);
