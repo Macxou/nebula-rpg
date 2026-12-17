@@ -128,11 +128,11 @@ export function getBuildSummonModifiers(
     if (!build.classIds.includes(passive.classId) || !passive.summonModifiers) continue;
     const bonus = passive.summonModifiers;
     if (bonus.additionalCount !== undefined) {
-      if (!/^(0|[1-9]\\d*)$/.test(bonus.additionalCount)) throw new RangeError("Summon additionalCount must be a non-negative integer string");
+      if (!/^(0|[1-9]\d*)$/.test(bonus.additionalCount)) throw new RangeError("Summon additionalCount must be a non-negative integer string");
       result.additionalCount = (BigInt(result.additionalCount) + BigInt(bonus.additionalCount)).toString();
     }
     if (bonus.countMultiplier !== undefined) {
-      if (!/^[1-9]\\d*$/.test(bonus.countMultiplier)) throw new RangeError("Summon countMultiplier must be a positive integer string");
+      if (!/^[1-9]\d*$/.test(bonus.countMultiplier)) throw new RangeError("Summon countMultiplier must be a positive integer string");
       result.countMultiplier = (BigInt(result.countMultiplier) * BigInt(bonus.countMultiplier)).toString();
     }
     for (const key of ["healthMultiplier", "damageMultiplier", "defenseMultiplier"] as const) {
@@ -190,11 +190,11 @@ export function getBuildSummonScalingModifiers(
     if (!build.classIds.includes(passive.classId) || !passive.summonModifiers) continue;
     const modifiers = passive.summonModifiers;
     if (modifiers.additionalCount !== undefined) {
-      if (!/^(0|[1-9]\\d*)$/.test(modifiers.additionalCount)) throw new RangeError("Summon additionalCount must be a non-negative decimal integer");
+      if (!/^(0|[1-9]\d*)$/.test(modifiers.additionalCount)) throw new RangeError("Summon additionalCount must be a non-negative decimal integer");
       additionalCount += BigInt(modifiers.additionalCount);
     }
     if (modifiers.countMultiplier !== undefined) {
-      if (!/^[1-9]\\d*$/.test(modifiers.countMultiplier)) throw new RangeError("Summon countMultiplier must be a positive decimal integer");
+      if (!/^[1-9]\d*$/.test(modifiers.countMultiplier)) throw new RangeError("Summon countMultiplier must be a positive decimal integer");
       countMultiplier *= BigInt(modifiers.countMultiplier);
     }
     if (modifiers.healthMultiplier !== undefined) {
