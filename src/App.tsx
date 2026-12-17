@@ -893,7 +893,7 @@ export default function App() {
     <main className="shell">
       <header className="topbar">
         <div><span className="eyebrow">CHRONIQUES DE L’ASTRE</span><h1>NÉBULA</h1></div>
-        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><span className={`connection-state ${isOnline ? "online" : "offline"}`} role="status">{isOnline ? "EN LIGNE" : "HORS LIGNE"}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div><button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button></div>
+        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><span className={`connection-state ${isOnline ? "online" : "offline"}`} role="status">{isOnline ? "RÉSEAU ACTIF" : "SANS RÉSEAU"}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div><button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button></div>
       </header>
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
