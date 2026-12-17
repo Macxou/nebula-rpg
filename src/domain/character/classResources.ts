@@ -1,4 +1,4 @@
-import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "./bigValue";
+import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "../combat/bigValue";
 import type { ClassId } from "../../content/classes/catalog";
 
 /** Resource rules are content data. Costs, pools and regeneration stay class-specific. */
