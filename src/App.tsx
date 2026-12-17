@@ -613,7 +613,7 @@ export default function App() {
               combatModifiers: latestCombatModifiers.current,
               skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
               procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
-              summonScaling: combineSummonScalingModifiers(getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog), getEquipmentSummonModifiers(latestInventory.current, equipmentCatalog))
+              summonScaling: combineSummonScalingModifiers(getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog), getEquipmentSummonModifiers(latestInventory.current, equipmentCatalog, latestCharacter.current.builds[latestCharacter.current.activeBuildId]?.classIds ?? []))
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
