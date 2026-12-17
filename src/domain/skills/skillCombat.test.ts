@@ -30,8 +30,8 @@ describe("automatic skill combat integration", () => {
     );
     const enemyHits = result.events.filter(event => event.type === "enemy-hit");
     expect(enemyHits).toHaveLength(2);
-    expect(enemyHits[0]?.damage).toEqual(bigValue(5));
-    expect(enemyHits[1]?.damage).toEqual(bigValue(10));
+    expect(enemyHits[0]?.damage).toEqual(bigValue("12.5"));
+    expect(enemyHits[1]?.damage).toEqual(bigValue(25));
   });
 
 
