@@ -153,7 +153,8 @@ export const lootTableCatalog: LootTable[] = [
     entries: [
       { definitionId: "void-thread-mantle", weight: 55 },
       { definitionId: "fractured-star", weight: 35 },
-      { definitionId: "crystal-bloom-circlet", weight: 10 }
+      { definitionId: "crystal-bloom-circlet", weight: 10 },
+      { definitionId: "astral-summoner-focus", weight: 5 }
     ]
   },
   {
@@ -183,7 +184,8 @@ export const lootTableCatalog: LootTable[] = [
     entries: [
       { definitionId: "prismatic-gauntlets", weight: 40 },
       { definitionId: "rift-scepter", weight: 40 },
-      { definitionId: "crystal-vine-greaves", weight: 20 }
+      { definitionId: "crystal-vine-greaves", weight: 20 },
+      { definitionId: "technomancer-drone-controller", weight: 8 }
     ]
   },
   {
@@ -192,7 +194,8 @@ export const lootTableCatalog: LootTable[] = [
     creditsMax: 125,
     entries: [
       { definitionId: "abyssal-cuirass", weight: 55 },
-      { definitionId: "singularity-core", weight: 45 }
+      { definitionId: "singularity-core", weight: 45 },
+      { definitionId: "guardian-oath-standard", weight: 10 }
     ]
   }
 ];
