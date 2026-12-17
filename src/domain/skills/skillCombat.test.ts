@@ -13,7 +13,7 @@ const defaultLoadout: SkillLoadoutEntry[] = [
 
 describe("automatic skill combat integration", () => {
   it("routes base hits through the proc queue and applies extra hits", () => {
-    const combat = { ...createCombatState(), playerDamage: bigValue(100) };
+    const combat = { ...createCombatState(), playerDamage: bigValue(100), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) };
     const procDefinitions = [{
       id: "echo",
       trigger: "on-hit" as const,
@@ -26,7 +26,7 @@ describe("automatic skill combat integration", () => {
   });
 
   it("triggers on-critical procs using the deterministic critical stream", () => {
-    const combat = { ...createCombatState(), playerDamage: bigValue(100) };
+    const combat = { ...createCombatState(), playerDamage: bigValue(100), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) };
     const skills = { ...createSkillCombatState(), criticalChance: 1, criticalMultiplier: bigValue(2) };
     const procDefinitions = [{
       id: "critical-echo",
@@ -75,7 +75,7 @@ describe("automatic skill combat integration", () => {
       trigger: "on-skill-cast" as const,
       effects: [{ kind: "extra-hit" as const, target: "same", damageMultiplier: bigValue(0.5) }]
     }];
-    const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 0, [{ skillId: "test-bolt", priority: 0, enabled: true }], [skill], undefined, procDefinitions);
+    const result = advanceCombatWithSkills(createCombatState({ health: bigValue(1000), damage: bigValue(25) }), createSkillCombatState(), 0, [{ skillId: "test-bolt", priority: 0, enabled: true }], [skill], undefined, procDefinitions);
     expect(result.combat.enemyHp).toEqual(bigValue(850));
     expect(result.events.some(event => event.type === "skill-cast")).toBe(true);
     expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
