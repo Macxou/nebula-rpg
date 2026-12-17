@@ -57,4 +57,13 @@ export const technomancerPassives: PassiveDefinition[] = [
     pointCost: 1,
     modifiers: { shieldStrengthMultiplier: 1.15, enemyDamageMultiplier: 0.95 }
   }
+  {
+    id: "autonomous-targeting",
+    classId: "technomancer",
+    name: "Ciblage autonome",
+    description: "+12 % aux dégâts des invocations technologiques.",
+    pointCost: 1,
+    modifiers: {},
+    summonModifiers: { damageMultiplier: bigValue(1.12), attackSpeedMultiplier: 1.05 }
+  }
 ];
