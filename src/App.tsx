@@ -14,6 +14,7 @@ import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { arcanistPassives } from "./content/classes/arcanistPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
+import { summonCatalog } from "./domain/summons/summons";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
@@ -192,6 +193,19 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     (value.classResources === undefined || (isRecord(value.classResources) && Object.values(value.classResources).every(pool =>
       isRecord(pool) && isBigValue(pool.current) && isBigValue(pool.maximum) && isBigValue(pool.regenerationPerSecond) &&
       pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0
+    ))) &&
+    (value.nextSummonSequence === undefined || (typeof value.nextSummonSequence === "string" && /^[1-9]\\d*$/.test(value.nextSummonSequence))) &&
+    (value.summons === undefined || (Array.isArray(value.summons) && value.summons.every(group =>
+      isRecord(group) && typeof group.instanceId === "string" && typeof group.definitionId === "string" &&
+      typeof group.classId === "string" && classCatalog.some(item => item.id === group.classId) &&
+      typeof group.count === "string" && /^[1-9]\\d*$/.test(group.count) &&
+      isRecord(group.statsPerUnit) && isBigValue(group.statsPerUnit.health) && isBigValue(group.statsPerUnit.damage) &&
+      isBigValue(group.statsPerUnit.defense) && typeof group.statsPerUnit.attacksPerSecond === "number" &&
+      Number.isFinite(group.statsPerUnit.attacksPerSecond) && group.statsPerUnit.attacksPerSecond > 0 &&
+      isBigValue(group.aggregateHealth) && isBigValue(group.aggregateDamagePerAttack) &&
+      typeof group.nextAttackAtMs === "number" && Number.isFinite(group.nextAttackAtMs) && group.nextAttackAtMs >= 0 &&
+      (group.expiresAtMs === undefined || (typeof group.expiresAtMs === "number" && Number.isFinite(group.expiresAtMs) && group.expiresAtMs >= 0)) &&
+      summonCatalog.some(definition => definition.id === group.definitionId && definition.classId === group.classId)
     )));
 }
 function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
@@ -469,7 +483,7 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
-      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8) && isGameSaveState(envelope.state)) {
+      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -491,14 +505,14 @@ export default function App() {
       latestCharacter.current = specializationProgress;
       setCharacter(specializationProgress);
       const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
-        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8) && isGameSaveState(envelope.state))
+        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state))
         ? envelope.state.world
         : createWorldState(zoneCatalog);
       const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
       latestWorldState.current = unlockedWorld;
       latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
       setWorldState(unlockedWorld);
-      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8) && isGameSaveState(envelope.state)
+      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state)
         ? envelope.state.pendingOfflineMs
         : 0;
       const elapsedSinceSaveMs = envelope ? Math.max(0, Date.now() - envelope.savedAt) : 0;
@@ -540,7 +554,7 @@ export default function App() {
           skillCombat: latestSkillCombat.current,
           world: latestWorldState.current,
           pendingOfflineMs: latestOfflineRemaining.current
-        }, 8);
+        }, 9);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -753,6 +767,7 @@ export default function App() {
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
+          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong></span>)}</div>}
           {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
