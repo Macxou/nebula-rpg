@@ -137,6 +137,8 @@ export function resolveSummonGroup(
   }
   const expiresAtMs = definition.durationMs === undefined ? undefined : nowMs + definition.durationMs;
   if (expiresAtMs !== undefined && !Number.isFinite(expiresAtMs)) throw new RangeError("Summon expiration timestamp overflow");
+  const nextAttackAtMs = nowMs + 1000 / statsPerUnit.attacksPerSecond;
+  if (!Number.isFinite(nextAttackAtMs) || nextAttackAtMs <= nowMs) throw new RangeError("Summon attack schedule is below simulation time resolution");
 
   return {
     definitionId: definition.id,
@@ -145,7 +147,7 @@ export function resolveSummonGroup(
     statsPerUnit,
     aggregateHealth: multiplyBigValues(statsPerUnit.health, bigValue(count)),
     aggregateDamagePerAttack: multiplyBigValues(statsPerUnit.damage, bigValue(count)),
-    nextAttackAtMs: nowMs + 1000 / statsPerUnit.attacksPerSecond,
+    nextAttackAtMs,
     expiresAtMs
   };
 }
