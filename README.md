@@ -17,6 +17,7 @@ RPG idle science-fantasy conçu en priorité pour mobile, avec combat automatiqu
 - Zones, ennemis, élites et boss à plusieurs phases.
 - Expérience, niveaux, crédits, butin, objets et affixes d'équipement.
 - Sauvegarde locale IndexedDB avec migrations de schéma.
+- Export/import JSON des sauvegardes, avec validation et prise en charge des anciens schémas.
 - Progression hors ligne calculée à la reprise.
 - Interface mobile avec écrans Combat, Héros/Équipement, Compétences, Butin et Monde.
 - Scène de combat isométrique rendue avec Phaser.
@@ -48,7 +49,7 @@ Le moteur métier est en TypeScript et reste indépendant de React et Phaser aut
 - `develop` : intégration.
 - `feature/*` et `fix/*` : une évolution cohérente par branche et Pull Request.
 
-Voir [docs/GIT-FLOW.md](docs/GIT-FLOW.md).
+Voir [docs/GIT-FLOW.md](docs/GIT-FLOW.md) et [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) pour les critères de publication.
 
 ## État de livraison
 
