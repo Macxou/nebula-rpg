@@ -6,7 +6,7 @@ import { advanceCombat, normalizeCombatState, type CombatEvent, type PersistedCo
 import type { BossPhaseDefinition } from "../world/world";
 import { createClassResourceState, ensureClassResourcePools, regenerateClassResources, type ClassResourceState } from "../character/classResources";
 import type { ClassId } from "../../content/classes/catalog";
-import { DEFAULT_SUMMON_SCALING, resolveSummonGroup, summonCatalog, type SummonGroup, type SummonScalingModifiers } from "../summons/summons";
+import { DEFAULT_SUMMON_SCALING, normalizeSummonGroups, resolveSummonGroup, summonCatalog, type SummonGroup, type SummonScalingModifiers } from "../summons/summons";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
 import {
   createCombatEventState, enqueueRootHit, enqueueRootSkillCast, processCombatEventQueue,
@@ -78,7 +78,7 @@ export function ensureSkillCombatResources(state: SkillCombatState, classIds: re
     : pools;
   const primaryPool = classResources.arcanist ?? Object.values(classResources)[0];
   if (!primaryPool) throw new Error("At least one class resource pool is required");
-  return { ...state, classResources, resource: primaryPool.current, maxResource: primaryPool.maximum, regenerationPerSecond: primaryPool.regenerationPerSecond };
+  return { ...state, classResources, summons: normalizeSummonGroups(state.summons ?? []), resource: primaryPool.current, maxResource: primaryPool.maximum, regenerationPerSecond: primaryPool.regenerationPerSecond };
 }
 
 export function createSkillCombatState(enemyAttacksPerSecond = 0.625, classIds: readonly ClassId[] = ["arcanist"]): SkillCombatState {
@@ -249,7 +249,7 @@ export function advanceCombatWithSkills(
     enemyAttackCount: normalizeDecimalCounter(initialSkills.enemyAttackCount, "0", true),
     skillCastCount: normalizeDecimalCounter(initialSkills.skillCastCount, "0", true),
     scheduledHits: [...(initialSkills.scheduledHits ?? [])],
-    summons: [...(initialSkills.summons ?? [])],
+    summons: normalizeSummonGroups(initialSkills.summons ?? []),
     nextSummonSequence: initialSkills.nextSummonSequence ?? "1",
     nextScheduledHitSequence: initialSkills.nextScheduledHitSequence ?? "1"
   };
@@ -558,31 +558,61 @@ export function advanceCombatWithSkills(
         throw new RangeError("Combined enemy damage multiplier must be positive and finite");
       }
       const effectiveEnemyDamage = multiplyBigValues(combat.enemyDamage, bigValue(combinedEnemyDamageMultiplier));
-      const absorbed = compareBigValues(skills.shield, effectiveEnemyDamage) >= 0
-        ? effectiveEnemyDamage
-        : skills.shield;
-      const remainingShield = clampToZero(subtractBigValues(skills.shield, absorbed));
-      const damageToPlayer = clampToZero(subtractBigValues(effectiveEnemyDamage, absorbed));
-      const remainingHp = clampToZero(subtractBigValues(combat.playerHp, damageToPlayer));
-      combat = { ...combat, playerHp: remainingHp };
-      skills = {
-        ...skills,
-        shield: remainingShield,
-        enemyAttackCount: incrementDecimalCounter(skills.enemyAttackCount)
-      };
-      skills = emit(skills, events, {
-        type: "enemy-hit",
-        damage: damageToPlayer,
-        atMs: combat.elapsedMs
-      });
-      if (compareBigValues(remainingHp, BIG_ZERO) === 0) {
-        skills = { ...skills, playerDefeated: true };
+      const tank = [...(skills.summons ?? [])]
+        .filter(group => group.aggroPriority > 0 && BigInt(group.count) > 0n &&
+          (group.expiresAtMs === undefined || group.expiresAtMs > combat.elapsedMs))
+        .sort((left, right) => right.aggroPriority - left.aggroPriority || left.instanceId.localeCompare(right.instanceId))[0];
+
+      skills = { ...skills, enemyAttackCount: incrementDecimalCounter(skills.enemyAttackCount) };
+      if (tank) {
+        const damageToSummon = clampToZero(subtractBigValues(effectiveEnemyDamage, tank.statsPerUnit.defense));
+        const remainingCurrentHealth = clampToZero(subtractBigValues(tank.currentHealth, damageToSummon));
+        const remainingCount = compareBigValues(remainingCurrentHealth, BIG_ZERO) === 0
+          ? BigInt(tank.count) - 1n
+          : BigInt(tank.count);
+        const summons = remainingCount <= 0n
+          ? (skills.summons ?? []).filter(group => group.instanceId !== tank.instanceId)
+          : (skills.summons ?? []).map(group => group.instanceId !== tank.instanceId
+            ? group
+            : {
+                ...group,
+                count: remainingCount.toString(),
+                currentHealth: compareBigValues(remainingCurrentHealth, BIG_ZERO) === 0
+                  ? group.statsPerUnit.health
+                  : remainingCurrentHealth,
+                aggregateHealth: multiplyBigValues(group.statsPerUnit.health, bigValue(remainingCount.toString()))
+              });
+        skills = { ...skills, summons };
         skills = emit(skills, events, {
-          type: "player-defeated",
-          damage: damageToPlayer,
-          atMs: combat.elapsedMs
+          type: "enemy-hit",
+          damage: damageToSummon,
+          atMs: combat.elapsedMs,
+          targetId: "summon:" + tank.instanceId
         });
-        break;
+      } else {
+        const absorbed = compareBigValues(skills.shield, effectiveEnemyDamage) >= 0
+          ? effectiveEnemyDamage
+          : skills.shield;
+        const remainingShield = clampToZero(subtractBigValues(skills.shield, absorbed));
+        const damageToPlayer = clampToZero(subtractBigValues(effectiveEnemyDamage, absorbed));
+        const remainingHp = clampToZero(subtractBigValues(combat.playerHp, damageToPlayer));
+        combat = { ...combat, playerHp: remainingHp };
+        skills = { ...skills, shield: remainingShield };
+        skills = emit(skills, events, {
+          type: "enemy-hit",
+          damage: damageToPlayer,
+          atMs: combat.elapsedMs,
+          targetId: "hero"
+        });
+        if (compareBigValues(remainingHp, BIG_ZERO) === 0) {
+          skills = { ...skills, playerDefeated: true };
+          skills = emit(skills, events, {
+            type: "player-defeated",
+            damage: damageToPlayer,
+            atMs: combat.elapsedMs
+          });
+          break;
+        }
       }
       const interval = 1000 / (skills.enemyAttacksPerSecond * (skills.bossPhaseAttackSpeedMultiplier ?? 1));
       const nextEnemyAttackAtMs = skills.nextEnemyAttackAtMs + interval;
