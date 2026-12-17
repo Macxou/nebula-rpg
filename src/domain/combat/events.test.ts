@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { bigValue } from "./bigValue";
+import { createCombatEventState, enqueueRootHit, processNextCombatEvent, type ProcDefinition } from "./events";
+
+describe("combat event queue", () => {
+  it("runs hit procs in FIFO order and consumes each proc once per root", () => {
+    const procs: ProcDefinition[] = [
+      { id: "echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.5) }] },
+      { id: "surge", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.25) }] }
+    ];
+    let state = createCombatEventState({ enemy: { hp: bigValue(1000), maxHp: bigValue(1000) } });
+    state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(100), critical: false });
+    const first = processNextCombatEvent(state, procs);
+    expect(first.processedEvent?.kind).toBe("hit");
+    expect(first.state.queue).toHaveLength(2);
+    expect(first.state.consumedProcIdsByRoot["1"]).toEqual(["echo", "surge"]);
+    const second = processNextCombatEvent(first.state, procs);
+    expect(second.state.queue).toHaveLength(1);
+    expect(second.state.targets.enemy?.hp.mantissa).toBeCloseTo(9);
+    expect(second.state.targets.enemy?.hp.exponent).toBe(2);
+  });
+
+  it("emits a kill event and can trigger a proc on another target", () => {
+    const procs: ProcDefinition[] = [
+      { id: "finish", trigger: "on-kill", effects: [{ kind: "extra-hit", target: "other", damageMultiplier: bigValue(2) }] }
+    ];
+    let state = createCombatEventState({
+      enemy: { hp: bigValue(10), maxHp: bigValue(10) },
+      other: { hp: bigValue(100), maxHp: bigValue(100) }
+    });
+    state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(12), critical: true });
+    state = processNextCombatEvent(state, procs).state;
+    expect(state.queue[0]?.kind).toBe("kill");
+    state = processNextCombatEvent(state, procs).state;
+    expect(state.targets.other?.hp.mantissa).toBe(8);
+    expect(state.targets.other?.hp.exponent).toBe(1);
+  });
+
+  it("allows on-hit and on-critical to trigger from the same critical hit", () => {
+    const procs: ProcDefinition[] = [
+      { id: "hit", trigger: "on-hit", effects: [] },
+      { id: "crit", trigger: "on-critical", effects: [] }
+    ];
+    let state = createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) } });
+    state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(1), critical: true });
+    state = processNextCombatEvent(state, procs).state;
+    expect(state.consumedProcIdsByRoot["1"]).toEqual(["hit", "crit"]);
+  });
+
+  it("round-trips pending events through JSON", () => {
+    let state = createCombatEventState({ enemy: { hp: bigValue(100), maxHp: bigValue(100) } });
+    state = enqueueRootHit(state, { sourceId: "hero", targetId: "enemy", damage: bigValue(10), critical: false });
+    const restored = JSON.parse(JSON.stringify(state)) as typeof state;
+    expect(processNextCombatEvent(restored, []).state.targets.enemy?.hp.mantissa).toBe(9);
+  });
+});
