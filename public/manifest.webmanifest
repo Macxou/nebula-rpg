@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "NÉBULA — RPG Idle",
+  "short_name": "NÉBULA",
+  "description": "RPG idle science-fantasy avec combat automatique, classes et invocations.",
+  "lang": "fr-FR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090b17",
+  "theme_color": "#090b17",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
