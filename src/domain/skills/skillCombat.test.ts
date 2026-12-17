@@ -110,6 +110,22 @@ describe("automatic skill combat integration", () => {
     expect(result.skills.skillCastCount).toBe("1");
   });
 
+  it("schedules summon attacks at their own cadence across simulation slices", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(0) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const skills = { ...createSkillCombatState(0.1), criticalChance: 0 };
+    const loadout = [{ skillId: skill.id, priority: 0, enabled: true }];
+    const uninterrupted = advanceCombatWithSkills(combat, skills, 900, loadout, [skill]);
+    const firstSlice = advanceCombatWithSkills(combat, skills, 500, loadout, [skill]);
+    const resumed = advanceCombatWithSkills(firstSlice.combat, firstSlice.skills, 400, [], [skill]);
+    expect(uninterrupted.combat.enemyHp).toEqual(bigValue(9982));
+    expect(resumed.combat).toEqual(uninterrupted.combat);
+    expect(resumed.skills).toEqual(uninterrupted.skills);
+  });
+
   it("applies summon count and stat bonuses independently to combat output", () => {
     const skill = {
       id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
