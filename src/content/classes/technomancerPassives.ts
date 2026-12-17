@@ -32,5 +32,29 @@ export const technomancerPassives: PassiveDefinition[] = [
       defenseMultiplier: bigValue(1.15),
       attackSpeedMultiplier: 1.05
     }
+  },
+  {
+    id: "precision-targeting",
+    classId: "technomancer",
+    name: "Ciblage prédictif",
+    description: "+12 % aux dégâts des compétences technologiques et -5 % à leurs temps de recharge.",
+    pointCost: 1,
+    modifiers: { skillDamageMultiplier: 1.12, cooldownMultiplier: 0.95 }
+  },
+  {
+    id: "capacitor-cycle",
+    classId: "technomancer",
+    name: "Cycle de condensateurs",
+    description: "+20 % de régénération de charge technologique.",
+    pointCost: 1,
+    modifiers: { resourceRegenerationMultiplier: 1.2 }
+  },
+  {
+    id: "reactive-plating",
+    classId: "technomancer",
+    name: "Blindage réactif",
+    description: "+15 % d'efficacité aux boucliers et -5 % aux dégâts ennemis.",
+    pointCost: 1,
+    modifiers: { shieldStrengthMultiplier: 1.15, enemyDamageMultiplier: 0.95 }
   }
 ];
