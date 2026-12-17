@@ -9,7 +9,8 @@ export type SkillEffect =
   | { kind: "damage"; baseDamage: BigValue }
   | { kind: "multi-hit"; baseDamage: BigValue; hitCount: string; intervalMs: number; damageCoefficient: BigValue }
   | { kind: "shield"; amount: BigValue; durationMs: number }
-  | { kind: "weakness"; enemyDamageMultiplier: number; durationMs: number };
+  | { kind: "weakness"; enemyDamageMultiplier: number; durationMs: number }
+  | { kind: "summon"; summonId: string };
 
 export interface SkillDefinition {
   id: string;
