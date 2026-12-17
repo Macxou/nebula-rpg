@@ -17,9 +17,9 @@ describe("build class synergies", () => {
     character = { ...character, builds: { ...character.builds, "arcanist-default": { ...character.builds["arcanist-default"]!, classIds: ["arcanist", "technomancer"] } } };
     const result = getBuildClassModifiers(character, "arcanist-default");
     expect(result.activeSynergies.map(item => item.id)).toEqual(["astral-overclock"]);
-    expect(result.modifiers.skillDamageMultiplier).toBeCloseTo(1.2 * 1.08);
-    expect(result.modifiers.resourceRegenerationMultiplier).toBeCloseTo(1.08);
-    expect(result.modifiers.cooldownMultiplier).toBeCloseTo(0.96);
+    expect(result.modifiers.skillDamageMultiplier).toBeCloseTo(1.2 * 1.05 * 1.08);
+    expect(result.modifiers.resourceRegenerationMultiplier).toBeCloseTo(1.15 * 1.08);
+    expect(result.modifiers.cooldownMultiplier).toBeCloseTo(0.95 * 0.96);
   });
 
   it("applies every matching pair once in a three-class build", () => {
@@ -32,7 +32,7 @@ describe("build class synergies", () => {
     character = { ...character, builds: { ...character.builds, "arcanist-default": { ...character.builds["arcanist-default"]!, classIds: ["arcanist", "technomancer", "guardian"] } } };
     const result = getBuildClassModifiers(character, "arcanist-default");
     expect(result.activeSynergies.map(item => item.id)).toEqual(["astral-overclock", "astral-bulwark", "war-machine"]);
-    expect(result.modifiers.skillDamageMultiplier).toBeCloseTo(1.2 * 1.08 * 1.05);
+    expect(result.modifiers.skillDamageMultiplier).toBeCloseTo(1.2 * 1.05 * 1.08 * 1.05);
     expect(result.modifiers.shieldStrengthMultiplier).toBeCloseTo(1.15);
     expect(result.modifiers.enemyDamageMultiplier).toBeCloseTo(0.92);
   });

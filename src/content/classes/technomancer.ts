@@ -3,6 +3,15 @@ import type { SkillDefinition } from "../../domain/skills/automaticSkill";
 
 export const technomancerSkills: SkillDefinition[] = [
   {
+    id: "technomancer-pulse",
+    name: "Impulsion technologique",
+    classId: "technomancer",
+    cooldownMs: 2500,
+    resourceCost: bigValue(8),
+    condition: { kind: "always" },
+    effect: { kind: "damage", baseDamage: bigValue(42) }
+  },
+  {
     id: "scout-drone-call",
     name: "Déploiement de drones éclaireurs",
     classId: "technomancer",
@@ -13,6 +22,16 @@ export const technomancerSkills: SkillDefinition[] = [
     effect: { kind: "summon", summonId: "scout-drone" }
   },
   {
+    id: "micro-missile-swarm",
+    name: "Essaim de micro-missiles",
+    classId: "technomancer",
+    specializationId: "drones",
+    cooldownMs: 9000,
+    resourceCost: bigValue(24),
+    condition: { kind: "always" },
+    effect: { kind: "multi-hit", baseDamage: bigValue(18), hitCount: "5", intervalMs: 180, damageCoefficient: bigValue(1) }
+  },
+  {
     id: "siege-turret-deploy",
     name: "Déploiement de tourelle de siège",
     classId: "technomancer",
@@ -21,5 +40,35 @@ export const technomancerSkills: SkillDefinition[] = [
     resourceCost: bigValue(45),
     condition: { kind: "always" },
     effect: { kind: "summon", summonId: "siege-turret" }
+  },
+  {
+    id: "orbital-barrage",
+    name: "Barrage orbital",
+    classId: "technomancer",
+    specializationId: "artillery",
+    cooldownMs: 12000,
+    resourceCost: bigValue(40),
+    condition: { kind: "always" },
+    effect: { kind: "multi-hit", baseDamage: bigValue(35), hitCount: "4", intervalMs: 320, damageCoefficient: bigValue(1) }
+  },
+  {
+    id: "nanite-barrier",
+    name: "Barrière de nanites",
+    classId: "technomancer",
+    specializationId: "support",
+    cooldownMs: 15000,
+    resourceCost: bigValue(35),
+    condition: { kind: "player-hp-below", percent: 60 },
+    effect: { kind: "shield", amount: bigValue(70), durationMs: 8000 }
+  },
+  {
+    id: "disruptor-pulse",
+    name: "Impulsion de brouillage",
+    classId: "technomancer",
+    specializationId: "support",
+    cooldownMs: 12000,
+    resourceCost: bigValue(25),
+    condition: { kind: "always" },
+    effect: { kind: "weakness", enemyDamageMultiplier: 0.8, durationMs: 6000 }
   }
 ];

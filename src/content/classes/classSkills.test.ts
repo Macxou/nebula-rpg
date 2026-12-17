@@ -26,6 +26,30 @@ describe("class skill catalog", () => {
     expect(skills.some(skill => skill.classId === "guardian")).toBe(false);
   });
 
+  it("provides complete Technomancer kits for Drones, Artillery and Support", () => {
+    let character = createCharacterState();
+    character = unlockClass(character, "technomancer");
+    const cases = [
+      { specialization: "drones", expected: ["scout-drone-call", "micro-missile-swarm"], absent: ["siege-turret-deploy", "nanite-barrier"] },
+      { specialization: "artillery", expected: ["siege-turret-deploy", "orbital-barrage"], absent: ["scout-drone-call", "nanite-barrier"] },
+      { specialization: "support", expected: ["nanite-barrier", "disruptor-pulse"], absent: ["scout-drone-call", "siege-turret-deploy"] }
+    ];
+    for (const entry of cases) {
+      const configured = {
+        ...character,
+        classProgress: {
+          ...character.classProgress,
+          technomancer: { unlockedSpecializationIds: [entry.specialization], activeSpecializationId: entry.specialization }
+        }
+      };
+      const build = setBuildClasses(configured, configured.activeBuildId, ["technomancer"], 1);
+      const skills = getSkillsForBuild(build, build.activeBuildId);
+      for (const id of entry.expected) expect(skills.map(skill => skill.id)).toContain(id);
+      for (const id of entry.absent) expect(skills.map(skill => skill.id)).not.toContain(id);
+      expect(skills.map(skill => skill.id)).toContain("technomancer-pulse");
+    }
+  });
+
   it("keeps all specializations out of the build until unlocked and selected", () => {
     let character = createCharacterState();
     character = unlockClass(character, "guardian");
