@@ -35,9 +35,9 @@ export const classCatalog: ClassDefinition[] = [
   },
   {
     id: "guardian", name: "Gardien", role: "Combat et protection", unlockLevel: 15, playable: true, specializations: [
-      { id: "defense", name: "Défense", unlockLevel: 15, description: "Renforce l'armure, les boucliers et la survie.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 } },
-      { id: "berserker", name: "Berserker", unlockLevel: 20, description: "Convertit les blessures et la rage en puissance offensive.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 } },
-      { id: "control", name: "Contrôle", unlockLevel: 25, description: "Entrave les ennemis et maîtrise le rythme du combat.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 } }
+      { id: "defense", name: "Défense", unlockLevel: 15, description: "Renforce l'armure, les boucliers et la survie.", combatModifiers: { skillDamageMultiplier: 1, resourceRegenerationMultiplier: 1.1, shieldStrengthMultiplier: 1.25, enemyDamageMultiplier: 0.85, cooldownMultiplier: 1 } },
+      { id: "berserker", name: "Berserker", unlockLevel: 20, description: "Convertit les blessures et la rage en puissance offensive.", combatModifiers: { skillDamageMultiplier: 1.2, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1.15, cooldownMultiplier: 0.95 } },
+      { id: "control", name: "Contrôle", unlockLevel: 25, description: "Entrave les ennemis et maîtrise le rythme du combat.", combatModifiers: { skillDamageMultiplier: 1.05, resourceRegenerationMultiplier: 1.05, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 0.75, cooldownMultiplier: 0.9 } }
     ]
   }
 ];
