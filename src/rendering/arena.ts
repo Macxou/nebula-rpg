@@ -1,23 +1,6 @@
 import Phaser from "phaser";
-import type { ClassId } from "../content/classes/catalog";
-
-export interface ArenaSummonView {
-  instanceId: string;
-  classId: ClassId;
-  count: string;
-  healthRatio: number;
-  aggroPriority: number;
-}
-
-export interface ArenaViewState {
-  heroClassId: ClassId;
-  heroHealthRatio: number;
-  enemyHealthRatio: number;
-  enemyName: string;
-  enemyLevel: number;
-  attackCount: string;
-  summons: ArenaSummonView[];
-}
+import { totalSummonCount } from "./arenaMath";
+import type { ArenaSummonView, ArenaViewState } from "./arenaTypes";
 
 const INITIAL_VIEW: ArenaViewState = {
   heroClassId: "arcanist",
@@ -34,13 +17,6 @@ const CLASS_COLORS: Record<ClassId, number> = {
   technomancer: 0x53e6ee,
   guardian: 0xf2bd66
 };
-
-export function totalSummonCount(summons: readonly ArenaSummonView[]): string {
-  return summons.reduce((total, summon) => {
-    if (!/^[1-9]\d*$/.test(summon.count)) throw new RangeError("Summon count must be a positive decimal integer");
-    return total + BigInt(summon.count);
-  }, 0n).toString();
-}
 
 function clampRatio(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
