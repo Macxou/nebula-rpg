@@ -21,6 +21,7 @@ describe("Guardian passive progression", () => {
     const summonModifiers = getBuildSummonModifiers(character, character.activeBuildId, classPassiveCatalog);
     const combatModifiers = getBuildPassiveModifiers(character, character.activeBuildId, classPassiveCatalog);
     expect(summonModifiers.additionalCount).toBe("1");
+    expect(summonModifiers.countMultiplier).toBe("2");
     expect(summonModifiers.healthMultiplier).toEqual(bigValue(1.15));
     expect(summonModifiers.defenseMultiplier).toEqual(bigValue(1.15));
     expect(combatModifiers.shieldStrengthMultiplier).toBeCloseTo(1.1);
