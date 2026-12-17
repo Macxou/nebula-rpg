@@ -1,11 +1,13 @@
+import { BIG_ZERO, bigValue, compareBigValues, subtractBigValues, type BigValue } from "./bigValue";
+
 export interface CombatState {
   elapsedMs: number;
-  playerHp: number;
-  playerMaxHp: number;
-  enemyHp: number;
-  enemyMaxHp: number;
-  playerDamage: number;
-  enemyDamage: number;
+  playerHp: BigValue;
+  playerMaxHp: BigValue;
+  enemyHp: BigValue;
+  enemyMaxHp: BigValue;
+  playerDamage: BigValue;
+  enemyDamage: BigValue;
   attacksPerSecond: number;
   nextAttackAtMs: number;
   attackCount: number;
@@ -15,19 +17,19 @@ export interface CombatState {
 export interface CombatEvent {
   id: number;
   type: "player-hit" | "enemy-defeated";
-  damage: number;
+  damage: BigValue;
   atMs: number;
 }
 
 export function createCombatState(): CombatState {
   return {
     elapsedMs: 0,
-    playerHp: 120,
-    playerMaxHp: 120,
-    enemyHp: 360,
-    enemyMaxHp: 360,
-    playerDamage: 42,
-    enemyDamage: 7,
+    playerHp: bigValue(120),
+    playerMaxHp: bigValue(120),
+    enemyHp: bigValue(360),
+    enemyMaxHp: bigValue(360),
+    playerDamage: bigValue(42),
+    enemyDamage: bigValue(7),
     attacksPerSecond: 1.25,
     nextAttackAtMs: 800,
     attackCount: 0,
@@ -36,8 +38,8 @@ export function createCombatState(): CombatState {
 }
 
 /**
- * Deterministic combat step. Attack cadence is derived from APS, not render FPS.
- * The caller owns persistence and scheduling; this function has no side effects.
+ * Deterministic combat step. Damage and health remain scientific BigValues
+ * throughout simulation; only attack timing uses JavaScript numbers.
  */
 export function advanceCombat(state: CombatState, elapsedMs: number): {
   state: CombatState;
@@ -46,8 +48,14 @@ export function advanceCombat(state: CombatState, elapsedMs: number): {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
     throw new RangeError("elapsedMs must be a finite non-negative number");
   }
+  if (!Number.isFinite(state.elapsedMs + elapsedMs)) {
+    throw new RangeError("Combat elapsed time overflow");
+  }
   if (!Number.isFinite(state.attacksPerSecond) || state.attacksPerSecond <= 0) {
     throw new RangeError("attacksPerSecond must be positive and finite");
+  }
+  if (compareBigValues(state.playerDamage, BIG_ZERO) < 0) {
+    throw new RangeError("playerDamage cannot be negative");
   }
 
   const next = { ...state, elapsedMs: state.elapsedMs + elapsedMs };
@@ -56,15 +64,18 @@ export function advanceCombat(state: CombatState, elapsedMs: number): {
 
   while (!next.defeated && next.nextAttackAtMs <= next.elapsedMs) {
     next.attackCount += 1;
-    next.enemyHp = Math.max(0, next.enemyHp - next.playerDamage);
+    const remainingHp = subtractBigValues(next.enemyHp, next.playerDamage);
+    next.enemyHp = compareBigValues(remainingHp, BIG_ZERO) <= 0 ? BIG_ZERO : remainingHp;
+    const defeated = compareBigValues(next.enemyHp, BIG_ZERO) === 0;
     events.push({
       id: next.attackCount,
-      type: next.enemyHp === 0 ? "enemy-defeated" : "player-hit",
+      type: defeated ? "enemy-defeated" : "player-hit",
       damage: next.playerDamage,
       atMs: next.nextAttackAtMs
     });
     next.nextAttackAtMs += interval;
-    if (next.enemyHp === 0) next.defeated = true;
+    if (!Number.isFinite(next.nextAttackAtMs)) throw new RangeError("Next attack timestamp overflow");
+    if (defeated) next.defeated = true;
   }
 
   return { state: next, events };

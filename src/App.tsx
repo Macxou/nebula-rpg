@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
 import { advanceCombat, createCombatState, type CombatState } from "./domain/combat/combat";
-import { formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
+import { bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { createCharacterState, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
@@ -15,14 +15,33 @@ import { createStarterEquipmentState, equipmentCatalog } from "./content/items/c
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 
+interface LegacyCombatState {
+  elapsedMs: number;
+  playerHp: number;
+  playerMaxHp: number;
+  enemyHp: number;
+  enemyMaxHp: number;
+  playerDamage: number;
+  enemyDamage: number;
+  attacksPerSecond: number;
+  nextAttackAtMs: number;
+  attackCount: number;
+  defeated: boolean;
+}
 interface LegacyGameSaveState {
-  combat: CombatState;
+  combat: LegacyCombatState;
   character: CharacterState;
 }
 interface EquipmentGameSaveState extends LegacyGameSaveState {
   inventory: EquipmentState;
 }
-interface GameSaveState extends EquipmentGameSaveState {
+interface LootGameSaveState extends EquipmentGameSaveState {
+  loot: LootState;
+}
+interface GameSaveState {
+  combat: CombatState;
+  character: CharacterState;
+  inventory: EquipmentState;
   loot: LootState;
 }
 
@@ -56,16 +75,59 @@ function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveSta
     Array.isArray(value["inventory"].items) &&
     isRecord(value["inventory"].equippedBySlot);
 }
-function isGameSaveState(value: unknown): value is GameSaveState {
+function isLootGameSaveState(value: unknown): value is LootGameSaveState {
   if (!isRecord(value) || !isEquipmentGameSaveState(value)) return false;
   const loot = (value as Record<string, unknown>)["loot"];
-  return isRecord(loot) &&
-    Array.isArray(loot.drops) &&
-    isRecord(loot.credits) &&
-    typeof loot.credits.mantissa === "number" &&
-    typeof loot.credits.exponent === "number" &&
-    Number.isSafeInteger(loot.nextDropSequence) &&
-    (loot.nextDropSequence as number) >= 1;
+  return isLootState(loot);
+}
+function isLootState(value: unknown): value is LootState {
+  return isRecord(value) &&
+    Array.isArray(value.drops) &&
+    isRecord(value.credits) &&
+    typeof value.credits.mantissa === "number" &&
+    Number.isFinite(value.credits.mantissa) &&
+    Number.isSafeInteger(value.credits.exponent) &&
+    Number.isSafeInteger(value.nextDropSequence) &&
+    (value.nextDropSequence as number) >= 1 &&
+    value.drops.every(drop => isRecord(drop) &&
+      typeof drop.instanceId === "string" &&
+      typeof drop.definitionId === "string" &&
+      typeof drop.sourceId === "string" &&
+      Number.isSafeInteger(drop.obtainedAtSequence));
+}
+function isBigValue(value: unknown): value is BigValue {
+  return isRecord(value) &&
+    typeof value.mantissa === "number" &&
+    Number.isFinite(value.mantissa) &&
+    Number.isSafeInteger(value.exponent);
+}
+function isBigCombatGameSaveState(value: unknown): value is GameSaveState {
+  if (!isRecord(value) || !isRecord(value.combat)) return false;
+  const combat = value.combat;
+  return ["elapsedMs", "attacksPerSecond", "nextAttackAtMs", "attackCount"]
+    .every(key => typeof combat[key] === "number" && Number.isFinite(combat[key])) &&
+    typeof combat.defeated === "boolean" &&
+    ["playerHp", "playerMaxHp", "enemyHp", "enemyMaxHp", "playerDamage", "enemyDamage"]
+      .every(key => isBigValue(combat[key]));
+}
+function isGameSaveState(value: unknown): value is GameSaveState {
+  if (!isRecord(value) || !isBigCombatGameSaveState(value)) return false;
+  const record = value as Record<string, unknown>;
+  return isRecord(record.inventory) &&
+    Array.isArray(record.inventory.items) &&
+    isRecord(record.inventory.equippedBySlot) &&
+    isLootState(record.loot);
+}
+function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
+  return {
+    ...combat,
+    playerHp: bigValue(combat.playerHp),
+    playerMaxHp: bigValue(combat.playerMaxHp),
+    enemyHp: bigValue(combat.enemyHp),
+    enemyMaxHp: bigValue(combat.enemyMaxHp),
+    playerDamage: bigValue(combat.playerDamage),
+    enemyDamage: bigValue(combat.enemyDamage)
+  };
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
@@ -124,7 +186,7 @@ export default function App() {
           level: levelForExperience(envelope.state.character.experience)
         };
         const starterInventory = createStarterEquipmentState();
-        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, starterInventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        const restoredCombat = applyEquipmentStatsToCombat(migrateLegacyCombat(envelope.state.combat), starterInventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
         setCombat(restoredCombat);
         setCharacter(restoredCharacter);
         setInventory(starterInventory);
@@ -138,7 +200,7 @@ export default function App() {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
         };
-        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        const restoredCombat = applyEquipmentStatsToCombat(migrateLegacyCombat(envelope.state.combat), envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
         setCombat(restoredCombat);
         setCharacter(restoredCharacter);
         setInventory(envelope.state.inventory);
@@ -147,7 +209,21 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = createLootState();
         setLoot(latestLoot.current);
-      } else if (envelope?.schemaVersion === 3 && isGameSaveState(envelope.state)) {
+      } else if (envelope?.schemaVersion === 3 && isLootGameSaveState(envelope.state)) {
+        const restoredCharacter = {
+          ...envelope.state.character,
+          level: levelForExperience(envelope.state.character.experience)
+        };
+        const restoredCombat = applyEquipmentStatsToCombat(migrateLegacyCombat(envelope.state.combat), envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
+        setCharacter(restoredCharacter);
+        setInventory(envelope.state.inventory);
+        setLoot(envelope.state.loot);
+        latestCombat.current = restoredCombat;
+        latestCharacter.current = restoredCharacter;
+        latestInventory.current = envelope.state.inventory;
+        latestLoot.current = envelope.state.loot;
+      } else if (envelope?.schemaVersion === 4 && isGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -191,7 +267,7 @@ export default function App() {
           character: latestCharacter.current,
           inventory: latestInventory.current,
           loot: latestLoot.current
-        }, 3);
+        }, 4);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -259,8 +335,8 @@ export default function App() {
     };
   }, [isLoaded]);
 
-  const hpPercent = Math.max(0, (combat.enemyHp / combat.enemyMaxHp) * 100);
-  const playerPercent = Math.max(0, (combat.playerHp / combat.playerMaxHp) * 100);
+  const hpPercent = Math.max(0, Math.min(100, bigValueRatioToNumber(combat.enemyHp, combat.enemyMaxHp) * 100));
+  const playerPercent = Math.max(0, Math.min(100, bigValueRatioToNumber(combat.playerHp, combat.playerMaxHp) * 100));
   const experienceProgress = getExperienceProgress(character.experience);
   const earnedThisLevel = subtractBigValues(character.experience, experienceProgress.currentLevelExperience);
   const requiredThisLevel = subtractBigValues(experienceProgress.nextLevelExperience, experienceProgress.currentLevelExperience);
@@ -292,11 +368,11 @@ export default function App() {
         <section className="combat-card">
           <div className="section-heading"><div><span className="eyebrow">ZONE 01 · FAILLE</span><h2>Sanctuaire oublié</h2></div><span className="live"><i /> AUTO</span></div>
           <div className="arena" ref={arenaHost} />
-          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{Math.ceil(combat.enemyHp)} <small>/ {combat.enemyMaxHp}</small></strong></div>
+          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · ÉLITE</span><strong>{combat.defeated ? "Sentinelle vaincue" : "Sentinelle fracturée"}</strong></div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
           <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
-          <div className="player-row"><span>PV du héros</span><strong>{Math.ceil(combat.playerHp)} / {combat.playerMaxHp}</strong></div>
+          <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
-          <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{combat.playerDamage}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
+          <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
           {combat.defeated && <button className="next" onClick={() => { const nextCombat = createCombatState(); latestCombat.current = applyEquipmentStatsToCombat(nextCombat, inventory, activeClassIds); setCombat(latestCombat.current); }}>Nouvel affrontement <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
