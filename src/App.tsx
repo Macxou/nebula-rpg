@@ -193,7 +193,6 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     (value.classResources === undefined || (isRecord(value.classResources) && Object.values(value.classResources).every(pool =>
       isRecord(pool) && isBigValue(pool.current) && isBigValue(pool.maximum) && isBigValue(pool.regenerationPerSecond) &&
       pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0 &&
-      (pool.gainOnDamage === undefined || isBigValue(pool.gainOnDamage) && pool.gainOnDamage.mantissa >= 0) &&
       (pool.gainOnDamage === undefined || isBigValue(pool.gainOnDamage) && pool.gainOnDamage.mantissa >= 0)
     ))) &&
     (value.nextSummonSequence === undefined || (typeof value.nextSummonSequence === "string" && /^[1-9]\d*$/.test(value.nextSummonSequence))) &&
