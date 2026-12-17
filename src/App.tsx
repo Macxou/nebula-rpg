@@ -1,10 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
 import { advanceCombat, createCombatState, type CombatState } from "./domain/combat/combat";
+import { createCharacterState, type CharacterState } from "./domain/character/character";
+import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
+
+interface GameSaveState {
+  combat: CombatState;
+  character: CharacterState;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isGameSaveState(value: unknown): value is GameSaveState {
+  if (!isRecord(value) || !isRecord(value.combat) || !isRecord(value.character)) return false;
+  const combat = value.combat;
+  const character = value.character;
+  return ["elapsedMs", "playerHp", "playerMaxHp", "enemyHp", "enemyMaxHp", "playerDamage", "enemyDamage", "attacksPerSecond", "nextAttackAtMs", "attackCount"]
+    .every(key => typeof combat[key] === "number" && Number.isFinite(combat[key])) &&
+    typeof combat.defeated === "boolean" &&
+    typeof character.level === "number" &&
+    Number.isInteger(character.level) &&
+    character.level >= 1 &&
+    Array.isArray(character.unlockedClassIds) &&
+    isRecord(character.experience) &&
+    typeof character.experience.mantissa === "number" &&
+    typeof character.experience.exponent === "number" &&
+    isRecord(character.classProgress) &&
+    isRecord(character.builds) &&
+    typeof character.activeBuildId === "string";
+}
+
+type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
+  const repository = useRef<SaveRepository<GameSaveState> | null>(null);
+  const latestCombat = useRef<CombatState>(createCombatState());
+  const latestCharacter = useRef<CharacterState>(createCharacterState());
   const [combat, setCombat] = useState<CombatState>(() => createCombatState());
+  const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
   useEffect(() => {
     if (!arenaHost.current) return;
@@ -13,6 +51,67 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    const saveRepository = createIndexedDbSaveRepository<GameSaveState>();
+    repository.current = saveRepository;
+
+    void saveRepository.load().then(envelope => {
+      if (cancelled) return;
+      if (envelope?.schemaVersion === 1 && isGameSaveState(envelope.state)) {
+        setCombat(envelope.state.combat);
+        setCharacter(envelope.state.character);
+        latestCombat.current = envelope.state.combat;
+        latestCharacter.current = envelope.state.character;
+      }
+      setSaveStatus("saved");
+      setIsLoaded(true);
+    }).catch(() => {
+      if (cancelled) return;
+      setSaveStatus("unavailable");
+      setIsLoaded(true);
+    });
+
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => { latestCombat.current = combat; }, [combat]);
+  useEffect(() => { latestCharacter.current = character; }, [character]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    let saving = false;
+    const saveLatest = async () => {
+      if (saving || !repository.current) return;
+      saving = true;
+      setSaveStatus("saving");
+      try {
+        await repository.current.save({
+          combat: latestCombat.current,
+          character: latestCharacter.current
+        });
+        setSaveStatus("saved");
+      } catch {
+        setSaveStatus("error");
+      } finally {
+        saving = false;
+      }
+    };
+    const interval = window.setInterval(() => { void saveLatest(); }, 5000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") void saveLatest();
+    };
+    const onPageHide = () => { void saveLatest(); };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
     let previous = performance.now();
     let accumulator = 0;
     let frame = 0;
@@ -33,16 +132,23 @@ export default function App() {
       active = false;
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [isLoaded]);
 
   const hpPercent = Math.max(0, (combat.enemyHp / combat.enemyMaxHp) * 100);
   const playerPercent = Math.max(0, (combat.playerHp / combat.playerMaxHp) * 100);
+  const saveLabel: Record<SaveStatus, string> = {
+    loading: "CHARGEMENT",
+    saving: "SAUVEGARDE…",
+    saved: "SAUVEGARDÉ",
+    unavailable: "SAUVEGARDE INDISPONIBLE",
+    error: "ERREUR DE SAUVEGARDE"
+  };
 
   return (
     <main className="shell">
       <header className="topbar">
         <div><span className="eyebrow">CHRONIQUES DE L’ASTRE</span><h1>NÉBULA</h1></div>
-        <div className="level"><span>NIVEAU</span><strong>12</strong></div>
+        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div></div>
       </header>
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>Arcaniste · Destruction</p></div>
