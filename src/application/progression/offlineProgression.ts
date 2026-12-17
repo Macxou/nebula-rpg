@@ -1,7 +1,7 @@
 import { bigValue, addBigValues, type BigValue } from "../../domain/combat/bigValue";
 import { createCombatState } from "../../domain/combat/combat";
 import { advanceCombatWithSkills, createSkillCombatState } from "../../domain/skills/skillCombat";
-import type { SkillLoadoutEntry } from "../../domain/skills/automaticSkill";
+import type { SkillDefinition, SkillLoadoutEntry } from "../../domain/skills/automaticSkill";
 import { grantCombatExperienceRewards } from "../../domain/progression/combatRewards";
 import { unlockAvailableSpecializations } from "../../domain/character/character";
 import { rollLoot, type LootState } from "../../domain/loot/loot";
@@ -12,7 +12,7 @@ import { DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type CombatSpecializationModif
 import type { WorldState } from "../../domain/world/world";
 import { advanceWorldEncounter, getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import { applyEquipmentStatsToCombat } from "../equipment/applyEquipmentStatsToCombat";
-import { arcanistSkills } from "../../content/classes/arcanist";
+import { getArcanistSkillsForSpecialization } from "../../content/classes/arcanist";
 import { enemyCatalog, zoneCatalog } from "../../content/world/zones";
 import { equipmentCatalog, starterLootTable } from "../../content/items/catalog";
 
@@ -26,6 +26,7 @@ export interface OfflineProgressInput {
   world: WorldState;
   loadout: readonly SkillLoadoutEntry[];
   combatModifiers?: CombatSpecializationModifiers;
+  skills?: readonly SkillDefinition[];
 }
 export interface OfflineProgressReport {
   elapsedMsConsumed: number;
@@ -94,7 +95,7 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
       skillCombat,
       remainingMs,
       input.loadout,
-      arcanistSkills,
+      input.skills ?? getArcanistSkillsForSpecialization(character.classProgress.arcanist.activeSpecializationId),
       input.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS
     );
     const consumed = result.combat.elapsedMs - combat.elapsedMs;

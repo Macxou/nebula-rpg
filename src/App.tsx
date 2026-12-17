@@ -4,7 +4,7 @@ import { createCombatState, type CombatState } from "./domain/combat/combat";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
-import { arcanistSkills } from "./content/classes/arcanist";
+import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/classes/arcanist";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
@@ -218,6 +218,7 @@ export default function App() {
     item => item.id === activeClassProgress?.activeSpecializationId
   );
   const activeSpecializationName = activeSpecialization?.name ?? "Sans spécialisation";
+  const activeArcanistSkills = getArcanistSkillsForSpecialization(activeClassProgress?.activeSpecializationId);
   latestCombatModifiers.current = activeSpecialization?.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS;
   const defaultSkillSlots = activeClassIds.includes("arcanist")
     ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
@@ -509,7 +510,8 @@ export default function App() {
               loot: latestLoot.current,
               world: latestWorldState.current,
               loadout: latestSkillLoadout.current,
-              combatModifiers: latestCombatModifiers.current
+              combatModifiers: latestCombatModifiers.current,
+              skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId)
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -565,7 +567,7 @@ export default function App() {
             latestSkillCombat.current,
             elapsed,
             latestSkillLoadout.current,
-            arcanistSkills,
+            getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
             latestCombatModifiers.current
           );
           latestCombat.current = result.combat;
@@ -734,7 +736,8 @@ export default function App() {
                 <span className="skill-slot-index">PRIORITÉ {index + 1}</span>
                 <select className="skill-slot-select" value={skillId ?? ""} onChange={event => onSkillSlotChange(index, event.target.value || null)}>
                   <option value="">Emplacement vide</option>
-                  {arcanistSkills.filter(skill => activeClassIds.includes(skill.classId as "arcanist" | "technomancer" | "guardian")).map(skill => {
+                  {skillId && !activeArcanistSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{arcanistSkills.find(skill => skill.id === skillId)?.name ?? skillId} · spécialisation inactive</option>}
+                  {activeArcanistSkills.filter(skill => activeClassIds.includes(skill.classId as "arcanist" | "technomancer" | "guardian")).map(skill => {
                     const usedElsewhere = skillSlotsForDisplay.some((other, otherIndex) => otherIndex !== index && other === skill.id);
                     return <option key={skill.id} value={skill.id} disabled={usedElsewhere}>{skill.name ?? skill.id}</option>;
                   })}

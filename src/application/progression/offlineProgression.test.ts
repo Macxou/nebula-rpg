@@ -54,6 +54,23 @@ describe("offline progression", () => {
     expect(result.combat.enemyHp).toEqual(bigValue(880));
   });
 
+  it("uses only the active specialization skills during offline simulation", () => {
+    const input = createInput(1);
+    const result = simulateOfflineProgress({
+      ...input,
+      combat: { ...input.combat, enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000) },
+      loadout: [{ skillId: "temporal-bind", priority: 0, enabled: true }],
+      character: {
+        ...input.character,
+        classProgress: {
+          ...input.character.classProgress,
+          arcanist: { unlockedSpecializationIds: ["destruction", "control"], activeSpecializationId: "control" }
+        }
+      }
+    });
+    expect(result.skillCombat.enemyDamageMultiplier).toBe(0.55);
+  });
+
   it("does not grant a defeated enemy twice when a save captured the victory before transition", () => {
     const input = createInput(1000);
     const result = simulateOfflineProgress({
