@@ -16,9 +16,10 @@ export interface CombatState {
 
 export interface CombatEvent {
   id: number;
-  type: "player-hit" | "enemy-defeated";
+  type: "player-hit" | "enemy-defeated" | "enemy-hit" | "player-defeated" | "skill-cast";
   damage: BigValue;
   atMs: number;
+  skillId?: string;
 }
 
 export function createCombatState(): CombatState {
@@ -26,10 +27,10 @@ export function createCombatState(): CombatState {
     elapsedMs: 0,
     playerHp: bigValue(120),
     playerMaxHp: bigValue(120),
-    enemyHp: bigValue(360),
-    enemyMaxHp: bigValue(360),
+    enemyHp: bigValue(900),
+    enemyMaxHp: bigValue(900),
     playerDamage: bigValue(42),
-    enemyDamage: bigValue(7),
+    enemyDamage: bigValue(25),
     attacksPerSecond: 1.25,
     nextAttackAtMs: 800,
     attackCount: 0,
