@@ -27,6 +27,18 @@ import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableC
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 
+const EQUIPMENT_STAT_LABELS: Record<EquipmentStat, string> = {
+  attackDamage: "ATTAQUE",
+  maxHealth: "PV",
+  attackSpeed: "VITESSE",
+  summonAdditionalCount: "INVOCATIONS",
+  summonCountMultiplier: "MULTIPLICATEUR D'INVOCATIONS",
+  summonHealthMultiplier: "PV DES INVOCATIONS",
+  summonDamageMultiplier: "DÉGÂTS DES INVOCATIONS",
+  summonDefenseMultiplier: "DÉFENSE DES INVOCATIONS",
+  summonAttackSpeedMultiplier: "CADENCE DES INVOCATIONS"
+};
+
 interface LegacyCombatState {
   elapsedMs: number;
   playerHp: number;
