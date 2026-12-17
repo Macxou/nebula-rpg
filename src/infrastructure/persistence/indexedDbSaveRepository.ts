@@ -6,7 +6,7 @@ export interface SaveEnvelope<TState> {
 
 export interface SaveRepository<TState> {
   load(): Promise<SaveEnvelope<TState> | null>;
-  save(state: TState): Promise<void>;
+  save(state: TState, schemaVersion?: number): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -74,12 +74,15 @@ export function createIndexedDbSaveRepository<TState>(
       }
     },
 
-    async save(state) {
+    async save(state, schemaVersion = 1) {
+      if (!Number.isInteger(schemaVersion) || schemaVersion < 1) {
+        throw new RangeError("schemaVersion must be a positive integer");
+      }
       const database = await openDatabase();
       try {
         const transaction = database.transaction(STORE_NAME, "readwrite");
         transaction.objectStore(STORE_NAME).put(
-          { schemaVersion: 1, savedAt: now(), state } satisfies SaveEnvelope<TState>,
+          { schemaVersion, savedAt: now(), state } satisfies SaveEnvelope<TState>,
           SAVE_KEY
         );
         await new Promise<void>((resolve, reject) => {

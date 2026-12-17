@@ -5,18 +5,22 @@ import { formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { createCharacterState, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
+import { createEquipmentState, type EquipmentState } from "./domain/equipment/equipment";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 
-interface GameSaveState {
+interface LegacyGameSaveState {
   combat: CombatState;
   character: CharacterState;
+}
+interface GameSaveState extends LegacyGameSaveState {
+  inventory: EquipmentState;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isGameSaveState(value: unknown): value is GameSaveState {
+function isLegacyGameSaveState(value: unknown): value is LegacyGameSaveState {
   if (!isRecord(value) || !isRecord(value.combat) || !isRecord(value.character)) return false;
   const combat = value.combat;
   const character = value.character;
@@ -35,15 +39,24 @@ function isGameSaveState(value: unknown): value is GameSaveState {
     typeof character.activeBuildId === "string";
 }
 
+function isGameSaveState(value: unknown): value is GameSaveState {
+  return isLegacyGameSaveState(value) &&
+    isRecord(value.inventory) &&
+    Array.isArray(value.inventory.items) &&
+    isRecord(value.inventory.equippedBySlot);
+}
+
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
-  const repository = useRef<SaveRepository<GameSaveState> | null>(null);
+  const repository = useRef<SaveRepository<unknown> | null>(null);
   const latestCombat = useRef<CombatState>(createCombatState());
   const latestCharacter = useRef<CharacterState>(createCharacterState());
+  const latestInventory = useRef<EquipmentState>(createEquipmentState());
   const [combat, setCombat] = useState<CombatState>(() => createCombatState());
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
+  const [inventory, setInventory] = useState<EquipmentState>(() => createEquipmentState());
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
@@ -55,20 +68,34 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    const saveRepository = createIndexedDbSaveRepository<GameSaveState>();
+    const saveRepository = createIndexedDbSaveRepository<unknown>();
     repository.current = saveRepository;
 
     void saveRepository.load().then(envelope => {
       if (cancelled) return;
-      if (envelope?.schemaVersion === 1 && isGameSaveState(envelope.state)) {
+      if (envelope?.schemaVersion === 1 && isLegacyGameSaveState(envelope.state)) {
+        const restoredCharacter = {
+          ...envelope.state.character,
+          level: levelForExperience(envelope.state.character.experience)
+        };
+        const initialInventory = createEquipmentState();
+        setCombat(envelope.state.combat);
+        setCharacter(restoredCharacter);
+        setInventory(initialInventory);
+        latestCombat.current = envelope.state.combat;
+        latestCharacter.current = restoredCharacter;
+        latestInventory.current = initialInventory;
+      } else if (envelope?.schemaVersion === 2 && isGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
         };
         setCombat(envelope.state.combat);
         setCharacter(restoredCharacter);
+        setInventory(envelope.state.inventory);
         latestCombat.current = envelope.state.combat;
         latestCharacter.current = restoredCharacter;
+        latestInventory.current = envelope.state.inventory;
       }
       setSaveStatus("saved");
       setIsLoaded(true);
@@ -83,6 +110,7 @@ export default function App() {
 
   useEffect(() => { latestCombat.current = combat; }, [combat]);
   useEffect(() => { latestCharacter.current = character; }, [character]);
+  useEffect(() => { latestInventory.current = inventory; }, [inventory]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -94,8 +122,9 @@ export default function App() {
       try {
         await repository.current.save({
           combat: latestCombat.current,
-          character: latestCharacter.current
-        });
+          character: latestCharacter.current,
+          inventory: latestInventory.current
+        }, 2);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
