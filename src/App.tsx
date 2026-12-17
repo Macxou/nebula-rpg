@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createArena } from "./rendering/arena";
 import { createCombatState, type CombatState } from "./domain/combat/combat";
-import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, type WorldState } from "./domain/world/world";
+import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
 import { arcanistSkills } from "./content/classes/arcanist";
@@ -149,22 +149,9 @@ function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   if (!isPreviousGameSaveState(value)) return false;
   return isSkillCombatState((value as unknown as Record<string, unknown>).skillCombat);
 }
-function isWorldState(value: unknown): value is WorldState {
-  if (!isRecord(value) ||
-      typeof value.activeZoneId !== "string" ||
-      !Number.isSafeInteger(value.encounterIndex) ||
-      (value.encounterIndex as number) < 0 ||
-      !Array.isArray(value.unlockedZoneIds) ||
-      !value.unlockedZoneIds.every(id => typeof id === "string") ||
-      !value.unlockedZoneIds.includes(value.activeZoneId)) return false;
-  const zone = zoneCatalog.find(item => item.id === value.activeZoneId);
-  return !!zone &&
-    (value.encounterIndex as number) < zone.enemyIds.length &&
-    value.unlockedZoneIds.every(id => zoneCatalog.some(item => item.id === id));
-}
 function isGameSaveState(value: unknown): value is GameSaveState {
   if (!isSkillGameSaveState(value)) return false;
-  return isWorldSaveState((value as unknown as Record<string, unknown>).world);
+  return isWorldState((value as unknown as Record<string, unknown>).world, zoneCatalog, enemyCatalog);
 }
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {
