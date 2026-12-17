@@ -1100,8 +1100,8 @@ export default function App() {
           <div className="section-heading"><div><span className="eyebrow">DONNÉES LOCALES</span><h2>Sauvegarde</h2></div><span className="inventory-count">VERSION 10</span></div>
           <p className="skill-config-intro">La progression est conservée sur cet appareil dans IndexedDB. Exportez régulièrement un fichier de sauvegarde pour pouvoir la transférer ou la restaurer après un changement d’appareil ou un effacement des données du navigateur.</p>
           <div className="save-transfer-actions">
-            <button className="save-transfer-button" disabled={!isLoaded || saveStatus === "loading"} onClick={() => void exportSave()}>Exporter la sauvegarde</button>
-            <button className="save-transfer-button secondary" disabled={!isLoaded || saveStatus === "loading"} onClick={() => saveImportInput.current?.click()}>Importer une sauvegarde</button>
+            <button className="save-transfer-button" disabled={!isLoaded || saveStatus === "loading" || saveStatus === "saving"} onClick={() => void exportSave()}>Exporter la sauvegarde</button>
+            <button className="save-transfer-button secondary" disabled={!isLoaded || saveStatus === "loading" || saveStatus === "saving"} onClick={() => saveImportInput.current?.click()}>Importer une sauvegarde</button>
             <input ref={saveImportInput} type="file" accept=".json,application/json" className="save-import-input" onChange={event => void importSaveFile(event.target.files?.[0])} />
           </div>
           <p className="save-transfer-message" role="status" aria-live="polite">{saveTransferMessage || "L’import remplace la progression locale après confirmation. Seuls les exports NÉBULA de la version actuelle sont acceptés."}</p>
