@@ -102,6 +102,21 @@ describe("inventory and equipment", () => {
     expect(modifiers.damageMultiplier).toEqual(bigValue(1));
   });
 
+  it("preserves exact summon count affixes beyond Number precision", () => {
+    let state = addOwnedItem(createEquipmentState(), {
+      instanceId: "huge-drone-controller",
+      definitionId: "technomancer-drone-controller",
+      affixes: [{
+        id: "huge-count", name: "Essaim colossal", stat: "summonAdditionalCount",
+        value: bigValue("100000000000000000000"),
+        exactIntegerValue: "100000000000000000000"
+      }]
+    }, equipmentCatalog);
+    state = equipItem(state, "huge-drone-controller", ["technomancer"], equipmentCatalog);
+    const modifiers = getEquipmentSummonModifiers(state, equipmentCatalog, ["technomancer"]);
+    expect(modifiers.additionalCount).toBe("100000000000000000000");
+  });
+
   it("rejects fractional summon count affixes", () => {
     let state = addOwnedItem(createEquipmentState(), {
       instanceId: "fractional-count",
