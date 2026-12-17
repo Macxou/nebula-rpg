@@ -757,10 +757,12 @@ export default function App() {
     const instanceId = inventory.equippedBySlot[slot];
     const owned = inventory.items.find(item => item.instanceId === instanceId);
     const definition = owned ? equipmentCatalog.find(item => item.id === owned.definitionId) : undefined;
+    const compatible = !definition?.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
     return (
-      <div className={`equipment-slot hero-slot ${slot}`} key={slot}>
+      <div className={`equipment-slot hero-slot ${slot} ${instanceId && !compatible ? "inactive" : ""}`} key={slot}>
         <span className="slot-name">{slot.toUpperCase()}</span>
         <span className={`item-name ${definition?.rarity ?? "empty"}`}>{definition?.name ?? "Emplacement vide"}</span>
+        {instanceId && <span className="slot-status">{compatible ? "ÉQUIPÉ" : "INACTIF"}</span>}
         {instanceId && <button className="small-action" onClick={() => onUnequip(slot)}>Retirer</button>}
       </div>
     );
