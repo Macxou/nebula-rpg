@@ -155,6 +155,14 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     (value.bossPhaseId === undefined || typeof value.bossPhaseId === "string") &&
     (value.bossPhaseDamageMultiplier === undefined || (typeof value.bossPhaseDamageMultiplier === "number" && Number.isFinite(value.bossPhaseDamageMultiplier) && value.bossPhaseDamageMultiplier > 0)) &&
     (value.bossPhaseAttackSpeedMultiplier === undefined || (typeof value.bossPhaseAttackSpeedMultiplier === "number" && Number.isFinite(value.bossPhaseAttackSpeedMultiplier) && value.bossPhaseAttackSpeedMultiplier > 0)) &&
+    (value.nextScheduledHitSequence === undefined || (typeof value.nextScheduledHitSequence === "string" && /^[1-9]\d*$/.test(value.nextScheduledHitSequence))) &&
+    (value.scheduledHits === undefined || (Array.isArray(value.scheduledHits) && value.scheduledHits.every(hit =>
+      isRecord(hit) && typeof hit.id === "string" && /^[1-9]\d*$/.test(hit.id) &&
+      typeof hit.skillId === "string" && typeof hit.remainingHits === "string" && /^[1-9]\d*$/.test(hit.remainingHits) &&
+      typeof hit.nextAtMs === "number" && Number.isFinite(hit.nextAtMs) && hit.nextAtMs >= 0 &&
+      typeof hit.intervalMs === "number" && Number.isFinite(hit.intervalMs) && hit.intervalMs > 0 &&
+      isBigValue(hit.damage) && hit.damage.mantissa >= 0
+    ))) &&
     (value.eventState === undefined || (isCombatEventState(value.eventState) && isRecord(value.eventState.targets.enemy))) &&
     (value.criticalChance === undefined ||
       (typeof value.criticalChance === "number" && Number.isFinite(value.criticalChance) && value.criticalChance >= 0 && value.criticalChance <= 1)) &&

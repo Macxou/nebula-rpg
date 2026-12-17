@@ -13,6 +13,16 @@ export const arcanistSkills: SkillDefinition[] = [
     effect: { kind: "damage", baseDamage: bigValue(60) }
   },
   {
+    id: "astral-barrage",
+    name: "Rafale astrale",
+    classId: "arcanist",
+    specializationId: "destruction",
+    cooldownMs: 9000,
+    resourceCost: bigValue(30),
+    condition: { kind: "always" },
+    effect: { kind: "multi-hit", baseDamage: bigValue(28), hitCount: "5", intervalMs: 180, damageCoefficient: bigValue(1) }
+  },
+  {
     id: "astral-barrier",
     name: "Barrière astrale",
     classId: "arcanist",

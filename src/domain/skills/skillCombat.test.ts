@@ -194,4 +194,48 @@ describe("automatic skill combat integration", () => {
     expect(noRegression.skills.bossPhaseId).toBe("final");
   });
 
+
+  it("schedules an arbitrarily large multi-hit count without converting it to Number", () => {
+    const hitCount = "1000000000000000000000000000000";
+    const skill = {
+      id: "unbounded-barrage", classId: "arcanist", cooldownMs: 10000, resourceCost: bigValue(0),
+      condition: { kind: "always" as const },
+      effect: { kind: "multi-hit" as const, baseDamage: bigValue(1), hitCount, intervalMs: 1, damageCoefficient: bigValue(1) }
+    };
+    const combat = { ...createCombatState(), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000), nextAttackAtMs: 10000, playerDamage: bigValue(0) };
+    const skills = { ...createSkillCombatState(0.1), criticalChance: 0 };
+    const result = advanceCombatWithSkills(combat, skills, 5, [{ skillId: skill.id, priority: 0, enabled: true }], [skill]);
+    expect(result.combat.enemyHp).toEqual(bigValue(994));
+    expect(result.skills.scheduledHits?.[0]?.remainingHits).toBe((BigInt(hitCount) - 6n).toString());
+  });
+
+  it("resumes scheduled multi-hit sequences identically after JSON save and restore", () => {
+    const skill = {
+      id: "saved-barrage", classId: "arcanist", cooldownMs: 10000, resourceCost: bigValue(0),
+      condition: { kind: "always" as const },
+      effect: { kind: "multi-hit" as const, baseDamage: bigValue(1), hitCount: "100", intervalMs: 1, damageCoefficient: bigValue(1) }
+    };
+    const combat = { ...createCombatState(), enemyHp: bigValue(1000), enemyMaxHp: bigValue(1000), nextAttackAtMs: 10000, playerDamage: bigValue(0) };
+    const skills = { ...createSkillCombatState(0.1), criticalChance: 0 };
+    const loadout = [{ skillId: skill.id, priority: 0, enabled: true }];
+    const first = advanceCombatWithSkills(combat, skills, 2, loadout, [skill]);
+    const restoredCombat = JSON.parse(JSON.stringify(first.combat)) as typeof first.combat;
+    const restoredSkills = JSON.parse(JSON.stringify(first.skills)) as typeof first.skills;
+    const resumed = advanceCombatWithSkills(restoredCombat, restoredSkills, 2, loadout, [skill]);
+    const uninterrupted = advanceCombatWithSkills(combat, skills, 4, loadout, [skill]);
+    expect(resumed.combat).toEqual(uninterrupted.combat);
+    expect(resumed.skills).toEqual(uninterrupted.skills);
+  });
+
+  it("rejects zero hit counts and zero intervals", () => {
+    const base = { id: "invalid-barrage", classId: "arcanist", cooldownMs: 1000, resourceCost: bigValue(0), condition: { kind: "always" as const } };
+    const combat = { ...createCombatState(), nextAttackAtMs: 10000 };
+    const skills = { ...createSkillCombatState(), criticalChance: 0 };
+    const loadout = [{ skillId: base.id, priority: 0, enabled: true }];
+    const zeroCount = { ...base, effect: { kind: "multi-hit" as const, baseDamage: bigValue(1), hitCount: "0", intervalMs: 1, damageCoefficient: bigValue(1) } };
+    const zeroInterval = { ...base, effect: { kind: "multi-hit" as const, baseDamage: bigValue(1), hitCount: "2", intervalMs: 0, damageCoefficient: bigValue(1) } };
+    expect(() => advanceCombatWithSkills(combat, skills, 1, loadout, [zeroCount])).toThrow("positive decimal integer");
+    expect(() => advanceCombatWithSkills(combat, skills, 1, loadout, [zeroInterval])).toThrow("interval must be positive");
+  });
+
 });
