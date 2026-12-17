@@ -33,8 +33,8 @@ describe("build class synergies", () => {
     const result = getBuildClassModifiers(character, "arcanist-default");
     expect(result.activeSynergies.map(item => item.id)).toEqual(["astral-overclock", "astral-bulwark", "war-machine"]);
     expect(result.modifiers.skillDamageMultiplier).toBeCloseTo(1.2 * 1.05 * 1.08 * 1.05);
-    expect(result.modifiers.shieldStrengthMultiplier).toBeCloseTo(1.15);
-    expect(result.modifiers.enemyDamageMultiplier).toBeCloseTo(0.92);
+    expect(result.modifiers.shieldStrengthMultiplier).toBeCloseTo(1.25 * 1.15);
+    expect(result.modifiers.enemyDamageMultiplier).toBeCloseTo(0.85 * 0.92);
   });
 
   it("rejects locked classes and invalid synergy multipliers", () => {
