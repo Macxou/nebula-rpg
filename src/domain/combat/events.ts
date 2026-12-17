@@ -4,15 +4,15 @@ import {
 
 export type ProcTrigger = "on-hit" | "on-critical" | "on-kill" | "on-skill-cast";
 export interface HitEvent {
-  kind: "hit"; id: number; rootId: number; parentEventId?: number;
+  kind: "hit"; id: string; rootId: string; parentEventId?: string;
   sourceId: string; targetId: string; damage: BigValue; critical: boolean;
 }
 export interface SkillCastEvent {
-  kind: "skill-cast"; id: number; rootId: number; parentEventId?: number;
-  sourceId: string; skillId: string; targetId: string;
+  kind: "skill-cast"; id: string; rootId: string; parentEventId?: string;
+  sourceId: string; skillId: string; targetId: string; damage: BigValue;
 }
 export interface KillEvent {
-  kind: "kill"; id: number; rootId: number; parentEventId?: number;
+  kind: "kill"; id: string; rootId: string; parentEventId?: string;
   sourceId: string; targetId: string; damage: BigValue;
 }
 export type CombatEvent = HitEvent | SkillCastEvent | KillEvent;
@@ -24,7 +24,8 @@ export interface ExtraHitEffect {
 }
 export interface ProcDefinition { id: string; trigger: ProcTrigger; effects: ExtraHitEffect[]; }
 export interface CombatEventState {
-  nextEventId: number;
+  /** Decimal string counter: event IDs remain exact beyond Number.MAX_SAFE_INTEGER. */
+  nextEventId: string;
   queue: CombatEvent[];
   targets: Record<string, CombatTargetState>;
   consumedProcIdsByRoot: Record<string, string[]>;
@@ -33,30 +34,37 @@ export interface CombatEventState {
 
 export function createCombatEventState(targets: Record<string, CombatTargetState> = {}): CombatEventState {
   return {
-    nextEventId: 1, queue: [], targets: { ...targets },
+    nextEventId: "1", queue: [], targets: { ...targets },
     consumedProcIdsByRoot: {}, killedTargetIdsByRoot: {}
   };
 }
 
-function pushEvent(state: CombatEventState, input: Omit<HitEvent, "id"> | Omit<SkillCastEvent, "id"> | Omit<KillEvent, "id">): CombatEventState {
-  const event = { ...input, id: state.nextEventId } as CombatEvent;
-  return { ...state, nextEventId: state.nextEventId + 1, queue: [...state.queue, event] };
+function incrementDecimal(value: string): string {
+  if (!/^\d+$/.test(value)) throw new Error("Combat event ID must be a non-negative decimal string");
+  return (BigInt(value) + 1n).toString();
+}
+
+function pushEvent(
+  state: CombatEventState,
+  input: Omit<HitEvent, "id"> | Omit<SkillCastEvent, "id"> | Omit<KillEvent, "id">
+): CombatEventState {
+  const id = state.nextEventId;
+  const event = { ...input, id } as CombatEvent;
+  return { ...state, nextEventId: incrementDecimal(id), queue: [...state.queue, event] };
 }
 
 export function enqueueRootHit(
   state: CombatEventState,
   input: Omit<HitEvent, "id" | "rootId" | "kind">
 ): CombatEventState {
-  const rootId = state.nextEventId;
-  return pushEvent(state, { kind: "hit", ...input, rootId });
+  return pushEvent(state, { kind: "hit", ...input, rootId: state.nextEventId });
 }
 
 export function enqueueRootSkillCast(
   state: CombatEventState,
   input: Omit<SkillCastEvent, "id" | "rootId" | "kind">
 ): CombatEventState {
-  const rootId = state.nextEventId;
-  return pushEvent(state, { kind: "skill-cast", ...input, rootId });
+  return pushEvent(state, { kind: "skill-cast", ...input, rootId: state.nextEventId });
 }
 
 function matchesTrigger(event: CombatEvent, trigger: ProcTrigger): boolean {
@@ -75,7 +83,7 @@ function matchesTrigger(event: CombatEvent, trigger: ProcTrigger): boolean {
  */
 export function processNextCombatEvent(
   state: CombatEventState,
-  procDefinitions: ProcDefinition[]
+  procDefinitions: readonly ProcDefinition[]
 ): { state: CombatEventState; processedEvent?: CombatEvent } {
   const current = state.queue[0];
   if (!current) return { state };
@@ -99,11 +107,10 @@ export function processNextCombatEvent(
       const defeated = compareBigValues(remaining, BIG_ZERO) <= 0;
       next.targets[current.targetId] = { ...target, hp: defeated ? bigValue(0) : remaining };
       if (defeated) {
-        const rootKey = String(current.rootId);
+        const rootKey = current.rootId;
         const killed = next.killedTargetIdsByRoot[rootKey] ?? [];
         if (!killed.includes(current.targetId)) {
           next.killedTargetIdsByRoot[rootKey] = [...killed, current.targetId];
-          // Kill is enqueued before child hits: FIFO order is stable and explicit.
           next = pushEvent(next, {
             kind: "kill", rootId: current.rootId, parentEventId: current.id,
             sourceId: current.sourceId, targetId: current.targetId, damage: current.damage
@@ -116,14 +123,14 @@ export function processNextCombatEvent(
   if (eligibleForProcs) {
     for (const proc of procDefinitions) {
       if (!matchesTrigger(current, proc.trigger)) continue;
-      const rootKey = String(current.rootId);
+      const rootKey = current.rootId;
       const consumed = next.consumedProcIdsByRoot[rootKey] ?? [];
       if (consumed.includes(proc.id)) continue;
 
       next.consumedProcIdsByRoot[rootKey] = [...consumed, proc.id];
       for (const effect of proc.effects) {
         const targetId = effect.target === "same" ? current.targetId : effect.target;
-        const sourceDamage = current.kind === "skill-cast" ? bigValue(1) : current.damage;
+        const sourceDamage = current.damage;
         next = pushEvent(next, {
           kind: "hit", rootId: current.rootId, parentEventId: current.id,
           sourceId: current.sourceId, targetId,
@@ -134,11 +141,54 @@ export function processNextCombatEvent(
     }
   }
 
-  const rootKey = String(current.rootId);
+  const rootKey = current.rootId;
   if (!next.queue.some(event => event.rootId === current.rootId)) {
     delete next.consumedProcIdsByRoot[rootKey];
     delete next.killedTargetIdsByRoot[rootKey];
   }
 
   return { state: next, processedEvent: current };
+}
+
+/** Drains the finite per-root proc graph. Queue state is JSON-serializable between calls. */
+export function processCombatEventQueue(
+  initialState: CombatEventState,
+  procDefinitions: readonly ProcDefinition[]
+): { state: CombatEventState; processedEvents: CombatEvent[] } {
+  let state = initialState;
+  const processedEvents: CombatEvent[] = [];
+  while (state.queue.length > 0) {
+    const result = processNextCombatEvent(state, procDefinitions);
+    state = result.state;
+    if (result.processedEvent) processedEvents.push(result.processedEvent);
+  }
+  return { state, processedEvents };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isBigValue(value: unknown): value is BigValue {
+  return isRecord(value) && typeof value.mantissa === "number" &&
+    Number.isFinite(value.mantissa) && Number.isSafeInteger(value.exponent);
+}
+export function isCombatEventState(value: unknown): value is CombatEventState {
+  if (!isRecord(value) || typeof value.nextEventId !== "string" || !/^\d+$/.test(value.nextEventId) ||
+      !Array.isArray(value.queue) || !isRecord(value.targets) ||
+      !isRecord(value.consumedProcIdsByRoot) || !isRecord(value.killedTargetIdsByRoot)) return false;
+  const targetsValid = Object.values(value.targets).every(target =>
+    isRecord(target) && isBigValue(target.hp) && isBigValue(target.maxHp));
+  const consumedValid = Object.values(value.consumedProcIdsByRoot).every(ids =>
+    Array.isArray(ids) && ids.every(id => typeof id === "string"));
+  const killedValid = Object.values(value.killedTargetIdsByRoot).every(ids =>
+    Array.isArray(ids) && ids.every(id => typeof id === "string"));
+  const eventsValid = value.queue.every(event => {
+    if (!isRecord(event) || typeof event.id !== "string" || typeof event.rootId !== "string" ||
+        typeof event.sourceId !== "string" || typeof event.targetId !== "string") return false;
+    if (event.kind === "hit") return isBigValue(event.damage) && typeof event.critical === "boolean";
+    if (event.kind === "kill") return isBigValue(event.damage);
+    if (event.kind === "skill-cast") return typeof event.skillId === "string" && isBigValue(event.damage);
+    return false;
+  });
+  return targetsValid && consumedValid && killedValid && eventsValid;
 }

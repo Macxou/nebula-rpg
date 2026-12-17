@@ -4,6 +4,10 @@ import {
 } from "../combat/bigValue";
 import { advanceCombat, type CombatEvent, type CombatState } from "../combat/combat";
 import { chooseAutomaticSkill, type SkillDefinition, type SkillLoadoutEntry } from "./automaticSkill";
+import {
+  createCombatEventState, enqueueRootHit, enqueueRootSkillCast, processCombatEventQueue,
+  type CombatEventState, type ProcDefinition
+} from "../combat/events";
 
 export interface CombatSpecializationModifiers {
   skillDamageMultiplier: number;
@@ -36,6 +40,10 @@ export interface SkillCombatState {
   enemyAttackCount: number;
   skillCastCount: number;
   started: boolean;
+  eventState?: CombatEventState;
+  criticalChance?: number;
+  criticalMultiplier?: BigValue;
+  criticalRandomState?: number;
 }
 
 export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillCombatState {
@@ -57,7 +65,10 @@ export function createSkillCombatState(enemyAttacksPerSecond = 0.625): SkillComb
     eventSequence: 1,
     enemyAttackCount: 0,
     skillCastCount: 0,
-    started: false
+    started: false,
+    criticalChance: 0.05,
+    criticalMultiplier: bigValue("1.5"),
+    criticalRandomState: 0xA341316C
   };
 }
 
@@ -98,7 +109,8 @@ export function advanceCombatWithSkills(
   elapsedMs: number,
   loadout: readonly SkillLoadoutEntry[],
   definitions: readonly SkillDefinition[],
-  modifiers: CombatSpecializationModifiers = DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS
+  modifiers: CombatSpecializationModifiers = DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
+  procDefinitions: readonly ProcDefinition[] = []
 ): { combat: CombatState; skills: SkillCombatState; events: CombatEvent[] } {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
     throw new RangeError("elapsedMs must be a finite non-negative number");
@@ -123,13 +135,72 @@ export function advanceCombatWithSkills(
   }
 
   let combat = { ...initialCombat };
+  if (initialSkills.criticalChance !== undefined &&
+      (!Number.isFinite(initialSkills.criticalChance) || initialSkills.criticalChance < 0 || initialSkills.criticalChance > 1)) {
+    throw new RangeError("criticalChance must be between zero and one");
+  }
+  if (initialSkills.criticalMultiplier && compareBigValues(initialSkills.criticalMultiplier, bigValue(1)) < 0) {
+    throw new RangeError("criticalMultiplier must be at least one");
+  }
   let skills: SkillCombatState = {
     ...initialSkills,
     nextReadyAtBySkill: { ...initialSkills.nextReadyAtBySkill },
     enemyDamageMultiplier: initialSkills.enemyDamageMultiplier ?? 1,
-    enemyDamageReductionExpiresAtMs: initialSkills.enemyDamageReductionExpiresAtMs ?? 0
+    enemyDamageReductionExpiresAtMs: initialSkills.enemyDamageReductionExpiresAtMs ?? 0,
+    criticalChance: initialSkills.criticalChance ?? 0.05,
+    criticalMultiplier: initialSkills.criticalMultiplier ?? bigValue("1.5"),
+    criticalRandomState: initialSkills.criticalRandomState ?? 0xA341316C
   };
   const events: CombatEvent[] = [];
+  let eventState = skills.eventState ?? createCombatEventState({
+    enemy: { hp: combat.enemyHp, maxHp: combat.enemyMaxHp }
+  });
+  if (eventState.queue.length === 0) {
+    eventState = {
+      ...eventState,
+      targets: { ...eventState.targets, enemy: { hp: combat.enemyHp, maxHp: combat.enemyMaxHp } }
+    };
+  }
+  const rollCritical = (damage: BigValue): { damage: BigValue; critical: boolean } => {
+    let randomState = (skills.criticalRandomState ?? 0xA341316C) >>> 0;
+    randomState ^= randomState << 13;
+    randomState ^= randomState >>> 17;
+    randomState ^= randomState << 5;
+    randomState >>>= 0;
+    skills = { ...skills, criticalRandomState: randomState };
+    const critical = randomState / 0x100000000 < (skills.criticalChance ?? 0.05);
+    return {
+      damage: critical ? multiplyBigValues(damage, skills.criticalMultiplier ?? bigValue("1.5")) : damage,
+      critical
+    };
+  };
+  const processQueuedEvents = () => {
+    const wasDefeated = combat.defeated;
+    const processed = processCombatEventQueue(eventState, procDefinitions);
+    eventState = processed.state;
+    skills = { ...skills, eventState };
+    for (const event of processed.processedEvents) {
+      if (event.kind === "hit") {
+        skills = emit(skills, events, {
+          type: "player-hit",
+          damage: event.damage,
+          atMs: combat.elapsedMs
+        });
+      }
+    }
+    const enemyTarget = eventState.targets.enemy;
+    if (!enemyTarget) throw new Error("Combat event state is missing the active enemy target");
+    const defeated = compareBigValues(enemyTarget.hp, BIG_ZERO) <= 0;
+    combat = { ...combat, enemyHp: defeated ? BIG_ZERO : enemyTarget.hp, defeated };
+    if (defeated && !wasDefeated) {
+      const lastHit = [...processed.processedEvents].reverse().find(event => event.kind === "hit");
+      skills = emit(skills, events, {
+        type: "enemy-defeated",
+        damage: lastHit?.kind === "hit" ? lastHit.damage : BIG_ZERO,
+        atMs: combat.elapsedMs
+      });
+    }
+  };
   const targetElapsedMs = combat.elapsedMs + elapsedMs;
   if (!Number.isFinite(targetElapsedMs)) throw new RangeError("Combat elapsed time overflow");
 
@@ -156,14 +227,21 @@ export function advanceCombatWithSkills(
 
     if (decision.skill.effect.kind === "damage") {
       const effectiveDamage = multiplyBigValues(decision.skill.effect.baseDamage, bigValue(modifiers.skillDamageMultiplier));
-      const remaining = clampToZero(subtractBigValues(combat.enemyHp, effectiveDamage));
-      combat = { ...combat, enemyHp: remaining, defeated: compareBigValues(remaining, BIG_ZERO) === 0 };
+      const criticalHit = rollCritical(effectiveDamage);
+      eventState = enqueueRootHit(eventState, {
+        sourceId: "hero", targetId: "enemy", damage: criticalHit.damage, critical: criticalHit.critical
+      });
+      eventState = enqueueRootSkillCast(eventState, {
+        sourceId: "hero", skillId: decision.skill.id, targetId: "enemy", damage: criticalHit.damage
+      });
+      skills = { ...skills, eventState };
       skills = emit(skills, events, {
-        type: combat.defeated ? "enemy-defeated" : "skill-cast",
-        damage: effectiveDamage,
+        type: "skill-cast",
+        damage: criticalHit.damage,
         atMs: combat.elapsedMs,
         skillId: decision.skill.id
       });
+      processQueuedEvents();
     } else if (decision.skill.effect.kind === "shield") {
       const activeShield = combat.elapsedMs >= skills.shieldExpiresAtMs ? BIG_ZERO : skills.shield;
       const expiresAt = combat.elapsedMs + decision.skill.effect.durationMs;
@@ -173,12 +251,17 @@ export function advanceCombatWithSkills(
         shield: addBigValues(activeShield, multiplyBigValues(decision.skill.effect.amount, bigValue(modifiers.shieldStrengthMultiplier))),
         shieldExpiresAtMs: Math.max(skills.shieldExpiresAtMs, expiresAt)
       };
+      eventState = enqueueRootSkillCast(eventState, {
+        sourceId: "hero", skillId: decision.skill.id, targetId: "enemy", damage: BIG_ZERO
+      });
+      skills = { ...skills, eventState };
       skills = emit(skills, events, {
         type: "skill-cast",
         damage: BIG_ZERO,
         atMs: combat.elapsedMs,
         skillId: decision.skill.id
       });
+      processQueuedEvents();
     } else {
       const { enemyDamageMultiplier, durationMs } = decision.skill.effect;
       if (!Number.isFinite(enemyDamageMultiplier) || enemyDamageMultiplier <= 0 || enemyDamageMultiplier >= 1) {
@@ -196,16 +279,22 @@ export function advanceCombatWithSkills(
         enemyDamageMultiplier: Math.min(existingMultiplier, enemyDamageMultiplier),
         enemyDamageReductionExpiresAtMs: Math.max(skills.enemyDamageReductionExpiresAtMs ?? 0, expiresAt)
       };
+      eventState = enqueueRootSkillCast(eventState, {
+        sourceId: "hero", skillId: decision.skill.id, targetId: "enemy", damage: BIG_ZERO
+      });
+      skills = { ...skills, eventState };
       skills = emit(skills, events, {
         type: "skill-cast",
         damage: BIG_ZERO,
         atMs: combat.elapsedMs,
         skillId: decision.skill.id
       });
+      processQueuedEvents();
     }
   };
 
-  if (!skills.started) {
+  if (eventState.queue.length > 0) processQueuedEvents();
+  if (!combat.defeated && !skills.playerDefeated && !skills.started) {
     skills = { ...skills, started: true };
     attemptSkill();
   }
@@ -217,14 +306,22 @@ export function advanceCombatWithSkills(
     const delta = nextAt - combat.elapsedMs;
     skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
 
+    const previousEnemyHp = combat.enemyHp;
     const baseStep = advanceCombat(combat, delta);
-    combat = baseStep.state;
-    for (const event of baseStep.events) {
-      skills = emit(skills, events, {
-        type: event.type,
-        damage: event.damage,
-        atMs: event.atMs
-      });
+    combat = { ...baseStep.state, enemyHp: previousEnemyHp, defeated: false };
+    if (baseStep.events.length > 0) {
+      eventState = {
+        ...eventState,
+        targets: { ...eventState.targets, enemy: { hp: previousEnemyHp, maxHp: combat.enemyMaxHp } }
+      };
+      for (const event of baseStep.events) {
+        const criticalHit = rollCritical(event.damage);
+        eventState = enqueueRootHit(eventState, {
+          sourceId: "hero", targetId: "enemy", damage: criticalHit.damage, critical: criticalHit.critical
+        });
+      }
+      skills = { ...skills, eventState };
+      processQueuedEvents();
     }
     if (combat.defeated) break;
     if (baseStep.events.length > 0) attemptSkill();
@@ -283,14 +380,22 @@ export function advanceCombatWithSkills(
   if (!combat.defeated && !skills.playerDefeated && combat.elapsedMs < targetElapsedMs) {
     const delta = targetElapsedMs - combat.elapsedMs;
     skills = regenerateResource(skills, delta, modifiers.resourceRegenerationMultiplier);
+    const previousEnemyHp = combat.enemyHp;
     const baseStep = advanceCombat(combat, delta);
-    combat = baseStep.state;
-    for (const event of baseStep.events) {
-      skills = emit(skills, events, {
-        type: event.type,
-        damage: event.damage,
-        atMs: event.atMs
-      });
+    combat = { ...baseStep.state, enemyHp: previousEnemyHp, defeated: false };
+    if (baseStep.events.length > 0) {
+      eventState = {
+        ...eventState,
+        targets: { ...eventState.targets, enemy: { hp: previousEnemyHp, maxHp: combat.enemyMaxHp } }
+      };
+      for (const event of baseStep.events) {
+        const criticalHit = rollCritical(event.damage);
+        eventState = enqueueRootHit(eventState, {
+          sourceId: "hero", targetId: "enemy", damage: criticalHit.damage, critical: criticalHit.critical
+        });
+      }
+      skills = { ...skills, eventState };
+      processQueuedEvents();
     }
   }
 
