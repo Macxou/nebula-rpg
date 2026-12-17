@@ -17,7 +17,10 @@
 4. Ouvrir une Pull Request vers `develop`. La CI doit réussir avant fusion.
 5. Utiliser Squash merge pour garder un historique lisible par évolution.
 6. Ne pas pousser directement sur `main` ou `develop` hors opération de maintenance exceptionnelle.
-7. Une branche terminée est supprimée après fusion.
+7. Les branches `feature/*`, `fix/*`, `chore/*`, `refactor/*` et `docs/*` sont supprimées automatiquement après fusion dans `develop`.
+8. Les branches `release/*` sont supprimées automatiquement après fusion dans `main`. Les branches `hotfix/*` sont conservées jusqu'à la fin de leur double intégration.
+
+La suppression automatique ne concerne que les branches du même dépôt. Les branches permanentes `main` et `develop`, les branches de fork et les branches non fusionnées ne sont jamais supprimées.
 
 ## Publication
 - Une version candidate est préparée sur `release/x.y.z`.
