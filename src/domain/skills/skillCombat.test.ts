@@ -83,6 +83,31 @@ describe("automatic skill combat integration", () => {
     expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
   });
 
+  it("spends the resource pool owned by the casting class", () => {
+    const skills = createSkillCombatState(0.625, ["arcanist", "technomancer"]);
+    const techSkill = {
+      id: "tech-shot", classId: "technomancer", cooldownMs: 1000, resourceCost: bigValue(10),
+      condition: { kind: "always" as const }, effect: { kind: "damage" as const, baseDamage: bigValue(25) }
+    };
+    const result = advanceCombatWithSkills(
+      createCombatState(), skills, 0,
+      [{ skillId: "tech-shot", priority: 0, enabled: true }],
+      [techSkill]
+    );
+    expect(result.skills.classResources?.technomancer?.current).toEqual(bigValue(50));
+    expect(result.skills.classResources?.arcanist?.current).toEqual(bigValue(100));
+    expect(result.skills.resource).toEqual(bigValue(100));
+    expect(result.combat.enemyHp).toEqual(bigValue(975));
+  });
+
+  it("regenerates every unlocked class pool independently", () => {
+    const skills = createSkillCombatState(0.625, ["arcanist", "technomancer", "guardian"]);
+    const result = advanceCombatWithSkills(createCombatState(), skills, 1000, [], []);
+    expect(result.skills.classResources?.arcanist?.current).toEqual(bigValue(100));
+    expect(result.skills.classResources?.technomancer?.current).toEqual(bigValue(63));
+    expect(result.skills.classResources?.guardian?.current).toEqual(bigValue("0.5"));
+  });
+
   it("applies Destruction's skill damage multiplier", () => {
     const loadout = [{ skillId: "astral-projectile", priority: 0, enabled: true }];
     const modifiers = { skillDamageMultiplier: 1.2, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 };
