@@ -148,7 +148,11 @@ export function unlockSpecialization(
 ): CharacterState {
   if (!character.unlockedClassIds.includes(classId)) throw new Error("Class is locked: " + classId);
   const definition = catalog.find(item => item.id === classId);
-  if (!definition?.specializations.some(item => item.id === specializationId)) throw new Error("Unknown specialization: " + specializationId);
+  const specialization = definition?.specializations.find(item => item.id === specializationId);
+  if (!specialization) throw new Error("Unknown specialization: " + specializationId);
+  if (character.level < specialization.unlockLevel) {
+    throw new Error("Specialization is locked until level " + specialization.unlockLevel);
+  }
   const progress = character.classProgress[classId];
   if (progress.unlockedSpecializationIds.includes(specializationId)) return character;
   return {

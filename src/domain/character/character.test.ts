@@ -76,6 +76,11 @@ describe("shared character progression and class switching", () => {
     expect(character.classProgress.arcanist.unlockedSpecializationIds).toEqual(["destruction", "summoning", "control"]);
   });
 
+
+  it("rejects manual specialization unlocks before their level requirement", () => {
+    expect(() => unlockSpecialization(createCharacterState(), "arcanist", "summoning")).toThrow("level 5");
+  });
+
   it("does not unlock specializations for classes that are still locked", () => {
     const character = unlockAvailableSpecializations({ ...createCharacterState(), level: 30 });
     expect(character.classProgress.technomancer.unlockedSpecializationIds).toEqual([]);
@@ -83,7 +88,8 @@ describe("shared character progression and class switching", () => {
   });
 
   it("preserves the selected specialization while unlocking new ones", () => {
-    let character = unlockSpecialization(createCharacterState(), "arcanist", "summoning");
+    let character = { ...createCharacterState(), level: 5 };
+    character = unlockSpecialization(character, "arcanist", "summoning");
     character = selectSpecialization(character, "arcanist", "summoning");
     character = { ...character, level: 10 };
     character = unlockAvailableSpecializations(character);
