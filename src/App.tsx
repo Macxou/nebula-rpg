@@ -240,6 +240,30 @@ function isGameSaveState(value: unknown): value is GameSaveState {
   const pending = (value as unknown as Record<string, unknown>).pendingOfflineMs;
   return typeof pending === "number" && Number.isFinite(pending) && pending >= 0;
 }
+interface PortableSaveEnvelope {
+  format: "nebula-rpg-save";
+  schemaVersion: number;
+  savedAt: number;
+  state: unknown;
+}
+function isPortableSaveEnvelope(value: unknown): value is PortableSaveEnvelope {
+  if (!isRecord(value) || value.format !== "nebula-rpg-save" ||
+      !Number.isInteger(value.schemaVersion) || typeof value.savedAt !== "number" ||
+      !Number.isFinite(value.savedAt) || value.savedAt < 0) return false;
+  switch (value.schemaVersion) {
+    case 1: return isLegacyGameSaveState(value.state);
+    case 2: return isEquipmentGameSaveState(value.state);
+    case 3: return isLootGameSaveState(value.state);
+    case 4: return isPreviousGameSaveState(value.state);
+    case 5: return isSkillGameSaveState(value.state);
+    case 6: return isWorldGameSaveState(value.state);
+    case 7:
+    case 8:
+    case 9:
+    case 10: return isGameSaveState(value.state);
+    default: return false;
+  }
+}
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {
     ...combat,
@@ -254,7 +278,7 @@ function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
-type Screen = "combat" | "inventory" | "loot" | "skills" | "world";
+type Screen = "combat" | "inventory" | "loot" | "skills" | "world" | "settings";
 const OFFLINE_BATCH_MS = 60 * 60 * 1000;
 
 export default function App() {
@@ -281,6 +305,8 @@ export default function App() {
   const [offlineRemainingMs, setOfflineRemainingMs] = useState(0);
   const [offlineReport, setOfflineReport] = useState<OfflineProgressReport | null>(null);
   const [screen, setScreen] = useState<Screen>("combat");
+  const saveImportInput = useRef<HTMLInputElement>(null);
+  const [saveTransferMessage, setSaveTransferMessage] = useState("");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
@@ -800,11 +826,62 @@ export default function App() {
     error: "ERREUR DE SAUVEGARDE"
   };
 
+  const exportSave = async () => {
+    if (!isLoaded || !repository.current) return;
+    try {
+      const state: GameSaveState = {
+        combat,
+        character,
+        inventory,
+        loot,
+        skillCombat,
+        world: worldState,
+        pendingOfflineMs: offlineRemainingMs
+      };
+      const envelope: PortableSaveEnvelope = { format: "nebula-rpg-save", schemaVersion: 10, savedAt: Date.now(), state };
+      const filename = "nebula-save-" + new Date().toISOString().slice(0, 10) + ".json";
+      const file = new File([JSON.stringify(envelope, null, 2)], filename, { type: "application/json" });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Sauvegarde NÉBULA" });
+      } else {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setSaveTransferMessage("Sauvegarde exportée. Conservez le fichier dans un emplacement sûr.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setSaveTransferMessage(error instanceof Error ? error.message : "Export impossible.");
+    }
+  };
+
+  const importSaveFile = async (file?: File) => {
+    if (!file || !repository.current) return;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("Fichier trop volumineux pour une sauvegarde NÉBULA.");
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!isPortableSaveEnvelope(parsed)) {
+        throw new Error("Fichier invalide ou version de sauvegarde non prise en charge.");
+      }
+      if (!window.confirm("Remplacer la progression locale par cette sauvegarde ? La progression actuelle sera écrasée.")) return;
+      await repository.current.save(parsed.state, parsed.schemaVersion);
+      window.location.reload();
+    } catch (error) {
+      setSaveTransferMessage(error instanceof Error ? error.message : "Import impossible.");
+    } finally {
+      if (saveImportInput.current) saveImportInput.current.value = "";
+    }
+  };
   return (
     <main className="shell">
       <header className="topbar">
         <div><span className="eyebrow">CHRONIQUES DE L’ASTRE</span><h1>NÉBULA</h1></div>
-        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div></div>
+        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div><button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button></div>
       </header>
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
@@ -1009,7 +1086,7 @@ export default function App() {
             })}
           </div>
         </section>
-      ) : (
+      ) : screen === "world" ? (
         <section className="inventory-card world-screen">
           <div className="section-heading"><div><span className="eyebrow">EXPLORATION</span><h2>Monde connu</h2></div><span className="inventory-count">{worldState.unlockedZoneIds.length}/{zoneCatalog.length} ZONES</span></div>
           <p className="skill-config-intro">Les zones se débloquent avec le niveau partagé du héros. Chaque zone contient une suite d'ennemis et un boss.</p>
@@ -1028,6 +1105,18 @@ export default function App() {
               </article>;
             })}
           </div>
+        </section>
+      ) : (
+        <section className="inventory-card settings-screen">
+          <div className="section-heading"><div><span className="eyebrow">DONNÉES LOCALES</span><h2>Sauvegarde</h2></div><span className="inventory-count">VERSION 10</span></div>
+          <p className="skill-config-intro">La progression est conservée sur cet appareil dans IndexedDB. Exportez régulièrement un fichier de sauvegarde pour pouvoir la transférer ou la restaurer après un changement d’appareil ou un effacement des données du navigateur.</p>
+          <div className="save-transfer-actions">
+            <button className="save-transfer-button" disabled={!isLoaded || saveStatus === "loading" || saveStatus === "saving"} onClick={() => void exportSave()}>Exporter la sauvegarde</button>
+            <button className="save-transfer-button secondary" disabled={!isLoaded || saveStatus === "loading" || saveStatus === "saving"} onClick={() => saveImportInput.current?.click()}>Importer une sauvegarde</button>
+            <input ref={saveImportInput} type="file" accept=".json,application/json" className="save-import-input" onChange={event => void importSaveFile(event.target.files?.[0])} />
+          </div>
+          <p className="save-transfer-message" role="status" aria-live="polite">{saveTransferMessage || "L’import remplace la progression locale après confirmation. Les exports des versions 1 à 10 sont validés puis migrés au redémarrage."}</p>
+          <div className="save-transfer-warning"><strong>À retenir</strong><span>Le cache hors ligne de l’application et la sauvegarde de progression sont deux données distinctes. Effacer les données du site peut supprimer la progression locale ; gardez un export externe.</span></div>
         </section>
       )}
       <nav className="bottom-nav">
