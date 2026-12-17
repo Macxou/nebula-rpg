@@ -109,14 +109,14 @@ describe("automatic skill combat integration", () => {
 
   it("casts the highest-priority ready skill at combat start", () => {
     const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 0, defaultLoadout, arcanistSkills);
-    expect(result.skills.skillCastCount).toBe(1);
+    expect(result.skills.skillCastCount).toBe("1");
     expect(result.events[0]?.skillId).toBe("astral-projectile");
     expect(result.combat.enemyHp).toEqual(bigValue(840));
   });
 
   it("regenerates resource and uses skill cooldowns at deterministic combat events", () => {
     const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 4000, defaultLoadout, arcanistSkills);
-    expect(result.skills.skillCastCount).toBeGreaterThanOrEqual(2);
+    expect(BigInt(result.skills.skillCastCount)).toBeGreaterThanOrEqual(2n);
     expect(result.skills.resource.mantissa).toBeGreaterThan(0);
     expect(result.skills.nextReadyAtBySkill["astral-projectile"]).toBeGreaterThan(0);
   });
@@ -125,7 +125,7 @@ describe("automatic skill combat integration", () => {
     const combat = { ...createCombatState(), playerDamage: bigValue(0) };
     const loadout = [{ skillId: "astral-barrier", priority: 0, enabled: true }];
     const first = advanceCombatWithSkills(combat, createSkillCombatState(), 6400, loadout, arcanistSkills);
-    expect(first.skills.skillCastCount).toBe(1);
+    expect(first.skills.skillCastCount).toBe("1");
     expect(bigValueRatioToNumber(first.combat.playerHp, first.combat.playerMaxHp)).toBeCloseTo(0.375);
     expect(first.skills.shield).toEqual(bigValue(25));
     const second = advanceCombatWithSkills(first.combat, first.skills, 1600, loadout, arcanistSkills);
@@ -161,7 +161,7 @@ describe("automatic skill combat integration", () => {
       undefined,
       procs
     );
-    expect(result.skills.skillCastCount).toBe(1);
+    expect(result.skills.skillCastCount).toBe("1");
     // BigValue stores two significant digits: 813 is represented as 8.1e2.
     expect(result.combat.enemyHp).toEqual(bigValue(810));
     expect(result.skills.eventState?.queue).toHaveLength(0);

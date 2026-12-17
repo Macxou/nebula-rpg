@@ -131,7 +131,7 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
           inventory,
           lootTable,
           defeatedEnemy.id,
-          event.id + loot.nextDropSequence,
+          (Number(BigInt(event.id) % 0xFFFFFFFFn) + loot.nextDropSequence) >>> 0,
           equipmentCatalog,
           affixCatalog
         );

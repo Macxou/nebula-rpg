@@ -7,8 +7,8 @@ describe("combat experience rewards", () => {
   it("grants shared experience only for defeated enemies", () => {
     const character = createCharacterState();
     const rewarded = grantCombatExperienceRewards(character, [
-      { id: 1, type: "player-hit", damage: bigValue(42), atMs: 800 },
-      { id: 2, type: "enemy-defeated", damage: bigValue(42), atMs: 1600 }
+      { id: "1", type: "player-hit", damage: bigValue(42), atMs: 800 },
+      { id: "2", type: "enemy-defeated", damage: bigValue(42), atMs: 1600 }
     ]);
     expect(rewarded.experience).toEqual(bigValue(35));
     expect(rewarded.level).toBe(1);
@@ -16,8 +16,8 @@ describe("combat experience rewards", () => {
 
   it("aggregates multiple defeats from one simulation step", () => {
     const rewarded = grantCombatExperienceRewards(createCharacterState(), [
-      { id: 1, type: "enemy-defeated", damage: bigValue(42), atMs: 800 },
-      { id: 2, type: "enemy-defeated", damage: bigValue(42), atMs: 1600 }
+      { id: "1", type: "enemy-defeated", damage: bigValue(42), atMs: 800 },
+      { id: "2", type: "enemy-defeated", damage: bigValue(42), atMs: 1600 }
     ]);
     expect(rewarded.experience).toEqual(bigValue(70));
   });
