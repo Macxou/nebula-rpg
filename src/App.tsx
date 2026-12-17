@@ -752,7 +752,12 @@ export default function App() {
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
         <div className="orb"><span>✦</span></div>
-        <div className="resource"><span>{classResourceCatalog.find(item => item.classId === primaryClassId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource)} <small>/ {formatBigValue(skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource, skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource) * 100) + "%" }} /></div></div>
+        <div className="resource-grid">{activeClassIds.map(classId => {
+          const pool = skillCombat.classResources?.[classId];
+          const current = pool?.current ?? (classId === primaryClassId ? skillCombat.resource : bigValue(0));
+          const maximum = pool?.maximum ?? (classId === primaryClassId ? skillCombat.maxResource : bigValue(100));
+          return <div className="resource" key={classId}><span>{classResourceCatalog.find(item => item.classId === classId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(current)} <small>/ {formatBigValue(maximum)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(current, maximum) * 100) + "%" }} /></div></div>;
+        })}</div>
         <div className="xp-progress">
           <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+{formatBigValue(activeEnemy.experienceReward)} XP / VICTOIRE</strong></div>
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
