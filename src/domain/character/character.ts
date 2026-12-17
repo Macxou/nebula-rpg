@@ -24,7 +24,7 @@ export function createCharacterState(): CharacterState {
   return {
     level: 1, experience: bigValue(0), unlockedClassIds: ["arcanist"],
     classProgress: {
-      arcanist: { unlockedSpecializationIds: ["destruction"] },
+      arcanist: { unlockedSpecializationIds: ["destruction"], activeSpecializationId: "destruction" },
       technomancer: { unlockedSpecializationIds: [] },
       guardian: { unlockedSpecializationIds: [] }
     },
@@ -40,6 +40,41 @@ export function grantSharedExperience(character: CharacterState, amount: BigValu
 export function unlockClass(character: CharacterState, classId: ClassId): CharacterState {
   if (character.unlockedClassIds.includes(classId)) return character;
   return { ...character, unlockedClassIds: [...character.unlockedClassIds, classId] };
+}
+
+/** Unlocks every specialization whose level threshold has been reached for an unlocked class. */
+export function unlockAvailableSpecializations(
+  character: CharacterState,
+  catalog: ClassDefinition[] = classCatalog
+): CharacterState {
+  let nextProgress = character.classProgress;
+  let changed = false;
+  for (const classId of character.unlockedClassIds) {
+    const definition = catalog.find(item => item.id === classId);
+    if (!definition) continue;
+    const current = nextProgress[classId];
+    if (!current) continue;
+    const unlocked = new Set(current.unlockedSpecializationIds);
+    for (const specialization of definition.specializations) {
+      if (specialization.unlockLevel <= character.level) unlocked.add(specialization.id);
+    }
+    const unlockedSpecializationIds = definition.specializations
+      .filter(specialization => unlocked.has(specialization.id))
+      .map(specialization => specialization.id);
+    const activeSpecializationId = current.activeSpecializationId && unlocked.has(current.activeSpecializationId)
+      ? current.activeSpecializationId
+      : unlockedSpecializationIds[0];
+    if (unlockedSpecializationIds.length !== current.unlockedSpecializationIds.length ||
+        activeSpecializationId !== current.activeSpecializationId) {
+      if (!changed) nextProgress = { ...nextProgress };
+      nextProgress = {
+        ...nextProgress,
+        [classId]: { ...current, unlockedSpecializationIds, activeSpecializationId }
+      };
+      changed = true;
+    }
+  }
+  return changed ? { ...character, classProgress: nextProgress } : character;
 }
 
 /** Free class switch; progression supplies the active class-slot count. */
