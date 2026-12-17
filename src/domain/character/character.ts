@@ -1,4 +1,5 @@
 import { bigValue, addBigValues, type BigValue } from "../combat/bigValue";
+import { levelForExperience } from "../progression/experience";
 import { classCatalog, type ClassDefinition, type ClassId } from "../../content/classes/catalog";
 
 export interface ClassProgress { unlockedSpecializationIds: string[]; activeSpecializationId?: string; }
@@ -32,7 +33,8 @@ export function createCharacterState(): CharacterState {
 
 export function grantSharedExperience(character: CharacterState, amount: BigValue): CharacterState {
   if (amount.mantissa < 0) throw new RangeError("Experience gain cannot be negative");
-  return { ...character, experience: addBigValues(character.experience, amount) };
+  const experience = addBigValues(character.experience, amount);
+  return { ...character, experience, level: levelForExperience(experience) };
 }
 export function unlockClass(character: CharacterState, classId: ClassId): CharacterState {
   if (character.unlockedClassIds.includes(classId)) return character;
