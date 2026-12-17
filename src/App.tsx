@@ -21,7 +21,7 @@ import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
   equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
-  type EquipmentSlot, type EquipmentState
+  type EquipmentSlot, type EquipmentState, type EquipmentStat
 } from "./domain/equipment/equipment";
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
@@ -840,7 +840,7 @@ export default function App() {
               const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
               const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + affix.stat).join(" · ") : ""}</small></div>
+                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
                 {equipped ? <span className="equipped-label">ÉQUIPÉ</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
               </div>;
             })}
