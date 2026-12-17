@@ -52,3 +52,9 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .specialization-card strong{display:block;font-size:11px}
 .specialization-card small{display:block;margin-top:4px;font-size:8px;line-height:1.4;color:#aaa6c7}
 .specialization-card em{flex-shrink:0;font-size:7px;font-style:normal;letter-spacing:.7px;color:#b9a2f5}
+
+.offline-banner{margin-top:12px;padding:8px 10px;border:1px solid #6a5798;border-radius:8px;background:#28213e;color:#cbbaff;font-size:8px;letter-spacing:1px;font-weight:700}
+.offline-report{display:flex;flex-direction:column;gap:5px;margin-top:12px;padding:10px;border:1px solid #3e4660;border-radius:8px;background:#121b2b}
+.offline-report strong{font-size:9px;color:#b8e4ed}
+.offline-report span{font-size:8px;line-height:1.5;color:#aaa6c7}
+.offline-report small{font-size:8px;color:#e3a8b8}

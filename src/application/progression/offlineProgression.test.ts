@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { bigValue } from "../../domain/combat/bigValue";
+import { createCombatState } from "../../domain/combat/combat";
+import { createCharacterState } from "../../domain/character/character";
+import { createStarterEquipmentState } from "../../content/items/catalog";
+import { createLootState } from "../../domain/loot/loot";
+import { createWorldState, getCurrentEnemy } from "../../domain/world/world";
+import { enemyCatalog, zoneCatalog } from "../../content/world/zones";
+import { createSkillCombatState } from "../../domain/skills/skillCombat";
+import { simulateOfflineProgress } from "./offlineProgression";
+
+function createInput(elapsedMs: number) {
+  const world = createWorldState(zoneCatalog);
+  const enemy = getCurrentEnemy(world, zoneCatalog, enemyCatalog);
+  const combat = createCombatState({ health: enemy.health, damage: enemy.damage });
+  return {
+    elapsedMs,
+    combat: { ...combat, playerDamage: bigValue(1000), playerHp: bigValue(1000000), playerMaxHp: bigValue(1000000) },
+    skillCombat: { ...createSkillCombatState(enemy.attacksPerSecond), nextEnemyAttackAtMs: 1000000 },
+    character: createCharacterState(),
+    inventory: createStarterEquipmentState(),
+    loot: createLootState(),
+    world,
+    loadout: []
+  };
+}
+
+describe("offline progression", () => {
+  it("uses the online combat engine and grants the same encounter rewards", () => {
+    const result = simulateOfflineProgress(createInput(1000));
+    expect(result.report.encountersDefeated).toBe(1);
+    expect(result.report.experienceAwarded).toEqual(bigValue(35));
+    expect(result.report.itemsAwarded).toBe(1);
+    expect(result.character.experience).toEqual(bigValue(35));
+    expect(result.world.encounterIndex).toBe(1);
+    expect(result.combat.enemyMaxHp).toEqual(bigValue(1100));
+    expect(result.report.elapsedMsConsumed).toBe(1000);
+  });
+
+  it("does not grant a defeated enemy twice when a save captured the victory before transition", () => {
+    const input = createInput(1000);
+    const result = simulateOfflineProgress({
+      ...input,
+      combat: { ...input.combat, defeated: true, enemyHp: bigValue(0) }
+    });
+    expect(result.report.encountersDefeated).toBe(0);
+    expect(result.character.experience).toEqual(bigValue(0));
+    expect(result.loot.drops).toHaveLength(0);
+    expect(result.world.encounterIndex).toBe(1);
+    expect(result.report.elapsedMsConsumed).toBe(1000);
+  });
+
+  it("halts offline simulation when the hero is defeated", () => {
+    const input = createInput(5000);
+    const result = simulateOfflineProgress({
+      ...input,
+      combat: { ...input.combat, playerHp: bigValue(1), playerMaxHp: bigValue(1) },
+      skillCombat: { ...input.skillCombat, nextEnemyAttackAtMs: 1, enemyAttacksPerSecond: 1 }
+    });
+    expect(result.report.haltedByDefeat).toBe(true);
+    expect(result.skillCombat.playerDefeated).toBe(true);
+    expect(result.report.elapsedMsConsumed).toBeLessThan(5000);
+  });
+
+  it("does not change game state for zero elapsed time", () => {
+    const input = createInput(0);
+    const result = simulateOfflineProgress(input);
+    expect(result.combat).toEqual(input.combat);
+    expect(result.character).toEqual(input.character);
+    expect(result.report.elapsedMsConsumed).toBe(0);
+    expect(result.report.encountersDefeated).toBe(0);
+  });
+});

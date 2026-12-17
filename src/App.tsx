@@ -5,7 +5,8 @@ import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, ad
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
 import { arcanistSkills } from "./content/classes/arcanist";
-import { bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
+import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
+import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
@@ -52,8 +53,11 @@ interface PreviousGameSaveState {
 interface SkillGameSaveState extends PreviousGameSaveState {
   skillCombat: SkillCombatState;
 }
-interface GameSaveState extends SkillGameSaveState {
+interface WorldGameSaveState extends SkillGameSaveState {
   world: WorldState;
+}
+interface GameSaveState extends WorldGameSaveState {
+  pendingOfflineMs: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -150,9 +154,14 @@ function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   if (!isPreviousGameSaveState(value)) return false;
   return isSkillCombatState((value as unknown as Record<string, unknown>).skillCombat);
 }
-function isGameSaveState(value: unknown): value is GameSaveState {
+function isWorldGameSaveState(value: unknown): value is WorldGameSaveState {
   if (!isSkillGameSaveState(value)) return false;
   return isWorldState((value as unknown as Record<string, unknown>).world, zoneCatalog, enemyCatalog);
+}
+function isGameSaveState(value: unknown): value is GameSaveState {
+  if (!isWorldGameSaveState(value)) return false;
+  const pending = (value as unknown as Record<string, unknown>).pendingOfflineMs;
+  return typeof pending === "number" && Number.isFinite(pending) && pending >= 0;
 }
 function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
   return {
@@ -168,6 +177,7 @@ function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
 type Screen = "combat" | "inventory" | "loot" | "skills" | "world";
+const OFFLINE_BATCH_MS = 60 * 60 * 1000;
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
@@ -181,12 +191,15 @@ export default function App() {
   const latestInventory = useRef<EquipmentState>(createStarterEquipmentState());
   const latestLoot = useRef<LootState>(createLootState());
   const latestSkillCombat = useRef<SkillCombatState>(createSkillCombatState(initialEnemy.attacksPerSecond));
+  const latestOfflineRemaining = useRef(0);
   const latestSkillLoadout = useRef<{ skillId: string; priority: number; enabled: boolean }[]>([]);
   const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState({ health: initialEnemy.health, damage: initialEnemy.damage }), createStarterEquipmentState(), ["arcanist"]));
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
   const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
   const [loot, setLoot] = useState<LootState>(() => createLootState());
   const [skillCombat, setSkillCombat] = useState<SkillCombatState>(() => createSkillCombatState(initialEnemy.attacksPerSecond));
+  const [offlineRemainingMs, setOfflineRemainingMs] = useState(0);
+  const [offlineReport, setOfflineReport] = useState<OfflineProgressReport | null>(null);
   const [screen, setScreen] = useState<Screen>("combat");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
@@ -360,7 +373,23 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
-      } else if (envelope?.schemaVersion === 6 && isGameSaveState(envelope.state)) {
+      } else if (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) {
+        const restoredCharacter = {
+          ...envelope.state.character,
+          level: levelForExperience(envelope.state.character.experience)
+        };
+        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
+        setCombat(restoredCombat);
+        setCharacter(restoredCharacter);
+        setInventory(envelope.state.inventory);
+        setLoot(envelope.state.loot);
+        setSkillCombat(envelope.state.skillCombat);
+        latestCombat.current = restoredCombat;
+        latestCharacter.current = restoredCharacter;
+        latestInventory.current = envelope.state.inventory;
+        latestLoot.current = envelope.state.loot;
+        latestSkillCombat.current = envelope.state.skillCombat;
+      } else if (envelope?.schemaVersion === 7 && isGameSaveState(envelope.state)) {
         const restoredCharacter = {
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -380,13 +409,21 @@ export default function App() {
       const specializationProgress = unlockAvailableSpecializations(latestCharacter.current);
       latestCharacter.current = specializationProgress;
       setCharacter(specializationProgress);
-      const restoredWorld = envelope?.schemaVersion === 6 && isGameSaveState(envelope.state)
+      const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
+        (envelope?.schemaVersion === 7 && isGameSaveState(envelope.state))
         ? envelope.state.world
         : createWorldState(zoneCatalog);
       const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
       latestWorldState.current = unlockedWorld;
       latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
       setWorldState(unlockedWorld);
+      const storedPendingOfflineMs = envelope?.schemaVersion === 7 && isGameSaveState(envelope.state)
+        ? envelope.state.pendingOfflineMs
+        : 0;
+      const elapsedSinceSaveMs = envelope ? Math.max(0, Date.now() - envelope.savedAt) : 0;
+      const offlineElapsedMs = storedPendingOfflineMs + elapsedSinceSaveMs;
+      latestOfflineRemaining.current = offlineElapsedMs;
+      setOfflineRemainingMs(offlineElapsedMs);
       setSaveStatus("saved");
       setIsLoaded(true);
     }).catch(() => {
@@ -404,6 +441,7 @@ export default function App() {
   useEffect(() => { latestLoot.current = loot; }, [loot]);
   useEffect(() => { latestSkillCombat.current = skillCombat; }, [skillCombat]);
   useEffect(() => { latestWorldState.current = worldState; }, [worldState]);
+  useEffect(() => { latestOfflineRemaining.current = offlineRemainingMs; }, [offlineRemainingMs]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -419,8 +457,9 @@ export default function App() {
           inventory: latestInventory.current,
           loot: latestLoot.current,
           skillCombat: latestSkillCombat.current,
-          world: latestWorldState.current
-        }, 6);
+          world: latestWorldState.current,
+          pendingOfflineMs: latestOfflineRemaining.current
+        }, 7);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -455,7 +494,51 @@ export default function App() {
       if (accumulator >= 50) {
         const elapsed = Math.floor(accumulator / 50) * 50;
         accumulator %= 50;
-        if (latestCombat.current.defeated) {
+        if (latestOfflineRemaining.current > 0) {
+          const batchMs = Math.min(latestOfflineRemaining.current, OFFLINE_BATCH_MS);
+          try {
+            const offline = simulateOfflineProgress({
+              elapsedMs: batchMs,
+              combat: latestCombat.current,
+              skillCombat: latestSkillCombat.current,
+              character: latestCharacter.current,
+              inventory: latestInventory.current,
+              loot: latestLoot.current,
+              world: latestWorldState.current,
+              loadout: latestSkillLoadout.current
+            });
+            latestCombat.current = offline.combat;
+            latestSkillCombat.current = offline.skillCombat;
+            latestCharacter.current = offline.character;
+            latestInventory.current = offline.inventory;
+            latestLoot.current = offline.loot;
+            latestWorldState.current = offline.world;
+            latestEnemy.current = getCurrentEnemy(offline.world, zoneCatalog, enemyCatalog);
+            setCombat(offline.combat);
+            setSkillCombat(offline.skillCombat);
+            setCharacter(offline.character);
+            setInventory(offline.inventory);
+            setLoot(offline.loot);
+            setWorldState(offline.world);
+            setOfflineReport(previous => ({
+              elapsedMsConsumed: (previous?.elapsedMsConsumed ?? 0) + offline.report.elapsedMsConsumed,
+              encountersDefeated: (previous?.encountersDefeated ?? 0) + offline.report.encountersDefeated,
+              experienceAwarded: addBigValues(previous?.experienceAwarded ?? bigValue(0), offline.report.experienceAwarded),
+              creditsAwarded: addBigValues(previous?.creditsAwarded ?? bigValue(0), offline.report.creditsAwarded),
+              itemsAwarded: (previous?.itemsAwarded ?? 0) + offline.report.itemsAwarded,
+              haltedByDefeat: (previous?.haltedByDefeat ?? false) || offline.report.haltedByDefeat
+            }));
+            const remaining = offline.report.haltedByDefeat
+              ? 0
+              : Math.max(0, latestOfflineRemaining.current - offline.report.elapsedMsConsumed);
+            latestOfflineRemaining.current = remaining;
+            setOfflineRemainingMs(remaining);
+          } catch {
+            latestOfflineRemaining.current = 0;
+            setOfflineRemainingMs(0);
+            setSaveStatus("error");
+          }
+        } else if (latestCombat.current.defeated) {
           // A victory is already rewarded; start the next encounter without waiting for input.
           const nextWorld = advanceWorldEncounter(latestWorldState.current, zoneCatalog);
           const nextEnemy = getCurrentEnemy(nextWorld, zoneCatalog, enemyCatalog);
@@ -551,6 +634,12 @@ export default function App() {
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
           <div className="xp-values"><span>{formatBigValue(earnedThisLevel)} XP</span><span>{formatBigValue(requiredThisLevel)} XP</span></div>
         </div>
+        {offlineRemainingMs > 0 && <div className="offline-banner">PROGRESSION HORS LIGNE · {Math.ceil(offlineRemainingMs / 60000)} MIN RESTANTES</div>}
+        {offlineRemainingMs === 0 && offlineReport && offlineReport.encountersDefeated > 0 && <div className="offline-report">
+          <strong>Depuis votre dernière session</strong>
+          <span>{offlineReport.encountersDefeated} combats · +{formatBigValue(offlineReport.experienceAwarded)} XP · +{formatBigValue(offlineReport.creditsAwarded)} crédits · {offlineReport.itemsAwarded} objets</span>
+          {offlineReport.haltedByDefeat && <small>La progression s'est arrêtée après la défaite du héros.</small>}
+        </div>}
       </section>
       {screen === "combat" ? (
         <section className="combat-card">
