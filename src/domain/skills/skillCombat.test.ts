@@ -3,6 +3,7 @@ import { bigValue, bigValueRatioToNumber } from "../combat/bigValue";
 import { createCombatState } from "../combat/combat";
 import { arcanistSkills } from "../../content/classes/arcanist";
 import { createSkillCombatState, ensureSkillCombatResources, advanceCombatWithSkills } from "./skillCombat";
+import { resolveSummonGroup, summonCatalog } from "../summons/summons";
 import type { SkillLoadoutEntry } from "./automaticSkill";
 import { bigValue as makeBigValue } from "../combat/bigValue";
 import type { ProcDefinition } from "../combat/events";
@@ -155,6 +156,69 @@ describe("automatic skill combat integration", () => {
     const uninterrupted = advanceCombatWithSkills(combat, createSkillCombatState(), 1100, [{ skillId: skill.id, priority: 0, enabled: true }], [skill]);
     expect(resumed.skills).toEqual(uninterrupted.skills);
     expect(resumed.combat).toEqual(uninterrupted.combat);
+  });
+
+  it("routes enemy attacks to aggro summons and applies per-unit defense", () => {
+    const skill = {
+      id: "call-guardian", classId: "arcanist", cooldownMs: 26000, resourceCost: bigValue(50),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-guardian" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(25) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const result = advanceCombatWithSkills(
+      combat, { ...createSkillCombatState(), criticalChance: 0 }, 1600,
+      [{ skillId: skill.id, priority: 0, enabled: true }], [skill]
+    );
+    expect(result.combat.playerHp).toEqual(bigValue(120));
+    expect(result.skills.summons?.[0]?.currentHealth).toEqual(bigValue(253));
+    expect(result.events.find(event => event.type === "enemy-hit")?.targetId).toBe("summon:astral-guardian:1");
+  });
+
+  it("does not redirect enemy attacks to non-guardian summons", () => {
+    const skill = {
+      id: "call-familiar", classId: "arcanist", cooldownMs: 18000, resourceCost: bigValue(40),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-familiar" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(25) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const result = advanceCombatWithSkills(
+      combat, { ...createSkillCombatState(), criticalChance: 0 }, 1600,
+      [{ skillId: skill.id, priority: 0, enabled: true }], [skill]
+    );
+    expect(result.combat.playerHp).toEqual(bigValue(95));
+    expect(result.skills.summons?.[0]?.count).toBe("1");
+    expect(result.events.find(event => event.type === "enemy-hit")?.targetId).toBe("hero");
+  });
+
+  it("loses one unit from an aggregated guard group before exposing the hero", () => {
+    const skill = {
+      id: "call-guardian", classId: "arcanist", cooldownMs: 26000, resourceCost: bigValue(50),
+      condition: { kind: "always" as const }, effect: { kind: "summon" as const, summonId: "astral-guardian" }
+    };
+    const combat = { ...createCombatState({ health: bigValue(10000), damage: bigValue(300) }), playerDamage: bigValue(0), nextAttackAtMs: 10000 };
+    const result = advanceCombatWithSkills(
+      combat, { ...createSkillCombatState(), criticalChance: 0 }, 1600,
+      [{ skillId: skill.id, priority: 0, enabled: true }], [skill], undefined, [], [],
+      { additionalCount: "1", countMultiplier: "1", healthMultiplier: bigValue(1), damageMultiplier: bigValue(1), defenseMultiplier: bigValue(1), attackSpeedMultiplier: 1 }
+    );
+    expect(result.combat.playerHp).toEqual(bigValue(120));
+    expect(result.skills.summons?.[0]?.count).toBe("1");
+    expect(result.skills.summons?.[0]?.currentHealth).toEqual(bigValue(260));
+    expect(result.skills.summons?.[0]?.aggregateHealth).toEqual(bigValue(260));
+    expect(result.skills.summons?.[0]?.aggregateDamagePerAttack).toEqual(bigValue(12));
+
+    const exposed = advanceCombatWithSkills(result.combat, result.skills, 3200, [], []);
+    expect(exposed.skills.summons).toHaveLength(0);
+    expect(exposed.skills.playerDefeated).toBe(true);
+    expect(exposed.combat.playerHp).toEqual(bigValue(0));
+  });
+
+  it("migrates schema 9 summon groups with default health and aggro values", () => {
+    const definition = summonCatalog.find(item => item.id === "astral-guardian")!;
+    const legacy = resolveSummonGroup(definition);
+    const legacyGroup = { ...legacy, currentHealth: undefined, aggroPriority: undefined } as unknown as typeof legacy;
+    const state = { ...createSkillCombatState(), summons: [legacyGroup] };
+    const restored = ensureSkillCombatResources(state, ["arcanist"]);
+    expect(restored.summons?.[0]?.currentHealth).toEqual(bigValue(260));
+    expect(restored.summons?.[0]?.aggroPriority).toBe(60);
   });
 
   it("spends the resource pool owned by the casting class", () => {

@@ -16,6 +16,7 @@ export interface SummonDefinition {
   description: string;
   baseCount: string;
   baseStats: SummonStats;
+  aggroPriority: number;
   durationMs?: number;
 }
 
@@ -34,7 +35,9 @@ export interface SummonGroup {
   classId: ClassId;
   count: string;
   statsPerUnit: SummonStats;
+  currentHealth: BigValue;
   aggregateHealth: BigValue;
+  aggroPriority: number;
   aggregateDamagePerAttack: BigValue;
   nextAttackAtMs: number;
   expiresAtMs?: number;
@@ -54,32 +57,32 @@ export const summonCatalog: readonly SummonDefinition[] = [
   {
     id: "astral-familiar", classId: "arcanist", specializationId: "summoning",
     name: "Familier astral", description: "Une entité astrale qui attaque en cadence avec son invocateur.",
-    baseCount: "1", baseStats: { health: bigValue(120), damage: bigValue(18), defense: bigValue(5), attacksPerSecond: 1.2 }, durationMs: 20000
+    baseCount: "1", baseStats: { health: bigValue(120), damage: bigValue(18), defense: bigValue(5), attacksPerSecond: 1.2 }, aggroPriority: 0, durationMs: 20000
   },
   {
     id: "astral-guardian", classId: "arcanist", specializationId: "summoning",
     name: "Gardien de constellation", description: "Un protecteur astral résistant qui frappe plus lentement.",
-    baseCount: "1", baseStats: { health: bigValue(260), damage: bigValue(12), defense: bigValue(18), attacksPerSecond: 0.7 }, durationMs: 30000
+    baseCount: "1", baseStats: { health: bigValue(260), damage: bigValue(12), defense: bigValue(18), attacksPerSecond: 0.7 }, aggroPriority: 60, durationMs: 30000
   },
   {
     id: "scout-drone", classId: "technomancer", specializationId: "drones",
     name: "Drone éclaireur", description: "Un drone rapide qui maintient une pression offensive constante.",
-    baseCount: "2", baseStats: { health: bigValue(75), damage: bigValue(14), defense: bigValue(3), attacksPerSecond: 1.6 }, durationMs: 25000
+    baseCount: "2", baseStats: { health: bigValue(75), damage: bigValue(14), defense: bigValue(3), attacksPerSecond: 1.6 }, aggroPriority: 0, durationMs: 25000
   },
   {
     id: "siege-turret", classId: "technomancer", specializationId: "artillery",
     name: "Tourelle de siège", description: "Une tourelle lourde qui concentre ses tirs.",
-    baseCount: "1", baseStats: { health: bigValue(180), damage: bigValue(55), defense: bigValue(10), attacksPerSecond: 0.45 }, durationMs: 30000
+    baseCount: "1", baseStats: { health: bigValue(180), damage: bigValue(55), defense: bigValue(10), attacksPerSecond: 0.45 }, aggroPriority: 0, durationMs: 30000
   },
   {
     id: "oath-sentinel", classId: "guardian", specializationId: "defense",
     name: "Sentinelle du serment", description: "Une sentinelle qui protège le groupe et riposte.",
-    baseCount: "1", baseStats: { health: bigValue(320), damage: bigValue(16), defense: bigValue(25), attacksPerSecond: 0.8 }, durationMs: 30000
+    baseCount: "1", baseStats: { health: bigValue(320), damage: bigValue(16), defense: bigValue(25), attacksPerSecond: 0.8 }, aggroPriority: 100, durationMs: 30000
   },
   {
     id: "war-echo", classId: "guardian", specializationId: "berserker",
     name: "Écho de guerre", description: "Un avatar agressif qui convertit la rage en dégâts.",
-    baseCount: "1", baseStats: { health: bigValue(150), damage: bigValue(42), defense: bigValue(8), attacksPerSecond: 1.1 }, durationMs: 18000
+    baseCount: "1", baseStats: { health: bigValue(150), damage: bigValue(42), defense: bigValue(8), attacksPerSecond: 1.1 }, aggroPriority: 25, durationMs: 18000
   }
 ];
 
@@ -102,6 +105,9 @@ function validateDefinition(definition: SummonDefinition): void {
   validateMultiplier(definition.baseStats.defense, "Summon defense", true);
   if (!Number.isFinite(definition.baseStats.attacksPerSecond) || definition.baseStats.attacksPerSecond <= 0) {
     throw new RangeError("Summon attacksPerSecond must be positive and finite");
+  }
+  if (!Number.isFinite(definition.aggroPriority) || definition.aggroPriority < 0) {
+    throw new RangeError("Summon aggroPriority must be finite and non-negative");
   }
   if (definition.durationMs !== undefined && (!Number.isFinite(definition.durationMs) || definition.durationMs <= 0)) {
     throw new RangeError("Summon duration must be positive and finite");
@@ -149,7 +155,9 @@ export function resolveSummonGroup(
     classId: definition.classId,
     count,
     statsPerUnit,
+    currentHealth: statsPerUnit.health,
     aggregateHealth: multiplyBigValues(statsPerUnit.health, bigValue(count)),
+    aggroPriority: definition.aggroPriority,
     aggregateDamagePerAttack: multiplyBigValues(statsPerUnit.damage, bigValue(count)),
     nextAttackAtMs,
     expiresAtMs
@@ -162,4 +170,21 @@ export function getSummonsForClasses(
 ): SummonDefinition[] {
   const active = new Set(classIds);
   return definitions.filter(definition => active.has(definition.classId));
+}
+
+
+/** Restores runtime fields added after save schema 9 without changing existing summon progress. */
+export function normalizeSummonGroups(groups: readonly SummonGroup[]): SummonGroup[] {
+  return groups.map(group => {
+    const definition = summonCatalog.find(item => item.id === group.definitionId && item.classId === group.classId);
+    if (!definition) throw new Error("Unknown saved summon definition: " + group.definitionId);
+    const currentHealth = group.currentHealth ?? group.statsPerUnit.health;
+    const aggroPriority = group.aggroPriority ?? definition.aggroPriority;
+    if (compareBigValues(currentHealth, BIG_ZERO) <= 0 ||
+        compareBigValues(currentHealth, group.statsPerUnit.health) > 0 ||
+        !Number.isFinite(aggroPriority) || aggroPriority < 0) {
+      throw new RangeError("Saved summon runtime state is invalid");
+    }
+    return { ...group, currentHealth, aggroPriority };
+  });
 }
