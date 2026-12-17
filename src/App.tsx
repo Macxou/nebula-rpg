@@ -149,24 +149,6 @@ function isSkillGameSaveState(value: unknown): value is SkillGameSaveState {
   if (!isPreviousGameSaveState(value)) return false;
   return isSkillCombatState((value as unknown as Record<string, unknown>).skillCombat);
 }
-function isWorldState(
-  value: unknown,
-  zones: typeof zoneCatalog,
-  enemies: typeof enemyCatalog
-): value is WorldState {
-  if (!isRecord(value) ||
-      typeof value.activeZoneId !== "string" ||
-      !Number.isSafeInteger(value.encounterIndex) ||
-      (value.encounterIndex as number) < 0 ||
-      !Array.isArray(value.unlockedZoneIds) ||
-      !value.unlockedZoneIds.every(id => typeof id === "string") ||
-      !value.unlockedZoneIds.includes(value.activeZoneId)) return false;
-  const activeZone = zones.find(zone => zone.id === value.activeZoneId);
-  if (!activeZone || (value.encounterIndex as number) >= activeZone.enemyIds.length) return false;
-  if (!value.unlockedZoneIds.every(id => zones.some(zone => zone.id === id))) return false;
-  const enemyId = activeZone.enemyIds[value.encounterIndex as number];
-  return enemies.some(enemy => enemy.id === enemyId);
-}
 function isGameSaveState(value: unknown): value is GameSaveState {
   if (!isSkillGameSaveState(value)) return false;
   return isWorldState((value as unknown as Record<string, unknown>).world, zoneCatalog, enemyCatalog);
