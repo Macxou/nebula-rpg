@@ -22,6 +22,7 @@ describe("Technomancer passive progression", () => {
     const combatModifiers = getBuildPassiveModifiers(character, character.activeBuildId, classPassiveCatalog);
 
     expect(summonModifiers.additionalCount).toBe("1");
+    expect(summonModifiers.countMultiplier).toBe("2");
     expect(summonModifiers.healthMultiplier).toEqual(bigValue(1.15));
     expect(summonModifiers.attackSpeedMultiplier).toBe(1.05);
     expect(combatModifiers.skillDamageMultiplier).toBeCloseTo(1.05);
