@@ -333,7 +333,7 @@ export default function App() {
       activeClassIds
     );
     latestCombat.current = nextCombat;
-    latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, character.unlockedClassIds);
+    latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, latestCharacter.current.unlockedClassIds);
     setCombat(nextCombat);
     setSkillCombat(latestSkillCombat.current);
     setScreen("combat");
