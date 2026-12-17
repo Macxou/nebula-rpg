@@ -5,13 +5,13 @@ import { isCombatEventState } from "./domain/combat/events";
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
-import { arcanistSkills, getArcanistSkillsForSpecialization } from "./content/classes/arcanist";
+import { classSkillCatalog, getSkillsForBuild } from "./content/classes/skills";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
-import { arcanistPassives } from "./content/classes/arcanistPassives";
+import { classPassiveCatalog } from "./content/classes/passives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
 import { summonCatalog } from "./domain/summons/summons";
@@ -192,7 +192,8 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
       (typeof value.enemyDamageReductionExpiresAtMs === "number" && Number.isFinite(value.enemyDamageReductionExpiresAtMs) && value.enemyDamageReductionExpiresAtMs >= 0)) &&
     (value.classResources === undefined || (isRecord(value.classResources) && Object.values(value.classResources).every(pool =>
       isRecord(pool) && isBigValue(pool.current) && isBigValue(pool.maximum) && isBigValue(pool.regenerationPerSecond) &&
-      pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0
+      pool.current.mantissa >= 0 && pool.maximum.mantissa > 0 && pool.regenerationPerSecond.mantissa >= 0 &&
+      (pool.gainOnDamage === undefined || isBigValue(pool.gainOnDamage) && pool.gainOnDamage.mantissa >= 0)
     ))) &&
     (value.nextSummonSequence === undefined || (typeof value.nextSummonSequence === "string" && /^[1-9]\d*$/.test(value.nextSummonSequence))) &&
     (value.summons === undefined || (Array.isArray(value.summons) && value.summons.every(group =>
@@ -200,10 +201,7 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
       typeof group.classId === "string" && classCatalog.some(item => item.id === group.classId) &&
       typeof group.count === "string" && /^[1-9]\d*$/.test(group.count) &&
       isRecord(group.statsPerUnit) && isBigValue(group.statsPerUnit.health) && isBigValue(group.statsPerUnit.damage) &&
-      isBigValue(group.statsPerUnit.defense) &&
-      (group.currentHealth === undefined || (isBigValue(group.currentHealth) && group.currentHealth.mantissa > 0)) &&
-      (group.aggroPriority === undefined || (typeof group.aggroPriority === "number" && Number.isFinite(group.aggroPriority) && group.aggroPriority >= 0)) &&
-      typeof group.statsPerUnit.attacksPerSecond === "number" &&
+      isBigValue(group.statsPerUnit.defense) && typeof group.statsPerUnit.attacksPerSecond === "number" &&
       Number.isFinite(group.statsPerUnit.attacksPerSecond) && group.statsPerUnit.attacksPerSecond > 0 &&
       isBigValue(group.aggregateHealth) && isBigValue(group.aggregateDamagePerAttack) &&
       typeof group.nextAttackAtMs === "number" && Number.isFinite(group.nextAttackAtMs) && group.nextAttackAtMs >= 0 &&
@@ -282,18 +280,23 @@ export default function App() {
     item => item.id === activeClassProgress?.activeSpecializationId
   );
   const activeSpecializationName = activeSpecialization?.name ?? "Sans spécialisation";
-  const activeArcanistSkills = getArcanistSkillsForSpecialization(activeClassProgress?.activeSpecializationId);
+  const activeClassSkills = getSkillsForBuild(character, character.activeBuildId);
   const passiveIdsForDisplay = activeBuild?.passiveIds ?? [];
-  const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, arcanistPassives);
-  const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, arcanistPassives);
+  const passivePointsAvailable = getAvailablePassivePoints(character, character.activeBuildId, classPassiveCatalog);
+  const passiveModifiers = getBuildPassiveModifiers(character, character.activeBuildId, classPassiveCatalog);
   const classModifierResult = getBuildClassModifiers(character, character.activeBuildId, classCatalog);
   latestCombatModifiers.current = combineCombatModifiers(
     classModifierResult.modifiers,
     passiveModifiers
   );
-  const defaultSkillSlots = activeClassIds.includes("arcanist")
-    ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
-    : [null, null, null, null, null, null];
+  const defaultSkillIds = activeClassIds
+    .map(classId => activeClassSkills.find(skill => skill.classId === classId)?.id)
+    .filter((id): id is string => id !== undefined);
+  for (const skill of activeClassSkills) {
+    if (defaultSkillIds.length >= 6) break;
+    if (!defaultSkillIds.includes(skill.id)) defaultSkillIds.push(skill.id);
+  }
+  const defaultSkillSlots = [...defaultSkillIds, ...Array(Math.max(0, 6 - defaultSkillIds.length)).fill(null)].slice(0, 6);
   const skillSlotsForDisplay = activeBuild?.skillLoadoutConfigured
     ? activeBuild.skillSlots
     : defaultSkillSlots;
@@ -325,7 +328,7 @@ export default function App() {
   function onSkillSlotChange(slotIndex: number, skillId: string | null) {
     const nextSlots = [...skillSlotsForDisplay];
     nextSlots[slotIndex] = skillId;
-    const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, arcanistSkills);
+    const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, classSkillCatalog);
     latestCharacter.current = nextCharacter;
     setCharacter(nextCharacter);
   }
@@ -334,7 +337,7 @@ export default function App() {
     const nextPassiveIds = selected
       ? [...passiveIdsForDisplay, passiveId]
       : passiveIdsForDisplay.filter(id => id !== passiveId);
-    const nextCharacter = setBuildPassives(character, character.activeBuildId, nextPassiveIds, arcanistPassives);
+    const nextCharacter = setBuildPassives(character, character.activeBuildId, nextPassiveIds, classPassiveCatalog);
     latestCharacter.current = nextCharacter;
     setCharacter(nextCharacter);
   }
@@ -486,7 +489,7 @@ export default function App() {
         latestInventory.current = envelope.state.inventory;
         latestLoot.current = envelope.state.loot;
         latestSkillCombat.current = envelope.state.skillCombat;
-      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state)) {
+      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state)) {
         const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
           ...envelope.state.character,
           level: levelForExperience(envelope.state.character.experience)
@@ -508,14 +511,14 @@ export default function App() {
       latestCharacter.current = specializationProgress;
       setCharacter(specializationProgress);
       const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
-        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state))
+        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state))
         ? envelope.state.world
         : createWorldState(zoneCatalog);
       const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
       latestWorldState.current = unlockedWorld;
       latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
       setWorldState(unlockedWorld);
-      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state)
+      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9) && isGameSaveState(envelope.state)
         ? envelope.state.pendingOfflineMs
         : 0;
       const elapsedSinceSaveMs = envelope ? Math.max(0, Date.now() - envelope.savedAt) : 0;
@@ -557,7 +560,7 @@ export default function App() {
           skillCombat: latestSkillCombat.current,
           world: latestWorldState.current,
           pendingOfflineMs: latestOfflineRemaining.current
-        }, 10);
+        }, 9);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -605,9 +608,9 @@ export default function App() {
               world: latestWorldState.current,
               loadout: latestSkillLoadout.current,
               combatModifiers: latestCombatModifiers.current,
-              skills: getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
-              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
-              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+              skills: getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
+              procDefinitions: getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
+              summonScaling: getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
             });
             latestCombat.current = offline.combat;
             latestSkillCombat.current = offline.skillCombat;
@@ -663,11 +666,11 @@ export default function App() {
             latestSkillCombat.current,
             elapsed,
             latestSkillLoadout.current,
-            getArcanistSkillsForSpecialization(latestCharacter.current.classProgress.arcanist.activeSpecializationId),
+            getSkillsForBuild(latestCharacter.current, latestCharacter.current.activeBuildId),
             latestCombatModifiers.current,
-            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives),
+            getBuildProcDefinitions(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog),
             latestEnemy.current.bossPhases ?? [],
-            getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, arcanistPassives)
+            getBuildSummonModifiers(latestCharacter.current, latestCharacter.current.activeBuildId, classPassiveCatalog)
           );
           latestCombat.current = result.combat;
           latestSkillCombat.current = result.skills;
@@ -750,7 +753,12 @@ export default function App() {
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
         <div className="orb"><span>✦</span></div>
-        <div className="resource"><span>{classResourceCatalog.find(item => item.classId === primaryClassId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource)} <small>/ {formatBigValue(skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(skillCombat.classResources?.[primaryClassId]?.current ?? skillCombat.resource, skillCombat.classResources?.[primaryClassId]?.maximum ?? skillCombat.maxResource) * 100) + "%" }} /></div></div>
+        <div className="resource-grid">{activeClassIds.map(classId => {
+          const pool = skillCombat.classResources?.[classId];
+          const current = pool?.current ?? (classId === primaryClassId ? skillCombat.resource : bigValue(0));
+          const maximum = pool?.maximum ?? (classId === primaryClassId ? skillCombat.maxResource : bigValue(100));
+          return <div className="resource" key={classId}><span>{classResourceCatalog.find(item => item.classId === classId)?.name ?? "RESSOURCE DE CLASSE"}</span><strong>{formatBigValue(current)} <small>/ {formatBigValue(maximum)}</small></strong><div className="meter"><i style={{ width: (bigValueRatioToNumber(current, maximum) * 100) + "%" }} /></div></div>;
+        })}</div>
         <div className="xp-progress">
           <div className="xp-heading"><span>EXPÉRIENCE</span><strong>+{formatBigValue(activeEnemy.experienceReward)} XP / VICTOIRE</strong></div>
           <div className="meter xp-meter"><i style={{ width: (experienceProgress.progress * 100) + "%" }} /></div>
@@ -772,7 +780,7 @@ export default function App() {
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong><small>{group.aggroPriority > 0 ? "GARDE · " : ""}{formatBigValue(group.currentHealth)} / {formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
+          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong><small>{formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
           {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
@@ -875,7 +883,7 @@ export default function App() {
                 </button>;
               })}
             </div>
-            <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; les classes en aperçu restent indisponibles tant que leur kit de compétences n'est pas finalisé.</p>
+            <p className="class-progression-note">Niveau et expérience partagés entre les classes. Le changement est gratuit ; chaque classe conserve ses spécialisations, ses compétences et sa ressource.</p>
             {classModifierResult.activeSynergies.length > 0 && <div className="class-synergy-list">
               <span className="eyebrow">SYNERGIES HYBRIDES ACTIVES</span>
               {classModifierResult.activeSynergies.map(synergy => <div className="class-synergy-card" key={synergy.id}>
@@ -884,28 +892,35 @@ export default function App() {
             </div>}
           </div>
           <div className="specialization-section">
-            <span className="eyebrow">SPÉCIALISATION ACTIVE</span>
-            <div className="specialization-list">
-              {activeClassDefinition?.specializations.map(specialization => {
-                const unlocked = activeClassProgress.unlockedSpecializationIds.includes(specialization.id);
-                const active = activeClassProgress.activeSpecializationId === specialization.id;
-                return <button key={specialization.id} className={`specialization-card ${active ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || active} onClick={() => onSelectSpecialization(primaryClassId, specialization.id)}>
-                  <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
-                  <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
-                </button>;
-              })}
-            </div>
+            <span className="eyebrow">SPÉCIALISATIONS DES CLASSES ACTIVES</span>
+            {activeClassIds.map(classId => {
+              const definition = classCatalog.find(item => item.id === classId);
+              const progress = character.classProgress[classId];
+              return <div className="class-specialization-group" key={classId}>
+                <strong>{definition?.name ?? classId}</strong>
+                <div className="specialization-list">
+                  {definition?.specializations.map(specialization => {
+                    const unlocked = progress?.unlockedSpecializationIds.includes(specialization.id) ?? false;
+                    const active = progress?.activeSpecializationId === specialization.id;
+                    return <button key={specialization.id} className={'specialization-card ' + (active ? 'active' : '') + (unlocked ? '' : ' locked')} disabled={!unlocked || active} onClick={() => onSelectSpecialization(classId, specialization.id)}>
+                      <span><strong>{specialization.name}</strong><small>{specialization.description}</small></span>
+                      <em>{active ? "ACTIVE" : unlocked ? "SÉLECTIONNER" : "NIVEAU " + specialization.unlockLevel}</em>
+                    </button>;
+                  })}
+                </div>
+              </div>;
+            })}
           </div>
           <div className="passive-section">
             <div className="passive-heading">
-              <div><span className="eyebrow">ARBRE DE TALENTS · ARCANISTE</span><strong>Passifs du build</strong></div>
+              <div><span className="eyebrow">ARBRES DE TALENTS DES CLASSES ACTIVES</span><strong>Passifs du build</strong></div>
               <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
             </div>
             <div className="passive-list">
-              {arcanistPassives.filter(passive => activeClassIds.includes(passive.classId)).map(passive => {
+              {classPassiveCatalog.filter(passive => activeClassIds.includes(passive.classId)).map(passive => {
                 const selected = passiveIdsForDisplay.includes(passive.id);
                 const prerequisitesMet = (passive.prerequisiteIds ?? []).every(id => passiveIdsForDisplay.includes(id));
-                const hasSelectedDependents = arcanistPassives.some(other =>
+                const hasSelectedDependents = classPassiveCatalog.some(other =>
                   passiveIdsForDisplay.includes(other.id) && (other.prerequisiteIds ?? []).includes(passive.id)
                 );
                 const disabled = selected ? hasSelectedDependents : !prerequisitesMet || passivePointsAvailable < passive.pointCost;
@@ -917,16 +932,16 @@ export default function App() {
               })}
             </div>
           </div>
-          <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; les coûts en énergie et les cooldowns restent actifs.</p>
+          <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; chaque classe dépense sa propre ressource et conserve ses cooldowns.</p>
           <div className="skill-slot-list">
             {skillSlotsForDisplay.map((skillId, index) => {
-              const selected = arcanistSkills.find(skill => skill.id === skillId);
+              const selected = classSkillCatalog.find(skill => skill.id === skillId);
               return <label className="skill-slot-row" key={index}>
                 <span className="skill-slot-index">PRIORITÉ {index + 1}</span>
                 <select className="skill-slot-select" value={skillId ?? ""} onChange={event => onSkillSlotChange(index, event.target.value || null)}>
                   <option value="">Emplacement vide</option>
-                  {skillId && !activeArcanistSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{arcanistSkills.find(skill => skill.id === skillId)?.name ?? skillId} · spécialisation inactive</option>}
-                  {activeArcanistSkills.filter(skill => activeClassIds.includes(skill.classId as "arcanist" | "technomancer" | "guardian")).map(skill => {
+                  {skillId && !activeClassSkills.some(skill => skill.id === skillId) && <option value={skillId} disabled>{classSkillCatalog.find(skill => skill.id === skillId)?.name ?? skillId} · classe ou spécialisation inactive</option>}
+                  {activeClassSkills.map(skill => {
                     const usedElsewhere = skillSlotsForDisplay.some((other, otherIndex) => otherIndex !== index && other === skill.id);
                     return <option key={skill.id} value={skill.id} disabled={usedElsewhere}>{skill.name ?? skill.id}</option>;
                   })}
