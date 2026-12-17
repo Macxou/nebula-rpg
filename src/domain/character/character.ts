@@ -1,10 +1,11 @@
 import { bigValue, addBigValues, type BigValue } from "../combat/bigValue";
 import { levelForExperience } from "../progression/experience";
 import { classCatalog, type ClassDefinition, type ClassId } from "../../content/classes/catalog";
+import type { SkillDefinition } from "../skills/automaticSkill";
 
 export interface ClassProgress { unlockedSpecializationIds: string[]; activeSpecializationId?: string; }
 export interface CharacterBuild {
-  id: string; name: string; classIds: ClassId[]; skillSlots: (string | null)[]; passiveIds: string[];
+  id: string; name: string; classIds: ClassId[]; skillSlots: (string | null)[]; skillLoadoutConfigured?: boolean; passiveIds: string[];
 }
 export interface CharacterState {
   level: number;
@@ -18,7 +19,7 @@ export interface CharacterState {
 export function createCharacterState(): CharacterState {
   const initialBuild: CharacterBuild = {
     id: "arcanist-default", name: "Arcaniste", classIds: ["arcanist"],
-    skillSlots: [null, null, null, null, null, null], passiveIds: []
+    skillSlots: [null, null, null, null, null, null], skillLoadoutConfigured: false, passiveIds: []
   };
   return {
     level: 1, experience: bigValue(0), unlockedClassIds: ["arcanist"],
@@ -64,10 +65,39 @@ export function createBuild(
   const temporary = {
     ...character,
     builds: { ...character.builds, [buildId]: {
-      id: buildId, name, classIds: [], skillSlots: [null, null, null, null, null, null], passiveIds: []
+      id: buildId, name, classIds: [], skillSlots: [null, null, null, null, null, null], skillLoadoutConfigured: false, passiveIds: []
     }}
   };
   return setBuildClasses(temporary, buildId, classIds, maxActiveClasses);
+}
+
+
+/** Replaces the six ordered skill slots of a build. Empty slots are valid and disable a skill. */
+export function setBuildSkillSlots(
+  character: CharacterState,
+  buildId: string,
+  skillIds: (string | null)[],
+  definitions: readonly SkillDefinition[]
+): CharacterState {
+  const build = character.builds[buildId];
+  if (!build) throw new Error("Unknown build: " + buildId);
+  if (skillIds.length !== 6) throw new RangeError("A build must contain exactly six skill slots");
+  const selected = skillIds.filter((id): id is string => id !== null);
+  if (new Set(selected).size !== selected.length) throw new Error("A skill cannot occupy multiple slots");
+  for (const skillId of selected) {
+    const definition = definitions.find(skill => skill.id === skillId);
+    if (!definition) throw new Error("Unknown skill: " + skillId);
+    if (!build.classIds.includes(definition.classId as ClassId)) {
+      throw new Error("Skill is incompatible with the active class build: " + skillId);
+    }
+  }
+  return {
+    ...character,
+    builds: {
+      ...character.builds,
+      [buildId]: { ...build, skillSlots: [...skillIds], skillLoadoutConfigured: true }
+    }
+  };
 }
 
 export function setActiveBuild(character: CharacterState, buildId: string): CharacterState {

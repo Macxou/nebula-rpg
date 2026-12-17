@@ -4,7 +4,7 @@ import { createCombatState, type CombatState } from "./domain/combat/combat";
 import { advanceCombatWithSkills, createSkillCombatState, type SkillCombatState } from "./domain/skills/skillCombat";
 import { arcanistSkills } from "./content/classes/arcanist";
 import { bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
-import { createCharacterState, type CharacterState } from "./domain/character/character";
+import { createCharacterState, setBuildSkillSlots, type CharacterState } from "./domain/character/character";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
@@ -157,7 +157,7 @@ function migrateLegacyCombat(combat: LegacyCombatState): CombatState {
 }
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
-type Screen = "combat" | "inventory" | "loot";
+type Screen = "combat" | "inventory" | "loot" | "skills";
 
 export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
@@ -179,16 +179,25 @@ export default function App() {
 
   const activeBuild = character.builds[character.activeBuildId];
   const activeClassIds = activeBuild?.classIds ?? ["arcanist"];
-  const configuredSkillIds = activeBuild?.skillSlots ?? [];
-  const selectedSkillIds = configuredSkillIds.some(Boolean)
-    ? configuredSkillIds
-    : activeClassIds.includes("arcanist")
-      ? ["astral-projectile", "astral-barrier", "unstable-nova"]
-      : [];
+  const defaultSkillSlots = activeClassIds.includes("arcanist")
+    ? ["astral-projectile", "astral-barrier", "unstable-nova", null, null, null]
+    : [null, null, null, null, null, null];
+  const skillSlotsForDisplay = activeBuild?.skillLoadoutConfigured
+    ? activeBuild.skillSlots
+    : defaultSkillSlots;
+  const selectedSkillIds = skillSlotsForDisplay;
   latestSkillLoadout.current = selectedSkillIds
     .map((skillId, priority) => skillId ? { skillId, priority, enabled: true } : null)
     .filter((entry): entry is { skillId: string; priority: number; enabled: boolean } => entry !== null);
   const equipmentBonuses = getEquipmentBonuses(inventory, equipmentCatalog);
+
+  function onSkillSlotChange(slotIndex: number, skillId: string | null) {
+    const nextSlots = [...skillSlotsForDisplay];
+    nextSlots[slotIndex] = skillId;
+    const nextCharacter = setBuildSkillSlots(character, character.activeBuildId, nextSlots, arcanistSkills);
+    latestCharacter.current = nextCharacter;
+    setCharacter(nextCharacter);
+  }
 
   function updateEquipment(nextInventory: EquipmentState) {
     const nextCombat = applyEquipmentStatsToCombat(latestCombat.current, nextInventory, activeClassIds);
@@ -488,7 +497,7 @@ export default function App() {
             })}
           </div>
         </section>
-      ) : (
+      ) : screen === "loot" ? (
         <section className="inventory-card">
           <div className="section-heading"><div><span className="eyebrow">RÉCOMPENSES DE COMBAT</span><h2>Butin récupéré</h2></div><span className="inventory-count">{loot.drops.length} OBJETS</span></div>
           <div className="inventory-stats">
@@ -507,10 +516,32 @@ export default function App() {
             })}
           </div>
         </section>
+      ) : (
+        <section className="inventory-card">
+          <div className="section-heading"><div><span className="eyebrow">CONFIGURATION AUTOMATIQUE</span><h2>Compétences</h2></div><span className="inventory-count">6 EMPLACEMENTS</span></div>
+          <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; les coûts en énergie et les cooldowns restent actifs.</p>
+          <div className="skill-slot-list">
+            {skillSlotsForDisplay.map((skillId, index) => {
+              const selected = arcanistSkills.find(skill => skill.id === skillId);
+              return <label className="skill-slot-row" key={index}>
+                <span className="skill-slot-index">PRIORITÉ {index + 1}</span>
+                <select className="skill-slot-select" value={skillId ?? ""} onChange={event => onSkillSlotChange(index, event.target.value || null)}>
+                  <option value="">Emplacement vide</option>
+                  {arcanistSkills.filter(skill => activeClassIds.includes(skill.classId as "arcanist" | "technomancer" | "guardian")).map(skill => {
+                    const usedElsewhere = skillSlotsForDisplay.some((other, otherIndex) => otherIndex !== index && other === skill.id);
+                    return <option key={skill.id} value={skill.id} disabled={usedElsewhere}>{skill.name ?? skill.id}</option>;
+                  })}
+                </select>
+                <span className="skill-slot-description">{selected ? selected.name ?? selected.id : "Aucune compétence active"}</span>
+              </label>;
+            })}
+          </div>
+        </section>
       )}
       <nav className="bottom-nav">
         <button className={screen === "combat" ? "selected" : ""} onClick={() => setScreen("combat")}><b>✧</b>Combat</button>
         <button className={screen === "inventory" ? "selected" : ""} onClick={() => setScreen("inventory")}><b>♙</b>Héros</button>
+        <button className={screen === "skills" ? "selected" : ""} onClick={() => setScreen("skills")}><b>✧</b>Compétences</button>
         <button className={screen === "loot" ? "selected" : ""} onClick={() => setScreen("loot")}><b>◈</b>Butin</button><button disabled><b>⌘</b>Monde</button>
       </nav>
     </main>

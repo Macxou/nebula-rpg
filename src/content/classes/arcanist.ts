@@ -5,6 +5,7 @@ import type { SkillDefinition } from "../../domain/skills/automaticSkill";
 export const arcanistSkills: SkillDefinition[] = [
   {
     id: "astral-projectile",
+    name: "Projectile astral",
     classId: "arcanist",
     cooldownMs: 3000,
     resourceCost: bigValue(15),
@@ -13,6 +14,7 @@ export const arcanistSkills: SkillDefinition[] = [
   },
   {
     id: "astral-barrier",
+    name: "Barrière astrale",
     classId: "arcanist",
     cooldownMs: 12000,
     resourceCost: bigValue(25),
@@ -21,6 +23,7 @@ export const arcanistSkills: SkillDefinition[] = [
   },
   {
     id: "unstable-nova",
+    name: "Nova instable",
     classId: "arcanist",
     cooldownMs: 8000,
     resourceCost: bigValue(35),
