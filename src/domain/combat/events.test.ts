@@ -35,6 +35,7 @@ describe("combat event queue", () => {
     state = processNextCombatEvent(state, procs).state;
     expect(state.queue[0]?.kind).toBe("kill");
     state = processNextCombatEvent(state, procs).state;
+    state = processNextCombatEvent(state, procs).state;
     expect(state.targets.other?.hp.mantissa).toBeCloseTo(7.6);
     expect(state.targets.other?.hp.exponent).toBe(1);
   });
