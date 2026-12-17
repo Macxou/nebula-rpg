@@ -17,7 +17,7 @@ import { grantCombatExperienceRewards } from "./domain/progression/combatRewards
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
 import { starterLootTable } from "./content/items/catalog";
 import {
-  EQUIPMENT_SLOTS, equipItem, getEquipmentBonuses, unequipItem,
+  equipItem, getEquipmentBonuses, unequipItem,
   type EquipmentSlot, type EquipmentState
 } from "./domain/equipment/equipment";
 import { createStarterEquipmentState, equipmentCatalog } from "./content/items/catalog";
@@ -668,6 +668,19 @@ export default function App() {
   const experienceProgress = getExperienceProgress(character.experience);
   const earnedThisLevel = subtractBigValues(character.experience, experienceProgress.currentLevelExperience);
   const requiredThisLevel = subtractBigValues(experienceProgress.nextLevelExperience, experienceProgress.currentLevelExperience);
+  const renderEquipmentSlot = (slot: EquipmentSlot) => {
+    const instanceId = inventory.equippedBySlot[slot];
+    const owned = inventory.items.find(item => item.instanceId === instanceId);
+    const definition = owned ? equipmentCatalog.find(item => item.id === owned.definitionId) : undefined;
+    return (
+      <div className={`equipment-slot hero-slot ${slot}`} key={slot}>
+        <span className="slot-name">{slot.toUpperCase()}</span>
+        <span className={`item-name ${definition?.rarity ?? "empty"}`}>{definition?.name ?? "Emplacement vide"}</span>
+        {instanceId && <button className="small-action" onClick={() => onUnequip(slot)}>Retirer</button>}
+      </div>
+    );
+  };
+
   const saveLabel: Record<SaveStatus, string> = {
     loading: "CHARGEMENT",
     saving: "SAUVEGARDE…",
@@ -712,17 +725,40 @@ export default function App() {
       ) : screen === "inventory" ? (
         <section className="inventory-card">
           <div className="section-heading"><div><span className="eyebrow">ÉQUIPEMENT DU HÉROS</span><h2>Arsenal astral</h2></div><span className="inventory-count">{inventory.items.length} OBJETS</span></div>
-          <div className="equipment-slots">
-            {EQUIPMENT_SLOTS.map(slot => {
-              const instanceId = inventory.equippedBySlot[slot];
-              const owned = inventory.items.find(item => item.instanceId === instanceId);
-              const definition = owned ? equipmentCatalog.find(item => item.id === owned.definitionId) : undefined;
-              return <div className="equipment-slot" key={slot}>
-                <span className="slot-name">{slot.toUpperCase()}</span>
-                <span className={`item-name ${definition?.rarity ?? "empty"}`}>{definition?.name ?? "Emplacement vide"}</span>
-                {instanceId && <button className="small-action" onClick={() => onUnequip(slot)}>Retirer</button>}
-              </div>;
-            })}
+          <div className="hero-equipment-layout">
+            <div className="hero-slot-column">
+              {(["weapon", "head", "hands", "ring"] as EquipmentSlot[]).map(renderEquipmentSlot)}
+            </div>
+            <div className="hero-avatar">
+              <svg viewBox="0 0 220 300" role="img" aria-label="Silhouette astrale du héros">
+                <defs>
+                  <radialGradient id="hero-aura"><stop offset="0" stopColor="#9b78ed" stopOpacity=".55"/><stop offset="1" stopColor="#30234f" stopOpacity="0"/></radialGradient>
+                  <linearGradient id="hero-robe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7b63bd"/><stop offset=".52" stopColor="#292541"/><stop offset="1" stopColor="#11182c"/></linearGradient>
+                  <linearGradient id="hero-cyan" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8af2f0"/><stop offset="1" stopColor="#4385a8"/></linearGradient>
+                </defs>
+                <circle cx="110" cy="142" r="118" fill="url(#hero-aura)"/>
+                <ellipse cx="110" cy="282" rx="56" ry="9" fill="#080b18" opacity=".8"/>
+                <path d="M54 270 L69 179 L82 132 L138 132 L151 179 L166 270 L137 277 L124 212 L96 212 L83 277 Z" fill="url(#hero-robe)" stroke="#8f78ce" strokeWidth="2"/>
+                <path d="M82 134 L110 119 L138 134 L151 176 L129 188 L110 169 L91 188 L69 176 Z" fill="#383253" stroke="url(#hero-cyan)" strokeWidth="2"/>
+                <path d="M83 135 L60 151 L42 214 L57 221 L88 174 M137 135 L160 151 L178 214 L163 221 L132 174" fill="#292641" stroke="#7665ad" strokeWidth="5" strokeLinejoin="round"/>
+                <path d="M88 57 Q110 24 132 57 L139 98 Q132 127 110 133 Q88 127 81 98 Z" fill="#b9a2c9" stroke="#d7c9ed" strokeWidth="2"/>
+                <path d="M73 80 Q73 35 110 20 Q147 35 147 80 L135 72 L127 53 L110 44 L93 53 L85 72 Z" fill="#24213b" stroke="#8f78ce" strokeWidth="3"/>
+                <path d="M73 79 L61 116 L86 106 L93 67 M147 79 L159 116 L134 106 L127 67" fill="#332b53" stroke="#9e8bd4" strokeWidth="2"/>
+                <path d="M98 91 Q110 97 122 91" fill="none" stroke="#4b4268" strokeWidth="2"/>
+                <path d="M110 143 L121 159 L110 177 L99 159 Z" fill="#9d7bea" stroke="#a9f3f0" strokeWidth="2"/>
+                <path d="M110 177 L110 253" stroke="#6bd8df" strokeWidth="2" opacity=".8"/>
+                <path d="M84 190 L70 257 M136 190 L150 257" stroke="#a08bd7" strokeWidth="2" opacity=".7"/>
+                <path d="M80 270 L105 270 L100 284 L69 284 Z M115 270 L140 270 L151 284 L120 284 Z" fill="#171c30" stroke="#6a5a9e" strokeWidth="2"/>
+                <path d="M41 204 L29 269" stroke="url(#hero-cyan)" strokeWidth="4" strokeLinecap="round"/>
+                <path d="M29 269 L22 280 M29 269 L36 280" stroke="#9d7bea" strokeWidth="3" strokeLinecap="round"/>
+                <circle cx="29" cy="196" r="8" fill="#70dfe4" stroke="#b8ffff" strokeWidth="2"/>
+                <circle cx="171" cy="64" r="3" fill="#8de9e9"/><circle cx="49" cy="92" r="2" fill="#b69aff"/><circle cx="171" cy="174" r="2" fill="#b69aff"/>
+              </svg>
+              <span className="hero-avatar-caption">ÉCLAT ASTRAL</span>
+            </div>
+            <div className="hero-slot-column">
+              {(["chest", "legs", "feet", "amulet"] as EquipmentSlot[]).map(renderEquipmentSlot)}
+            </div>
           </div>
           <div className="inventory-stats">
             <span><small>ATTAQUE</small><strong>+{formatBigValue(equipmentBonuses.attackDamage)}</strong></span>
