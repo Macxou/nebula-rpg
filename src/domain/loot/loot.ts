@@ -1,5 +1,5 @@
 import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "../combat/bigValue";
-import { addOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type RolledItemAffix } from "../equipment/equipment";
+import { addOwnedItem, countAffixValueToIntegerString, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type RolledItemAffix } from "../equipment/equipment";
 
 export interface LootDrop {
   instanceId: string;
@@ -38,6 +38,28 @@ function seededUnit(seed: number): number {
   value ^= value << 5;
   return (value >>> 0) / 0x100000000;
 }
+function seededBigIntInclusive(seed: number, minimum: bigint, maximum: bigint): bigint {
+  if (minimum < 0n || maximum < minimum) throw new RangeError("Invalid integer affix range");
+  const range = maximum - minimum + 1n;
+  if (range === 1n) return minimum;
+  const bitLength = range.toString(2).length;
+  const mask = (1n << BigInt(bitLength)) - 1n;
+  const chunkCount = Math.ceil(bitLength / 32);
+  for (let attempt = 0; ; attempt += 1) {
+    let state = (seed ^ Math.imul(attempt + 1, 0x9e3779b9)) >>> 0;
+    let candidate = 0n;
+    for (let chunk = 0; chunk < chunkCount; chunk += 1) {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      state >>>= 0;
+      candidate = (candidate << 32n) | BigInt(state);
+    }
+    candidate &= mask;
+    if (candidate < range) return minimum + candidate;
+  }
+}
+
 const AFFIX_COUNT_BY_RARITY = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
 
 export function affixCountForRarity(rarity: EquipmentDefinition["rarity"]): number {
@@ -58,18 +80,18 @@ export function rollItemAffixes(seed: number, rarity: EquipmentDefinition["rarit
     const [selected] = pool.splice(selectedIndex, 1);
     const unit = seededUnit((seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0);
     let amount: BigValue;
+    let exactIntegerValue: string | undefined;
     if (selected.stat === "summonAdditionalCount" || selected.stat === "summonCountMultiplier") {
-      const min = selected.minValue.mantissa * Math.pow(10, selected.minValue.exponent);
-      const max = selected.maxValue.mantissa * Math.pow(10, selected.maxValue.exponent);
-      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min) {
-        throw new RangeError("Count affix ranges must contain safe integer values: " + selected.id);
-      }
-      amount = bigValue(min + Math.floor(unit * (max - min + 1)));
+      const allowZero = selected.stat === "summonAdditionalCount";
+      const min = BigInt(countAffixValueToIntegerString(selected.minValue, selected.id + " minimum", allowZero));
+      const max = BigInt(countAffixValueToIntegerString(selected.maxValue, selected.id + " maximum", allowZero));
+      exactIntegerValue = seededBigIntInclusive((seed ^ Math.imul(index + 1, 0xc2b2ae35)) >>> 0, min, max).toString();
+      amount = bigValue(exactIntegerValue);
     } else {
       const range = subtractBigValues(selected.maxValue, selected.minValue);
       amount = addBigValues(selected.minValue, multiplyBigValues(range, bigValue(unit)));
     }
-    result.push({ id: selected.id, name: selected.name, stat: selected.stat, value: amount });
+    result.push({ id: selected.id, name: selected.name, stat: selected.stat, value: amount, exactIntegerValue });
   }
   return result;
 }
