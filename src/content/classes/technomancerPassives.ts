@@ -2,59 +2,10 @@ import type { PassiveDefinition } from "../../domain/character/passives";
 import { bigValue } from "../../domain/combat/bigValue";
 
 export const technomancerPassives: PassiveDefinition[] = [
-  {
-    id: "drone-network",
-    classId: "technomancer",
-    name: "Réseau de drones",
-    description: "Double le nombre de drones. +15 % de dégâts, +10 % de PV et de défense, +15 % de cadence.",
-    pointCost: 1,
-    modifiers: {},
-    summonModifiers: {
-      countMultiplier: "2",
-      healthMultiplier: bigValue(1.1),
-      damageMultiplier: bigValue(1.15),
-      defenseMultiplier: bigValue(1.1),
-      attackSpeedMultiplier: 1.15
-    }
-  },
-  {
-    id: "automated-factory",
-    classId: "technomancer",
-    name: "Usine automatisée",
-    description: "Ajoute une unité à chaque groupe et renforce ses dégâts et sa durabilité.",
-    pointCost: 1,
-    prerequisiteIds: ["drone-network"],
-    modifiers: {},
-    summonModifiers: {
-      additionalCount: "1",
-      healthMultiplier: bigValue(1.2),
-      damageMultiplier: bigValue(1.2),
-      defenseMultiplier: bigValue(1.15),
-      attackSpeedMultiplier: 1.05
-    }
-  },
-  {
-    id: "precision-targeting",
-    classId: "technomancer",
-    name: "Ciblage prédictif",
-    description: "+12 % aux dégâts des compétences technologiques et -5 % à leurs temps de recharge.",
-    pointCost: 1,
-    modifiers: { skillDamageMultiplier: 1.12, cooldownMultiplier: 0.95 }
-  },
-  {
-    id: "capacitor-cycle",
-    classId: "technomancer",
-    name: "Cycle de condensateurs",
-    description: "+20 % de régénération de charge technologique.",
-    pointCost: 1,
-    modifiers: { resourceRegenerationMultiplier: 1.2 }
-  },
-  {
-    id: "reactive-plating",
-    classId: "technomancer",
-    name: "Blindage réactif",
-    description: "+15 % d'efficacité aux boucliers et -5 % aux dégâts ennemis.",
-    pointCost: 1,
-    modifiers: { shieldStrengthMultiplier: 1.15, enemyDamageMultiplier: 0.95 }
-  }
+  { id: "drone-overclock", classId: "technomancer", name: "Surcadence des drones", description: "+5 % aux dégâts des compétences et à la cadence des invocations.", pointCost: 1, modifiers: { skillDamageMultiplier: 1.05 }, summonModifiers: { attackSpeedMultiplier: 1.05 } },
+  { id: "modular-hulls", classId: "technomancer", name: "Châssis modulaires", description: "+15 % aux PV des invocations mécaniques.", pointCost: 1, prerequisiteIds: ["drone-overclock"], modifiers: {}, summonModifiers: { healthMultiplier: bigValue(1.15) } },
+  { id: "swarm-control", classId: "technomancer", name: "Contrôle d'essaim", description: "Ajoute une unité à chaque groupe d'invocations.", pointCost: 1, prerequisiteIds: ["modular-hulls"], modifiers: {}, summonModifiers: { additionalCount: "1" } },
+  { id: "nanite-recycling", classId: "technomancer", name: "Recyclage nanite", description: "+10 % de régénération de charge technologique.", pointCost: 1, modifiers: { resourceRegenerationMultiplier: 1.1 } },
+  { id: "artillery-guidance", classId: "technomancer", name: "Guidage balistique", description: "+10 % aux dégâts des compétences d'artillerie.", pointCost: 1, prerequisiteIds: ["nanite-recycling"], modifiers: { skillDamageMultiplier: 1.1 } },
+  { id: "autonomous-targeting", classId: "technomancer", name: "Ciblage autonome", description: "+12 % aux dégâts des invocations.", pointCost: 1, prerequisiteIds: ["artillery-guidance"], modifiers: {}, summonModifiers: { damageMultiplier: bigValue(1.12) } }
 ];
