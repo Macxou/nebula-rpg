@@ -14,7 +14,7 @@ import { DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type CombatSpecializationModif
 import type { WorldState } from "../../domain/world/world";
 import { advanceWorldEncounter, getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import { applyEquipmentStatsToCombat } from "../equipment/applyEquipmentStatsToCombat";
-import { getArcanistSkillsForSpecialization } from "../../content/classes/arcanist";
+import { getSkillsForBuild } from "../../content/classes/classSkills";
 import { enemyCatalog, zoneCatalog } from "../../content/world/zones";
 import { affixCatalog, equipmentCatalog, lootTableCatalog } from "../../content/items/catalog";
 
@@ -100,7 +100,7 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
       skillCombat,
       remainingMs,
       input.loadout,
-      input.skills ?? getArcanistSkillsForSpecialization(character.classProgress.arcanist.activeSpecializationId),
+      input.skills ?? getSkillsForBuild(character, character.activeBuildId),
       input.combatModifiers ?? DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS,
       input.procDefinitions ?? [],
       activeEnemy.bossPhases ?? [],
