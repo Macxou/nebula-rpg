@@ -4,6 +4,7 @@ import { createCharacterState, grantSharedExperience, unlockClass, setBuildClass
 import {
   getAvailablePassivePoints,
   getBuildPassiveModifiers,
+  getBuildProcDefinitions,
   setBuildPassives,
   combineCombatModifiers,
   type PassiveDefinition
