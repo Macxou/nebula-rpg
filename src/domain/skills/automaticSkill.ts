@@ -31,6 +31,7 @@ export interface SkillLoadoutEntry {
 export interface AutomaticSkillState {
   nowMs: number;
   resource: BigValue;
+  resourceByClass?: Record<string, BigValue>;
   nextReadyAtBySkill: Record<string, number>;
 }
 
@@ -99,7 +100,10 @@ export function chooseAutomaticSkill(
     const readyAt = state.nextReadyAtBySkill[skill.id] ?? 0;
     if (!Number.isFinite(readyAt) || readyAt < 0) throw new RangeError("Skill ready timestamp must be non-negative and finite");
     if (state.nowMs < readyAt) continue;
-    if (compareBigValues(state.resource, skill.resourceCost) < 0) continue;
+    const classResource = state.resourceByClass?.[skill.classId];
+    if (state.resourceByClass && !classResource) continue;
+    const availableResource = classResource ?? state.resource;
+    if (compareBigValues(availableResource, skill.resourceCost) < 0) continue;
     if (!conditionMatches(skill.condition, context)) continue;
 
     const nextReadyAt = state.nowMs + skill.cooldownMs;
@@ -108,7 +112,8 @@ export function chooseAutomaticSkill(
       skill,
       state: {
         ...state,
-        resource: subtractBigValues(state.resource, skill.resourceCost),
+        resource: classResource ? state.resource : subtractBigValues(state.resource, skill.resourceCost),
+        resourceByClass: classResource ? { ...state.resourceByClass, [skill.classId]: subtractBigValues(classResource, skill.resourceCost) } : state.resourceByClass,
         nextReadyAtBySkill: {
           ...state.nextReadyAtBySkill,
           [skill.id]: nextReadyAt
