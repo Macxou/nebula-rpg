@@ -16,9 +16,10 @@ export interface CombatState {
 
 export interface CombatEvent {
   id: number;
-  type: "player-hit" | "enemy-defeated";
+  type: "player-hit" | "enemy-defeated" | "enemy-hit" | "player-defeated" | "skill-cast";
   damage: BigValue;
   atMs: number;
+  skillId?: string;
 }
 
 export function createCombatState(): CombatState {

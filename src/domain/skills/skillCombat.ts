@@ -18,6 +18,7 @@ export interface SkillCombatState {
   eventSequence: number;
   enemyAttackCount: number;
   skillCastCount: number;
+  started: boolean;
 }
 
 export function createSkillCombatState(): SkillCombatState {
@@ -33,7 +34,8 @@ export function createSkillCombatState(): SkillCombatState {
     playerDefeated: false,
     eventSequence: 1,
     enemyAttackCount: 0,
-    skillCastCount: 0
+    skillCastCount: 0,
+    started: false
   };
 }
 
@@ -142,7 +144,10 @@ export function advanceCombatWithSkills(
     }
   };
 
-  attemptSkill();
+  if (!skills.started) {
+    skills = { ...skills, started: true };
+    attemptSkill();
+  }
 
   while (!combat.defeated && !skills.playerDefeated && combat.elapsedMs < targetElapsedMs) {
     const playerAttackAt = Math.max(combat.elapsedMs, combat.nextAttackAtMs);
