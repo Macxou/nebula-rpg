@@ -5,7 +5,7 @@ import type { ClassId } from "../../content/classes/catalog";
 import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
 
 export const EQUIPMENT_SLOTS = [
-  "weapon", "head", "chest", "hands", "legs", "feet", "amulet", "ring"
+  "weapon", "offhand", "head", "chest", "hands", "legs", "feet", "amulet", "ring", "ring2", "artifact", "relic"
 ] as const;
 export type EquipmentSlot = typeof EQUIPMENT_SLOTS[number];
 export type EquipmentStat =

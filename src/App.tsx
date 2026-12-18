@@ -31,8 +31,8 @@ import { isPortableSaveEnvelope, type GameSaveState, type PortableSaveEnvelope }
 import { restoreGameSave } from "./application/persistence/restoreGameSave";
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
-  weapon: "Arme", head: "Tête", chest: "Torse", hands: "Mains",
-  legs: "Jambes", feet: "Pieds", amulet: "Amulette", ring: "Anneau"
+  weapon: "Arme", offhand: "Main secondaire", head: "Tête", chest: "Torse", hands: "Mains",
+  legs: "Jambes", feet: "Pieds", amulet: "Amulette", ring: "Anneau I", ring2: "Anneau II", artifact: "Artefact", relic: "Relique"
 };
 const RARITY_LABELS: Record<ItemRarity, string> = {
   common: "COMMUN", uncommon: "INHABITUEL", rare: "RARE", epic: "ÉPIQUE", legendary: "LÉGENDAIRE"
@@ -692,7 +692,7 @@ export default function App() {
           <div className="section-heading"><div><span className="eyebrow">ÉQUIPEMENT DU HÉROS</span><h2>Arsenal astral</h2></div><span className="inventory-count">{inventory.items.length} OBJETS</span></div>
           <div className="hero-equipment-layout">
             <div className="hero-slot-column">
-              {(["weapon", "head", "hands", "ring"] as EquipmentSlot[]).map(renderEquipmentSlot)}
+              {(["weapon", "offhand", "head", "hands", "ring", "ring2"] as EquipmentSlot[]).map(renderEquipmentSlot)}
             </div>
             <div className="hero-avatar">
               <svg viewBox="0 0 220 300" role="img" aria-label="Silhouette astrale du héros">
@@ -722,7 +722,7 @@ export default function App() {
               <span className="hero-avatar-caption">ÉCLAT ASTRAL</span>
             </div>
             <div className="hero-slot-column">
-              {(["chest", "legs", "feet", "amulet"] as EquipmentSlot[]).map(renderEquipmentSlot)}
+              {(["chest", "legs", "feet", "amulet", "artifact", "relic"] as EquipmentSlot[]).map(renderEquipmentSlot)}
             </div>
           </div>
           <div className="inventory-stats">
