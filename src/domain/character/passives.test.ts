@@ -11,6 +11,7 @@ import {
   type PassiveDefinition
 } from "./passives";
 import { DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS } from "../skills/skillCombat";
+import { classPassiveCatalog } from "../../content/classes/classPassives";
 
 const passives: PassiveDefinition[] = [
   { id: "focus", classId: "arcanist", name: "Focus", description: "", pointCost: 1, modifiers: { skillDamageMultiplier: 1.1 } },
@@ -19,6 +20,12 @@ const passives: PassiveDefinition[] = [
 ];
 
 describe("build passive points and modifiers", () => {
+  it("organizes every class passive into a supported talent branch", () => {
+    const branches = new Set(["offense", "defense", "resource", "summoning"]);
+    expect(classPassiveCatalog.length).toBeGreaterThan(0);
+    expect(classPassiveCatalog.every(passive => passive.branchId && branches.has(passive.branchId))).toBe(true);
+  });
+
   it("grants one passive point per level after level one", () => {
     const character = grantSharedExperience(createCharacterState(), bigValue(300));
     expect(character.level).toBe(3);

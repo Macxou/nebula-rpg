@@ -8,8 +8,11 @@ import {
   type CombatSpecializationModifiers
 } from "../skills/skillCombat";
 
+export type PassiveBranchId = "offense" | "defense" | "resource" | "summoning";
+
 export interface PassiveDefinition {
   id: string;
+  branchId?: PassiveBranchId;
   classId: ClassId;
   name: string;
   description: string;

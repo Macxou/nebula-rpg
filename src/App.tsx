@@ -1181,21 +1181,35 @@ export default function App() {
               <div><span className="eyebrow">ARBRES DE TALENTS DES CLASSES ACTIVES</span><strong>Passifs du build</strong></div>
               <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
             </div>
-            <div className="passive-list">
-              {classPassiveCatalog.filter(passive => activeClassIds.includes(passive.classId)).map(passive => {
-                const selected = passiveIdsForDisplay.includes(passive.id);
-                const prerequisitesMet = (passive.prerequisiteIds ?? []).every(id => passiveIdsForDisplay.includes(id));
-                const hasSelectedDependents = classPassiveCatalog.some(other =>
-                  passiveIdsForDisplay.includes(other.id) && (other.prerequisiteIds ?? []).includes(passive.id)
-                );
-                const disabled = selected ? hasSelectedDependents : !prerequisitesMet || passivePointsAvailable < passive.pointCost;
-                return <button key={passive.id} className={`passive-card ${selected ? "active" : ""} ${disabled ? "locked" : ""}`}
-                  disabled={disabled} onClick={() => onPassiveToggle(passive.id, !selected)}>
-                  <span><strong>{passive.name}</strong><small>{passive.description}</small></span>
-                  <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : passive.pointCost + " POINT"}</em>
-                </button>;
-              })}
-            </div>
+            {([
+              { id: "offense", label: "Dégâts et maîtrise" },
+              { id: "defense", label: "Protection et contrôle" },
+              { id: "resource", label: "Ressources" },
+              { id: "summoning", label: "Invocations" }
+            ] as const).map(branch => {
+              const branchPassives = classPassiveCatalog.filter(passive =>
+                activeClassIds.includes(passive.classId) && passive.branchId === branch.id
+              );
+              if (branchPassives.length === 0) return null;
+              return <div className="passive-branch" key={branch.id}>
+                <div className="passive-branch-heading"><strong>{branch.label}</strong><small>{branchPassives.length} TALENT(S)</small></div>
+                <div className="passive-list">
+                  {branchPassives.map(passive => {
+                    const selected = passiveIdsForDisplay.includes(passive.id);
+                    const prerequisitesMet = (passive.prerequisiteIds ?? []).every(id => passiveIdsForDisplay.includes(id));
+                    const hasSelectedDependents = classPassiveCatalog.some(other =>
+                      passiveIdsForDisplay.includes(other.id) && (other.prerequisiteIds ?? []).includes(passive.id)
+                    );
+                    const disabled = selected ? hasSelectedDependents : !prerequisitesMet || passivePointsAvailable < passive.pointCost;
+                    return <button key={passive.id} className={`passive-card ${selected ? "active" : ""} ${disabled ? "locked" : ""}`}
+                      disabled={disabled} onClick={() => onPassiveToggle(passive.id, !selected)}>
+                      <span><strong>{passive.name}</strong><small>{passive.description}</small></span>
+                      <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : passive.pointCost + " POINT"}</em>
+                    </button>;
+                  })}
+                </div>
+              </div>;
+            })}
           </div>
           <p className="skill-config-intro">Les compétences sont évaluées automatiquement pendant le combat. L'ordre des emplacements définit leur priorité ; chaque classe dépense sa propre ressource et conserve ses cooldowns.</p>
           <div className="skill-slot-list">
