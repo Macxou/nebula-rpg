@@ -1,5 +1,6 @@
 import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "../combat/bigValue";
-import { addOwnedItem, countAffixValueToIntegerString, removeOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type ItemRarity, type RolledItemAffix } from "../equipment/equipment";
+import { addOwnedItem, countAffixValueToIntegerString, equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type ItemRarity, type RolledItemAffix } from "../equipment/equipment";
+import type { ClassId } from "../../content/classes/catalog";
 
 export interface LootDrop {
   instanceId: string;
@@ -24,6 +25,8 @@ export interface LootState {
   autoRecycleEnabled?: boolean;
   autoRecycleCommon?: boolean;
   autoRecycleUncommon?: boolean;
+  autoDismantleInferiorEnabled?: boolean;
+  dismantleRarities?: ItemRarity[];
   recycledItems?: RecycledLootItem[];
 }
 export interface LootTableEntry {
@@ -52,9 +55,47 @@ export function createLootState(): LootState {
   return {
     credits: bigValue(0), drops: [], nextDropSequence: 1,
     autoRecycleEnabled: false, autoRecycleCommon: false, autoRecycleUncommon: false,
+    autoDismantleInferiorEnabled: false, dismantleRarities: ["common", "uncommon", "rare", "epic", "legendary"],
     recycledItems: []
   };
 }
+export type EquipmentComparison = "inferior" | "superior" | "equivalent" | "mixed" | "uncomparable";
+
+/** Compares a candidate against the currently equipped item in its slot, including summon modifiers and affixes. */
+export function compareOwnedEquipment(
+  instanceId: string,
+  inventory: EquipmentState,
+  catalog: readonly EquipmentDefinition[],
+  activeClassIds: readonly ClassId[]
+): EquipmentComparison {
+  const owned = inventory.items.find(item => item.instanceId === instanceId);
+  if (!owned) return "uncomparable";
+  const definition = catalog.find(item => item.id === owned.definitionId);
+  if (!definition || (definition.classRestrictions?.length && !definition.classRestrictions.some(id => activeClassIds.includes(id)))) return "uncomparable";
+  const currentId = inventory.equippedBySlot[definition.slot];
+  if (!currentId || currentId === instanceId) return "uncomparable";
+  const candidateInventory = { ...inventory, equippedBySlot: { ...inventory.equippedBySlot, [definition.slot]: instanceId } };
+  const before = getEquipmentBonuses(inventory, catalog, activeClassIds);
+  const after = getEquipmentBonuses(candidateInventory, catalog, activeClassIds);
+  const beforeSummons = getEquipmentSummonModifiers(inventory, catalog, activeClassIds);
+  const afterSummons = getEquipmentSummonModifiers(candidateInventory, catalog, activeClassIds);
+  const comparisons = [
+    compareBigValues(after.attackDamage, before.attackDamage),
+    compareBigValues(after.maxHealth, before.maxHealth),
+    compareBigValues(after.attackSpeed, before.attackSpeed),
+    BigInt(afterSummons.additionalCount) === BigInt(beforeSummons.additionalCount) ? 0 : BigInt(afterSummons.additionalCount) > BigInt(beforeSummons.additionalCount) ? 1 : -1,
+    BigInt(afterSummons.countMultiplier) === BigInt(beforeSummons.countMultiplier) ? 0 : BigInt(afterSummons.countMultiplier) > BigInt(beforeSummons.countMultiplier) ? 1 : -1,
+    compareBigValues(afterSummons.healthMultiplier, beforeSummons.healthMultiplier),
+    compareBigValues(afterSummons.damageMultiplier, beforeSummons.damageMultiplier),
+    compareBigValues(afterSummons.defenseMultiplier, beforeSummons.defenseMultiplier),
+    afterSummons.attackSpeedMultiplier === beforeSummons.attackSpeedMultiplier ? 0 : afterSummons.attackSpeedMultiplier > beforeSummons.attackSpeedMultiplier ? 1 : -1
+  ];
+  if (comparisons.every(value => value === 0)) return "equivalent";
+  if (comparisons.every(value => value <= 0)) return "inferior";
+  if (comparisons.every(value => value >= 0)) return "superior";
+  return "mixed";
+}
+
 export interface RecycleReward {
   state: LootState;
   inventory: EquipmentState;
@@ -193,7 +234,8 @@ export function rollLoot(
   sourceId: string,
   seed: number,
   catalog: readonly EquipmentDefinition[],
-  affixCatalog: readonly AffixDefinition[] = []
+  affixCatalog: readonly AffixDefinition[] = [],
+  activeClassIds: readonly ClassId[] = ["arcanist"]
 ): LootReward {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new RangeError("Loot seed must be a non-negative safe integer");
   if (!Number.isInteger(table.creditsMin) || !Number.isInteger(table.creditsMax) || table.creditsMin < 0 || table.creditsMax < table.creditsMin) {
@@ -237,18 +279,23 @@ export function rollLoot(
       const shouldAutoRecycle = state.autoRecycleEnabled === true &&
         ((definition.rarity === "common" && state.autoRecycleCommon === true) ||
          (definition.rarity === "uncommon" && state.autoRecycleUncommon === true));
-      const recycleCredits = shouldAutoRecycle ? getRecycleValue(definition.rarity) : undefined;
-      const recordedDrop: LootDrop = shouldAutoRecycle
+      const candidateInventory = addOwnedItem(inventory, { instanceId, definitionId: drop.definitionId, affixes }, catalog);
+      const shouldAutoDismantleInferior = state.autoDismantleInferiorEnabled === true &&
+        (state.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"]).includes(definition.rarity) &&
+        compareOwnedEquipment(instanceId, candidateInventory, catalog, activeClassIds) === "inferior";
+      const shouldRecycleDrop = shouldAutoRecycle || shouldAutoDismantleInferior;
+      const recycleCredits = shouldRecycleDrop ? getRecycleValue(definition.rarity) : undefined;
+      const recordedDrop: LootDrop = shouldRecycleDrop
         ? { ...drop, recycled: true, recycleCreditsAwarded: recycleCredits }
         : drop;
-      if (shouldAutoRecycle && recycleCredits) {
+      if (shouldRecycleDrop && recycleCredits) {
         nextState.credits = addBigValues(nextState.credits, recycleCredits);
         nextState.recycledItems = [...(state.recycledItems ?? []), {
           instanceId, definitionId: definition.id, rarity: definition.rarity,
           creditsAwarded: recycleCredits, sourceId, recycledAtSequence: state.recycledItems?.length ?? 0
         }];
       } else {
-        nextInventory = addOwnedItem(nextInventory, { instanceId, definitionId: drop.definitionId, affixes }, catalog);
+        nextInventory = candidateInventory;
       }
       drops.push(recordedDrop);
       nextState.drops = [...state.drops, recordedDrop];
