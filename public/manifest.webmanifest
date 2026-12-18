@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "NÉBULA — RPG Idle",
+  "name": "NÉBULA",
   "short_name": "NÉBULA",
-  "description": "RPG idle science-fantasy avec combat automatique, classes et invocations.",
+  "description": "NÉBULA — nouvelle base du jeu.",
   "lang": "fr-FR",
   "start_url": "/",
   "scope": "/",

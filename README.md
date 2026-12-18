@@ -1,44 +1,25 @@
-# NÉBULA — RPG Idle
+# NÉBULA
 
-RPG idle science-fantasy conçu en priorité pour mobile, avec combat automatique, héros multiclasses, équipement, invocations et progression hors ligne.
+Le dépôt a été réinitialisé pour reconstruire le jeu sur une base propre.
 
-## Fonctionnalités présentes
+## État actuel
 
-- Combat automatique déterministe, indépendant du framerate.
-- Cadence d'attaque exprimée en attaques par seconde.
-- Calculs de dégâts en notation scientifique sérialisable pour conserver une progression très élevée.
-- File d'événements de combat et déclencheurs de procs en chaîne, sans plafond artificiel de frappes ou de multiplicateurs.
-- Trois classes fondatrices : Arcaniste, Technomancien et Gardien.
-- Changement de classe gratuit, progression du héros partagée et builds conservés.
-- Spécialisations, arbres passifs, compétences automatiques et synergies hybrides.
-- Ressources propres à chaque classe.
-- Invocations pour les trois classes, avec quantité, statistiques individuelles, cadence, survie et aggro.
-- Bonus d'équipement qui peuvent augmenter le nombre d'invocations et leurs statistiques.
-- Trois zones de départ, ennemis, élites et boss à plusieurs phases.
-- Paliers de difficulté sans plafond, débloqués tous les dix niveaux, avec scaling déterministe des PV, dégâts et expérience.
-- Expérience, niveaux, crédits, butin, objets et affixes d'équipement.
-- Équipement sur 12 emplacements : arme, main secondaire, armures, deux anneaux, amulette, artefact et relique.
-- Sept raretés d'équipement, de commun à transcendant, avec affixes et valeurs de recyclage adaptées.
-- Atelier V1 : renforcement sans échec, avec coût progressif et conservation des affixes.
-- Sauvegarde locale IndexedDB avec migrations de schéma.
-- Export/import JSON des sauvegardes, avec validation et prise en charge des anciens schémas.
-- Progression hors ligne calculée à la reprise.
-- Interface mobile avec écrans Combat, Héros/Équipement, Compétences, Butin et Monde.
-- Scène de combat isométrique rendue avec Phaser.
-- Application web installable (PWA) et cache de l'application pour le lancement hors ligne.
+- Le code de gameplay précédent a été retiré.
+- Le dépôt conserve son historique Git.
+- La branche `develop` reste la branche d'intégration et de production.
+- La fondation web reste basée sur React, TypeScript et Vite.
+- Phaser reste disponible comme dépendance pour le futur rendu de jeu.
+- La configuration PWA et Cloudflare Workers Assets est conservée.
+- Aucun accès aux anciennes sauvegardes locales n'est effectué par cette version minimale.
 
-## Installation sur iPhone
+Cette base ne constitue pas encore une boucle de jeu : elle sert de point de départ technique.
 
-1. Ouvrir l'adresse de production dans Safari.
-2. Ouvrir le menu de partage.
-3. Choisir « Sur l'écran d'accueil » puis confirmer.
-4. Lancer NÉBULA depuis son icône.
+## Prérequis
 
-La première ouverture doit être effectuée en ligne afin de télécharger l'application et son cache. Les données de jeu restent enregistrées localement dans IndexedDB sur cet appareil. La progression hors ligne est calculée au retour dans l'application ; elle ne nécessite pas que le navigateur reste ouvert.
+- Node.js 22+
+- npm 10+
 
-## Développement
-
-Prérequis : Node.js 22 ou supérieur et npm 10.
+## Commandes
 
 ```bash
 npm ci
@@ -48,20 +29,18 @@ npm run build
 npx wrangler deploy --dry-run
 ```
 
-Le moteur métier est en TypeScript et reste indépendant de React et Phaser autant que possible. React gère l'interface, Phaser le rendu de l'arène, IndexedDB la sauvegarde locale. Le déploiement statique est configuré pour Cloudflare Workers Assets via `wrangler.jsonc`.
+## Structure
+
+- `src/App.tsx` : composition de l'application.
+- `src/main.tsx` : point d'entrée React.
+- `src/styles.css` : styles globaux.
+- `vite.config.ts` : build Vite et génération du service worker.
+- `wrangler.jsonc` : publication des assets statiques sur Cloudflare Workers.
 
 ## Workflow Git
 
-- `develop` : branche d'intégration et branche de production.
-- Toutes les branches de travail sont créées depuis `develop`.
-- Toutes les Pull Requests ciblent `develop`.
-- Les PR sont fusionnées en Squash après validation des tests, du build, du dry-run et de la revue.
-- Cloudflare Workers déploie la production depuis `develop`.
-
-Voir [docs/DEVELOPMENT-WORKFLOW.md](docs/DEVELOPMENT-WORKFLOW.md) pour le processus complet, les tests et les critères de livraison. Voir [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) pour la vérification de production.
-
-## État de livraison
-
-La boucle de jeu, les systèmes de progression, les trois classes, les invocations, l'équipement, le butin, la sauvegarde locale, la progression hors ligne et le rendu de combat sont présents dans `develop`.
-
-La publication d'une version doit être précédée d'une validation de bout en bout sur iPhone/Safari, d'une vérification du déploiement Cloudflare de `develop`, du contrôle des migrations de sauvegarde sur une installation existante et d'une passe d'équilibrage. Les valeurs de gameplay restent ajustables.
+- Créer chaque branche de travail depuis `develop`.
+- Cibler `develop` pour chaque Pull Request.
+- Exécuter tests, build et dry-run Wrangler avant fusion.
+- Fusionner en Squash après revue et CI verte.
+- Ne pas utiliser `main` comme branche de production sans décision explicite.
