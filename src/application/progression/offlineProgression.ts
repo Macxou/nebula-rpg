@@ -136,7 +136,8 @@ export function simulateOfflineProgress(input: OfflineProgressInput): OfflinePro
           defeatedEnemy.id,
           (Number(BigInt(event.id) % 0xFFFFFFFFn) + loot.nextDropSequence) >>> 0,
           equipmentCatalog,
-          affixCatalog
+          affixCatalog,
+          character.builds[character.activeBuildId]?.classIds ?? ["arcanist"]
         );
         loot = reward.state;
         inventory = reward.inventory;
