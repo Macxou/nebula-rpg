@@ -19,7 +19,7 @@ function isStringArray(value: unknown): value is string[] {
 }
 function isLootItem(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring", "artifact", "relic"];
+  const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring1", "ring2", "artifact", "relic"];
   const rarities = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"];
   return typeof value.id === "string" && typeof value.name === "string"
     && slots.includes(String(value.slot)) && rarities.includes(String(value.rarity))

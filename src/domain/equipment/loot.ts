@@ -4,7 +4,7 @@ import type { EnemyDefinition } from "../world/world";
 
 export const EQUIPMENT_SLOTS = [
   "mainHand", "offHand", "head", "chest", "gloves", "legs",
-  "boots", "amulet", "ring", "artifact", "relic"
+  "boots", "amulet", "ring1", "ring2", "artifact", "relic"
 ] as const;
 export type EquipmentSlot = typeof EQUIPMENT_SLOTS[number];
 export type ItemRarity = "common" | "uncommon" | "rare" | "epic" | "legendary" | "mythic" | "divine";
