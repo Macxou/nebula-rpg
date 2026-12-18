@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 
 interface GameViewportProps {
   onReady?: () => void;
+  onError?: () => void;
 }
 
-export function GameViewport({ onReady }: GameViewportProps) {
+export function GameViewport({ onReady, onError }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,13 +45,14 @@ export function GameViewport({ onReady }: GameViewportProps) {
       });
     }).catch((error: unknown) => {
       console.error("Unable to initialize the NÉBULA exploration scene.", error);
+      if (!disposed) onError?.();
     });
 
     return () => {
       disposed = true;
       game?.destroy(true);
     };
-  }, [onReady]);
+  }, [onReady, onError]);
 
   return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
 }
