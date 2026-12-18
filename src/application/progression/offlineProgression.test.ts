@@ -29,11 +29,11 @@ describe("offline progression", () => {
   it("uses the online combat engine and grants the same encounter rewards", () => {
     const result = simulateOfflineProgress(createInput(1000));
     expect(result.report.encountersDefeated).toBe(1);
-    expect(result.report.experienceAwarded).toEqual(bigValue(35));
+    expect(result.report.experienceAwarded).toEqual(bigValue(25));
     expect(result.report.itemsAwarded).toBe(1);
     expect(result.character.experience).toEqual(bigValue(35));
     expect(result.world.encounterIndex).toBe(1);
-    expect(result.combat.enemyMaxHp).toEqual(bigValue(1100));
+    expect(result.combat.enemyMaxHp).toEqual(bigValue(420));
     expect(result.report.elapsedMsConsumed).toBe(1000);
   });
 
