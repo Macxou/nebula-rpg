@@ -3,7 +3,7 @@ import { bigValue, multiplyBigValues } from "../shared/bigValue";
 import { createCharacterState, grantSharedExperience, experienceRequiredForLevel } from "../character/character";
 import {
   createWorldState, getCurrentEnemy, getMaximumWorldTier, scaleEnemyForTier,
-  selectWorldTier, selectZone, unlockAvailableZones, zoneCatalog, enemyCatalog
+  selectWorldTier, selectZone, unlockAvailableZones, enemyCatalog
 } from "./world";
 
 describe("world progression", () => {
