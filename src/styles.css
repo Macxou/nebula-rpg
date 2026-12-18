@@ -116,3 +116,16 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .connection-state.online:before{background:#64d7a8}
 .connection-state.offline{color:#e4b66e}
 .connection-state.offline:before{background:#e4a34e}
+
+.recycle-panel{margin:14px 0;padding:12px;border:1px solid #494064;border-radius:10px;background:rgba(25,22,43,.78)}
+.recycle-panel .passive-heading{margin-bottom:10px}
+.recycle-panel .passive-heading>span{font-size:7px;letter-spacing:.8px;color:#a49abf}
+.recycle-panel .passive-heading>span.recycle-active{color:#7ed7b5}
+.recycle-toggle{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid #302d45;color:#e3def5}
+.recycle-toggle input{width:15px;height:15px;margin:2px 0 0;accent-color:#9b7ce0;flex-shrink:0}
+.recycle-toggle input:disabled{opacity:.35}
+.recycle-toggle span{display:flex;flex-direction:column;gap:4px}
+.recycle-toggle strong{font-size:9px}
+.recycle-toggle small{font-size:8px;line-height:1.45;color:#a7a2c2}
+.recycle-protection{margin:8px 0 0;color:#d4bd91;font-size:8px;line-height:1.5}
+.recycle-action{border-color:#9a78d9;color:#d7c6ff}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { createEquipmentState } from "../equipment/equipment";
 import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
-import { createLootState, rollItemAffixes, rollLoot } from "./loot";
+import { createLootState, getRecycleValue, recycleOwnedItem, rollItemAffixes, rollLoot } from "./loot";
 
 describe("loot rewards", () => {
   it("awards deterministic credits and one weighted equipment drop", () => {
@@ -92,6 +92,46 @@ describe("loot rewards", () => {
     const finalBoss = lootTableCatalog.find(table => table.id === "abyssal-engine")!;
     expect(finalBoss.creditsMin).toBeGreaterThan(starter.creditsMax);
     expect(finalBoss.entries.every(entry => ["abyssal-cuirass", "singularity-core", "guardian-oath-standard"].includes(entry.definitionId))).toBe(true);
+  });
+
+  it("keeps automatic recycling disabled by default and preserves higher rarities", () => {
+    const commonTable = { id: "common-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "wanderer-hood", weight: 1 }] };
+    const state = { ...createLootState(), autoRecycleEnabled: true, autoRecycleCommon: true, autoRecycleUncommon: true };
+    const common = rollLoot(state, createEquipmentState(), commonTable, "enemy", 17, equipmentCatalog, affixCatalog);
+    expect(common.inventory.items).toHaveLength(0);
+    expect(common.state.drops[0]?.recycled).toBe(true);
+    expect(common.state.credits).toEqual(bigValue(5));
+    const rareTable = { id: "rare-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "void-thread-mantle", weight: 1 }] };
+    const rare = rollLoot(state, createEquipmentState(), rareTable, "enemy", 77, equipmentCatalog, affixCatalog);
+    expect(rare.inventory.items).toHaveLength(1);
+    expect(rare.state.drops[0]?.recycled).toBeUndefined();
+  });
+
+  it("manually recycles unequipped items and records the credit reward", () => {
+    const table = { id: "common-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "wanderer-hood", weight: 1 }] };
+    const loot = rollLoot(createLootState(), createEquipmentState(), table, "enemy", 17, equipmentCatalog);
+    const result = recycleOwnedItem(loot.state, loot.inventory, "loot-1", equipmentCatalog);
+    expect(result.inventory.items).toHaveLength(0);
+    expect(result.creditsAwarded).toEqual(getRecycleValue("common"));
+    expect(result.state.credits).toEqual(bigValue(5));
+    expect(result.state.recycledItems).toHaveLength(1);
+    expect(result.state.drops[0]?.recycled).toBe(true);
+  });
+
+  it("never recycles equipped items", () => {
+    const table = { id: "common-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "wanderer-hood", weight: 1 }] };
+    const loot = rollLoot(createLootState(), createEquipmentState(), table, "enemy", 17, equipmentCatalog);
+    const equipped = { ...loot.inventory, equippedBySlot: { head: "loot-1" as const } };
+    expect(() => recycleOwnedItem(loot.state, equipped, "loot-1", equipmentCatalog)).toThrow("Equipped items cannot be recycled");
+    expect(equipped.items).toHaveLength(1);
+  });
+
+  it("uses the documented recycle value for each rarity", () => {
+    expect(getRecycleValue("common")).toEqual(bigValue(5));
+    expect(getRecycleValue("uncommon")).toEqual(bigValue(12));
+    expect(getRecycleValue("rare")).toEqual(bigValue(30));
+    expect(getRecycleValue("epic")).toEqual(bigValue(75));
+    expect(getRecycleValue("legendary")).toEqual(bigValue(200));
   });
 
 });
