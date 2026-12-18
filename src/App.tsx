@@ -4,6 +4,7 @@ import { useGameSession } from "./hooks/useGameSession";
 import { formatBigValue, toNumber } from "./domain/shared/bigValue";
 import { getPlayerStats } from "./domain/character/character";
 import { enemyCatalog, getCurrentEnemy, getZone } from "./domain/world/world";
+import { rarityLabel, type LootItem } from "./domain/equipment/loot";
 
 function eventDescription(type: string, enemyName: string, damage: string) {
   switch (type) {
@@ -23,6 +24,7 @@ function eventTime(atMs: number) {
 export default function App() {
   const { game, recentEvents, revive, saveStatus } = useGameSession();
   const [sceneReady, setSceneReady] = useState(false);
+  const [activePage, setActivePage] = useState<"sanctuary" | "inventory">("sanctuary");
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
   const enemy = getCurrentEnemy(game.world);
@@ -55,14 +57,11 @@ export default function App() {
 
       <div className="game-layout">
         <aside className="side-nav" aria-label="Navigation principale">
-          <button className="nav-item active" type="button" aria-current="page">
+          <button className={activePage === "sanctuary" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "sanctuary" ? "page" : undefined} onClick={() => setActivePage("sanctuary")}>
             <span className="nav-icon">⌂</span><span>Sanctuaire</span>
           </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">♙</span><span>Personnage</span>
-          </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">◇</span><span>Inventaire</span>
+          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => setActivePage("inventory")}>
+            <span className="nav-icon">◇</span><span>Inventaire · {game.inventory.length}</span>
           </button>
           <button className="nav-item" type="button" disabled>
             <span className="nav-icon">✧</span><span>Atelier</span>
@@ -70,6 +69,22 @@ export default function App() {
         </aside>
 
         <section className="main-content" aria-labelledby="zone-title">
+          {activePage === "inventory" ? (
+            <section className="inventory-page">
+              <div className="page-heading">
+                <div><p className="eyebrow">ÉQUIPEMENT · BUTIN</p><h1 id="zone-title">Inventaire</h1><p className="zone-subtitle">{game.inventory.length} objet(s) collecté(s). Les objets sont conservés dans la sauvegarde locale.</p></div>
+              </div>
+              {game.inventory.length === 0 ? <div className="inventory-empty">Aucun objet pour le moment. Vainquez des créatures pour obtenir du butin.</div> : (
+                <div className="inventory-grid">{[...game.inventory].reverse().map((item: LootItem) => (
+                  <article className={"loot-card rarity-" + item.rarity} key={item.id}>
+                    <div className="loot-card-top"><span>{rarityLabel(item.rarity)}</span><span>NIV. {item.itemLevel}</span></div>
+                    <h2>{item.name}</h2><p>Puissance +{formatBigValue(item.attackBonus)} · Vitalité +{formatBigValue(item.healthBonus)}</p>
+                    <small>{item.slot === "mainHand" ? "Main principale" : item.slot === "offHand" ? "Main secondaire" : item.slot}</small>
+                  </article>
+                ))}</div>
+              )}
+            </section>
+          ) : (<>
           <div className="page-heading">
             <div>
               <p className="eyebrow">RÉGION · FRONTIÈRE OUBLIÉE</p>
@@ -124,6 +139,7 @@ export default function App() {
               </>
             )}
           </div>
+          </>)}
         </section>
 
         <aside className="right-panel">

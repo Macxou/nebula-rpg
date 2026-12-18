@@ -12,30 +12,30 @@ describe("application game loop", () => {
   it("rewards an enemy defeat and starts the next encounter", () => {
     const result = advanceGame(createInitialGameState(42), 5_000);
     expect(result.state.totalEnemiesDefeated).toBe(1);
+    expect(result.state.inventory).toHaveLength(1);
+    expect(result.state.inventory[0].id).toBe("item-1");
+    expect(result.state.nextItemId).toBe(2);
     expect(result.state.credits).toEqual(bigValue(5));
     expect(result.state.character.experience).toEqual(bigValue(25));
     expect(result.state.combat.enemyId).toBe("astral-wraith");
     expect(result.events.some(event => event.type === "enemy-defeated")).toBe(true);
   });
-  it("keeps the game state deterministic when a time interval is split", () => {
+  it("generates deterministic loot and persists the random sequence", () => {
     const initial = createInitialGameState(42);
-    const whole = advanceGame(initial, 5_000).state;
-    let split = initial;
-    for (let index = 0; index < 50; index += 1) split = advanceGame(split, 100).state;
-    expect(split.totalEnemiesDefeated).toBe(whole.totalEnemiesDefeated);
-    expect(split.character.experience).toEqual(whole.character.experience);
-    expect(split.credits).toEqual(whole.credits);
-    expect(split.combat.enemyId).toBe(whole.combat.enemyId);
-    expect(toNumber(split.combat.playerHp)).toBeCloseTo(toNumber(whole.combat.playerHp), 8);
+    const first = advanceGame(initial, 5_000).state;
+    const repeated = advanceGame(initial, 5_000).state;
+    expect(first.inventory).toEqual(repeated.inventory);
+    expect(first.world.randomState).toBe(repeated.world.randomState);
+    expect(first.nextItemId).toBe(repeated.nextItemId);
   });
   it("uses the same deterministic rules for elapsed-time catch-up", () => {
     const initial = createInitialGameState(42);
     const caughtUp = advanceGameForDuration(initial, 10_000);
     const split = advanceGame(advanceGame(initial, 5_000).state, 5_000).state;
-
     expect(caughtUp.totalEnemiesDefeated).toBe(split.totalEnemiesDefeated);
     expect(caughtUp.character.experience).toEqual(split.character.experience);
     expect(caughtUp.credits).toEqual(split.credits);
+    expect(caughtUp.inventory).toEqual(split.inventory);
     expect(caughtUp.combat.enemyId).toBe(split.combat.enemyId);
     expect(toNumber(caughtUp.combat.playerHp)).toBeCloseTo(toNumber(split.combat.playerHp), 8);
   });

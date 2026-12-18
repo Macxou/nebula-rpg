@@ -7,6 +7,7 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
+import { generateLoot, type LootItem } from "../../domain/equipment/loot";
 
 export interface GameState {
   character: CharacterState;
@@ -14,6 +15,8 @@ export interface GameState {
   combat: ReturnType<typeof createCombatState>;
   credits: BigValue;
   totalEnemiesDefeated: number;
+  inventory: LootItem[];
+  nextItemId: number;
 }
 export interface GameStepResult { state: GameState; events: CombatEvent[]; }
 
@@ -24,7 +27,9 @@ export function createInitialGameState(seed = 1): GameState {
     character, world,
     combat: createCombatState(character, getCurrentEnemy(world)),
     credits: bigValue(0),
-    totalEnemiesDefeated: 0
+    totalEnemiesDefeated: 0,
+    inventory: [],
+    nextItemId: 1
   };
 }
 
@@ -46,7 +51,9 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
 
     const defeatedEnemy = getCurrentEnemy(current.world);
     const character = grantSharedExperience(current.character, defeatedEnemy.experienceReward);
-    const world = advanceWorldEncounter(unlockAvailableZones(current.world, character.level));
+    const worldAfterEncounter = advanceWorldEncounter(unlockAvailableZones(current.world, character.level));
+    const loot = generateLoot(defeatedEnemy, current.world.randomState, current.nextItemId);
+    const world = { ...worldAfterEncounter, randomState: loot.randomState };
     const credits = addBigValues(current.credits, defeatedEnemy.creditsReward);
     const playerMaxHp = getPlayerStats(character.level).maxHealth;
     const healedHp = minBigValues(
@@ -55,6 +62,8 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
     );
     current = {
       ...current, character, world, credits,
+      inventory: loot.item ? [...current.inventory, loot.item] : current.inventory,
+      nextItemId: loot.nextItemId,
       totalEnemiesDefeated: current.totalEnemiesDefeated + 1,
       combat: createCombatState(character, getCurrentEnemy(world), healedHp)
     };
@@ -64,24 +73,18 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
   return { state: current, events };
 }
 
-
 const MAX_GAME_ADVANCE_CHUNK_MS = 24 * 60 * 60 * 1000;
 
 /** Advances a long elapsed period in bounded chunks using the exact same game rules. */
 export function advanceGameForDuration(state: GameState, elapsedMs: number): GameState {
-  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
-    throw new RangeError("Game elapsed time must be non-negative");
-  }
-
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
   let current = state;
   let remainingMs = elapsedMs;
-
   while (remainingMs > 0 && !current.combat.playerDefeated) {
     const chunkMs = Math.min(remainingMs, MAX_GAME_ADVANCE_CHUNK_MS);
     current = advanceGame(current, chunkMs).state;
     remainingMs = Math.max(0, remainingMs - chunkMs);
   }
-
   return current;
 }
 

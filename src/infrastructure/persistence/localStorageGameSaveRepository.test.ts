@@ -31,7 +31,7 @@ describe("LocalStorageGameSaveRepository", () => {
 
     expect(repository.load()).toEqual({
       kind: "loaded",
-      save: { version: 1, savedAt: 1_800_000_000_000, game }
+      save: { version: 2, savedAt: 1_800_000_000_000, game }
     });
   });
 
@@ -39,6 +39,22 @@ describe("LocalStorageGameSaveRepository", () => {
     const repository = new LocalStorageGameSaveRepository(new MemoryStorage());
 
     expect(repository.load()).toEqual({ kind: "empty" });
+  });
+
+  it("migrates version 1 saves by adding an empty inventory", () => {
+    const storage = new MemoryStorage();
+    const legacyGame = createInitialGameState(42) as unknown as Record<string, unknown>;
+    delete legacyGame.inventory;
+    delete legacyGame.nextItemId;
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: 123, game: legacyGame }));
+
+    const loaded = new LocalStorageGameSaveRepository(storage).load();
+    expect(loaded.kind).toBe("loaded");
+    if (loaded.kind === "loaded") {
+      expect(loaded.save.version).toBe(2);
+      expect(loaded.save.game.inventory).toEqual([]);
+      expect(loaded.save.game.nextItemId).toBe(1);
+    }
   });
 
   it("rejects malformed JSON and unsupported versions without overwriting them", () => {
