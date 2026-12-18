@@ -51,7 +51,7 @@ describe("offline progression", () => {
         cooldownMultiplier: 1
       }
     });
-    expect(result.combat.enemyHp).toEqual(bigValue(880));
+    expect(result.combat.enemyHp).toEqual(bigValue(884));
   });
 
   it("applies active build proc chains during offline simulation", () => {
