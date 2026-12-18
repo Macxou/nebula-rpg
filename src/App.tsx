@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createArena, updateArena } from "./rendering/arena";
 import { createCombatState, type CombatState, type PersistedCombatState } from "./domain/combat/combat";
 import { isCombatEventState } from "./domain/combat/events";
-import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, isWorldState, type WorldState } from "./domain/world/world";
+import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, selectRandomEnemyInSameTier, isWorldState, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { classSkillCatalog, getSkillsForBuild } from "./content/classes/classSkills";
@@ -778,7 +778,8 @@ export default function App() {
             // Give the defeat state a moment to be visible, then retry the same encounter automatically.
             defeatRestartTimeout.current = window.setTimeout(() => {
               defeatRestartTimeout.current = null;
-              startEncounter(latestWorldState.current, false);
+              const retryWorld = selectRandomEnemyInSameTier(latestWorldState.current, zoneCatalog, enemyCatalog);
+              startEncounter(retryWorld, false);
             }, 1500);
           }
           const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
