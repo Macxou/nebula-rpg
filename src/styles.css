@@ -141,3 +141,9 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .equipment-item-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
 .equipment-item-copy>small{overflow-wrap:anywhere}
 .equipment-comparison{color:#8ed8ca!important;font-size:8px;line-height:1.45}
+
+.passive-branch{margin-top:13px;padding:10px;border:1px solid #35304f;border-radius:10px;background:rgba(12,14,29,.45)}
+.passive-branch-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:#d9d2f3}
+.passive-branch-heading strong{font-size:10px}
+.passive-branch-heading small{font-size:7px;letter-spacing:1px;color:#8f8aa9}
+.passive-branch .passive-list{margin-top:0}
