@@ -35,6 +35,7 @@ export class ExplorationScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
   private lastInteractionAt = 0;
+  private facingFrame = 1;
 
   preload() {
     this.load.image("brumeterre-map", "/assets/world/brumeterre-map.svg");
@@ -50,6 +51,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.drawWorld();
     this.createPlaces();
     this.createPlayer();
+    this.createPlayerAnimations();
 
     this.keys = this.input.keyboard!.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.W,
@@ -113,10 +115,19 @@ export class ExplorationScene extends Phaser.Scene {
     }
 
     if (movement.lengthSq() > 0.01) {
-      this.player.setFrame(movement.y < -0.15 ? 2 : movement.y > 0.15 ? 0 : 1);
-      this.player.setFlipX(movement.x < -0.15);
+      if (movement.y < -0.15) {
+        this.facingFrame = 7;
+        this.player.setFlipX(false).play("walk-up", true);
+      } else if (movement.y > 0.15) {
+        this.facingFrame = 1;
+        this.player.setFlipX(false).play("walk-down", true);
+      } else {
+        this.facingFrame = 4;
+        this.player.setFlipX(movement.x < 0).play("walk-side", true);
+      }
     } else {
-      this.player.setFrame(0);
+      this.player.anims.stop();
+      this.player.setFrame(this.facingFrame);
     }
 
     const speed = 190;
@@ -162,6 +173,27 @@ export class ExplorationScene extends Phaser.Scene {
     this.player = this.add.sprite(930, 665, "adventurer", 0)
       .setOrigin(0.5, 0.88)
       .setDepth(665);
+  }
+
+  private createPlayerAnimations() {
+    this.anims.create({
+      key: "walk-down",
+      frames: this.anims.generateFrameNumbers("adventurer", { start: 0, end: 2 }),
+      frameRate: 8,
+      repeat: -1,
+    });
+    this.anims.create({
+      key: "walk-side",
+      frames: this.anims.generateFrameNumbers("adventurer", { start: 3, end: 5 }),
+      frameRate: 8,
+      repeat: -1,
+    });
+    this.anims.create({
+      key: "walk-up",
+      frames: this.anims.generateFrameNumbers("adventurer", { start: 6, end: 8 }),
+      frameRate: 8,
+      repeat: -1,
+    });
   }
 
   private moveAxis(dx: number, dy: number) {
