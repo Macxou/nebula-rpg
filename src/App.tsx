@@ -4,18 +4,18 @@ import { createCombatState, type CombatState } from "./domain/combat/combat";
 
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, selectRandomEnemyInSameTier, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
-import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
+import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { classSkillCatalog, getSkillsForBuild } from "./content/classes/classSkills";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
-import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
+import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { classPassiveCatalog } from "./content/classes/classPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
 import { combineSummonScalingModifiers, summonCatalog } from "./domain/summons/summons";
-import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
+import { getExperienceProgress } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, compareOwnedEquipment, getRecycleValue, recycleOwnedItems, rollLoot, type LootState } from "./domain/loot/loot";
 
@@ -27,7 +27,8 @@ import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableC
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 import { createRandomSeed } from "./infrastructure/random/randomSeed";
-import { isLegacyGameSaveState, isEquipmentGameSaveState, isLootGameSaveState, isPreviousGameSaveState, isSkillGameSaveState, isWorldGameSaveState, isGameSaveState, isPortableSaveEnvelope, migrateLegacyCombat, type GameSaveState, type PortableSaveEnvelope } from "./infrastructure/persistence/gameSaveValidation";
+import { isPortableSaveEnvelope, type GameSaveState, type PortableSaveEnvelope } from "./infrastructure/persistence/gameSaveValidation";
+import { restoreGameSave } from "./application/persistence/restoreGameSave";
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
   weapon: "Arme", head: "Tête", chest: "Torse", hands: "Mains",
@@ -309,139 +310,35 @@ export default function App() {
 
     void saveRepository.load().then(envelope => {
       if (cancelled) return;
-      if (envelope?.schemaVersion === 1 && isLegacyGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const starterInventory = createStarterEquipmentState();
-        const restoredCombat = applyEquipmentStatsToCombat(migrateLegacyCombat(envelope.state.combat), starterInventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(starterInventory);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = starterInventory;
-        latestLoot.current = createLootState();
-        setLoot(latestLoot.current);
-        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
-        setSkillCombat(latestSkillCombat.current);
-      } else if (envelope?.schemaVersion === 2 && isEquipmentGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const restoredCombat = applyEquipmentStatsToCombat(migrateLegacyCombat(envelope.state.combat), envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(envelope.state.inventory);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = envelope.state.inventory;
-        latestLoot.current = createLootState();
-        setLoot(latestLoot.current);
-        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
-        setSkillCombat(latestSkillCombat.current);
-      } else if (envelope?.schemaVersion === 3 && isLootGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const restoredCombat = applyEquipmentStatsToCombat(migrateLegacyCombat(envelope.state.combat), envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(envelope.state.inventory);
-        setLoot(envelope.state.loot);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = envelope.state.inventory;
-        latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
-        setSkillCombat(latestSkillCombat.current);
-      } else if (envelope?.schemaVersion === 4 && isPreviousGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(envelope.state.inventory);
-        setLoot(envelope.state.loot);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = envelope.state.inventory;
-        latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = createSkillCombatState(0.625, restoredCharacter.unlockedClassIds);
-        setSkillCombat(latestSkillCombat.current);
-      } else if (envelope?.schemaVersion === 5 && isSkillGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(envelope.state.inventory);
-        setLoot(envelope.state.loot);
-        setSkillCombat(envelope.state.skillCombat);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = envelope.state.inventory;
-        latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = envelope.state.skillCombat;
-      } else if (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(envelope.state.inventory);
-        setLoot(envelope.state.loot);
-        setSkillCombat(envelope.state.skillCombat);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = envelope.state.inventory;
-        latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = envelope.state.skillCombat;
-      } else if ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state)) {
-        const restoredCharacter = unlockAvailableSpecializations(unlockAvailableClasses({
-          ...envelope.state.character,
-          level: levelForExperience(envelope.state.character.experience)
-        }));
-        const restoredCombat = applyEquipmentStatsToCombat(envelope.state.combat, envelope.state.inventory, restoredCharacter.builds[restoredCharacter.activeBuildId]?.classIds ?? ["arcanist"]);
-        setCombat(restoredCombat);
-        setCharacter(restoredCharacter);
-        setInventory(envelope.state.inventory);
-        setLoot(envelope.state.loot);
-        const restoredSkillCombat = ensureSkillCombatResources(envelope.state.skillCombat, restoredCharacter.unlockedClassIds);
-        setSkillCombat(restoredSkillCombat);
-        latestCombat.current = restoredCombat;
-        latestCharacter.current = restoredCharacter;
-        latestInventory.current = envelope.state.inventory;
-        latestLoot.current = envelope.state.loot;
-        latestSkillCombat.current = restoredSkillCombat;
-      }
-      const specializationProgress = unlockAvailableSpecializations(latestCharacter.current);
-      latestCharacter.current = specializationProgress;
-      setCharacter(specializationProgress);
-      const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
-        ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state))
-        ? envelope.state.world
-        : latestWorldState.current;
-      const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
-      latestWorldState.current = unlockedWorld;
-      latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
-      setWorldState(unlockedWorld);
-      const storedPendingOfflineMs = (envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state)
-        ? envelope.state.pendingOfflineMs
-        : 0;
-      const elapsedSinceSaveMs = envelope ? Math.max(0, Date.now() - envelope.savedAt) : 0;
-      const offlineElapsedMs = storedPendingOfflineMs + elapsedSinceSaveMs;
-      latestOfflineRemaining.current = offlineElapsedMs;
-      setOfflineRemainingMs(offlineElapsedMs);
+      const snapshot = restoreGameSave(
+        envelope,
+        {
+          combat: latestCombat.current,
+          character: latestCharacter.current,
+          inventory: latestInventory.current,
+          loot: latestLoot.current,
+          skillCombat: latestSkillCombat.current,
+          world: latestWorldState.current
+        },
+        Date.now()
+      );
+
+      latestCombat.current = snapshot.combat;
+      latestCharacter.current = snapshot.character;
+      latestInventory.current = snapshot.inventory;
+      latestLoot.current = snapshot.loot;
+      latestSkillCombat.current = snapshot.skillCombat;
+      latestWorldState.current = snapshot.world;
+      latestEnemy.current = getCurrentEnemy(snapshot.world, zoneCatalog, enemyCatalog);
+      latestOfflineRemaining.current = snapshot.offlineElapsedMs;
+
+      setCombat(snapshot.combat);
+      setCharacter(snapshot.character);
+      setInventory(snapshot.inventory);
+      setLoot(snapshot.loot);
+      setSkillCombat(snapshot.skillCombat);
+      setWorldState(snapshot.world);
+      setOfflineRemainingMs(snapshot.offlineElapsedMs);
       setSaveStatus("saved");
       setIsLoaded(true);
     }).catch(() => {
