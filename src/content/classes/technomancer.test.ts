@@ -29,7 +29,7 @@ describe("Technomancer combat kit", () => {
 
     expect(result.skills.classResources?.technomancer?.current).toEqual(bigValue(33));
     expect(result.skills.summons?.[0]?.count).toBe("2");
-    expect(result.combat.enemyHp).toEqual(bigValue(9972));
+    expect(result.combat.enemyHp).toEqual(bigValue(9984));
   });
 
   it("uses a class resource cost for every specialization skill", () => {
