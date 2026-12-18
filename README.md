@@ -1,18 +1,19 @@
-# NÉBULA
+# NÉBULA RPG
 
-Le dépôt a été réinitialisé pour reconstruire le jeu sur une base propre.
+Jeu idle RPG solo : le combat est automatique, la progression est persistante et le monde se développe par zones et paliers.
 
-## État actuel
+## État du développement
 
-- Le code de gameplay précédent a été retiré.
-- Le dépôt conserve son historique Git.
-- La branche `develop` reste la branche d'intégration et de production.
-- La fondation web reste basée sur React, TypeScript et Vite.
-- Phaser reste disponible comme dépendance pour le futur rendu de jeu.
-- La configuration PWA et Cloudflare Workers Assets est conservée.
-- Aucun accès aux anciennes sauvegardes locales n'est effectué par cette version minimale.
+La reconstruction avance par tranches verticales. La première tranche pose le domaine indépendant de l'interface :
 
-Cette base ne constitue pas encore une boucle de jeu : elle sert de point de départ technique.
+- Valeurs numériques à mantisse/exposant pour éviter les limites des nombres JavaScript.
+- Progression de personnage et déblocage progressif des classes.
+- Trois zones, ennemis normaux, élites et boss.
+- Combat automatique déterministe, traité aux événements d'attaque plutôt qu'à chaque frame.
+- Régénération, récompenses d'expérience/crédits et reprise après défaite.
+- Paliers de monde sélectionnables, débloqués par niveau.
+
+La persistance, le butin/équipement et l'interface de jeu seront ajoutés par tranches séparées. Cette PR ne prétend pas encore livrer une V1 jouable complète.
 
 ## Prérequis
 
@@ -29,13 +30,9 @@ npm run build
 npx wrangler deploy --dry-run
 ```
 
-## Structure
+## Architecture
 
-- `src/App.tsx` : composition de l'application.
-- `src/main.tsx` : point d'entrée React.
-- `src/styles.css` : styles globaux.
-- `vite.config.ts` : build Vite et génération du service worker.
-- `wrangler.jsonc` : publication des assets statiques sur Cloudflare Workers.
+Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Workflow Git
 
