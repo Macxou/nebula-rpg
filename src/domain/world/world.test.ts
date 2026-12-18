@@ -6,7 +6,9 @@ describe("world zones and encounters", () => {
   it("starts in the first level-one zone and resolves its first enemy", () => {
     const state = createWorldState(zoneCatalog);
     expect(state.activeZoneId).toBe("forgotten-sanctuary");
-    expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("fractured-sentinel");
+    expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("sanctuary-scout");
+    expect(getCurrentEnemy(advanceWorldEncounter(state, zoneCatalog), zoneCatalog, enemyCatalog).id).toBe("astral-wraith");
+    expect(getCurrentEnemy(advanceWorldEncounter(advanceWorldEncounter(state, zoneCatalog), zoneCatalog), zoneCatalog, enemyCatalog).id).toBe("fractured-sentinel");
   });
 
   it("unlocks zones from shared character level", () => {
