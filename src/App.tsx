@@ -33,7 +33,6 @@ export default function App() {
   const playerHealth = formatBigValue(game.combat.playerHp);
   const playerMaxHealth = formatBigValue(game.combat.playerMaxHp);
   const healthPercent = enemyMaxHealth > 0 ? Math.max(0, Math.min(100, (enemyHealth / enemyMaxHealth) * 100)) : 0;
-  const enemyDefeated = game.combat.enemyDefeated;
   const playerDefeated = game.combat.playerDefeated;
 
   return (
