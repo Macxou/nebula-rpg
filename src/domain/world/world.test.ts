@@ -67,6 +67,23 @@ describe("world zones and encounters", () => {
     expect(() => selectRandomEnemyInSameTier(initial, zoneCatalog, enemyCatalog, () => 1)).toThrow("[0, 1)");
   });
 
+  it("provides at least two retry candidates for every rarity in every zone", () => {
+    const unlocked = unlockAvailableZones(createWorldState(zoneCatalog), 10, zoneCatalog);
+    for (const zone of zoneCatalog) {
+      const zoneState = selectZone(unlocked, zone.id, 10, zoneCatalog);
+      for (const rarity of ["normal", "elite", "boss"] as const) {
+        const ids = zone.enemyIds.filter(id => enemyCatalog.find(enemy => enemy.id === id)?.rarity === rarity);
+        expect(ids.length).toBeGreaterThanOrEqual(2);
+        const currentIndex = zone.enemyIds.indexOf(ids[0]!);
+        const currentState = { ...zoneState, encounterIndex: currentIndex };
+        const retry = selectRandomEnemyInSameTier(currentState, zoneCatalog, enemyCatalog, () => 0);
+        const retryEnemy = getCurrentEnemy(retry, zoneCatalog, enemyCatalog);
+        expect(retryEnemy.id).not.toBe(ids[0]);
+        expect(retryEnemy.rarity).toBe(rarity);
+      }
+    }
+  });
+
   it("defines ordered, valid phases only for bosses", () => {
     const bosses = enemyCatalog.filter(enemy => enemy.rarity === "boss");
     expect(bosses.every(enemy => (enemy.bossPhases?.length ?? 0) >= 2)).toBe(true);
