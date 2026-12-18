@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360">
+<defs>
+ <linearGradient id="body" x2="1" y2="1"><stop stop-color="#8ba7a0"/><stop offset=".35" stop-color="#496b70"/><stop offset=".72" stop-color="#243d4c"/><stop offset="1" stop-color="#122435"/></linearGradient>
+ <linearGradient id="horn" x2="0" y2="1"><stop stop-color="#b9d8c8"/><stop offset=".45" stop-color="#547b7a"/><stop offset="1" stop-color="#1b3444"/></linearGradient>
+ <radialGradient id="eye"><stop stop-color="#fff3c9"/><stop offset=".3" stop-color="#f0c77d"/><stop offset="1" stop-color="#c2774d"/></radialGradient>
+ <radialGradient id="aura"><stop stop-color="#74d9ce" stop-opacity=".35"/><stop offset="1" stop-color="#74d9ce" stop-opacity="0"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<ellipse cx="150" cy="333" rx="94" ry="20" fill="#020914" opacity=".55"/>
+<ellipse cx="150" cy="210" rx="145" ry="145" fill="url(#aura)"/>
+<!-- spines -->
+<path d="M92 124L58 42 119 92 150 25 177 94 242 45 205 145Z" fill="url(#horn)" stroke="#9bb8ab" stroke-width="4"/>
+<path d="M111 104L84 54 120 104M181 106l34-51-28 60" fill="none" stroke="#d0e0cb" stroke-opacity=".55" stroke-width="5"/>
+<!-- legs -->
+<path d="M90 225L76 294 50 326 99 330 129 267Z" fill="#243f4e" stroke="#678887" stroke-width="4"/>
+<path d="M207 225L224 294 252 326 202 330 170 267Z" fill="#243f4e" stroke="#678887" stroke-width="4"/>
+<path d="M57 317l45-5 8 20-67 10zM199 312l45 5 19 25-68-10z" fill="#152b3b"/>
+<!-- body -->
+<path d="M80 136Q93 95 150 91Q207 95 220 136L233 228Q203 278 150 282Q97 278 67 228Z" fill="url(#body)" stroke="#8baaa0" stroke-width="5"/>
+<path d="M93 143Q118 113 150 116Q183 113 207 143L194 218Q150 250 106 218Z" fill="#1a3444"/>
+<path d="M92 154L64 182 88 224 112 208Z" fill="#5b7c7b" stroke="#91aaa0" stroke-width="4"/>
+<path d="M208 154l28 28-24 42-24-16z" fill="#5b7c7b" stroke="#91aaa0" stroke-width="4"/>
+<!-- chest plates -->
+<path d="M150 123L181 154 169 214 150 233 131 214 119 154Z" fill="#6e8981" stroke="#b2c5ad" stroke-width="3"/>
+<path d="M150 143l17 25-17 42-17-42z" fill="#284a55"/>
+<path d="M150 151l9 18-9 25-9-25z" fill="#7be2d2" opacity=".6" filter="url(#glow)"/>
+<!-- head -->
+<path d="M94 118Q91 47 150 39Q209 47 206 118L187 155Q150 174 113 155Z" fill="url(#body)" stroke="#9ab6a7" stroke-width="4"/>
+<path d="M102 91Q150 62 198 91L187 126Q150 150 113 126Z" fill="#162c3b"/>
+<path d="M112 101Q130 91 142 102L139 118 116 120Z" fill="url(#eye)" filter="url(#glow)"/>
+<path d="M158 102Q170 91 188 101L184 120 161 118Z" fill="url(#eye)" filter="url(#glow)"/>
+<path d="M120 103l15 3M165 106l15-3" stroke="#fff1c7" stroke-width="3" stroke-linecap="round"/>
+<path d="M135 137Q150 145 165 137" fill="none" stroke="#152633" stroke-width="8" stroke-linecap="round"/>
+<!-- claws -->
+<path d="M76 210l-20 42 13 3 19-28M224 210l20 42-13 3-19-28" fill="none" stroke="#b4c9b5" stroke-width="8" stroke-linecap="round"/>
+<!-- floating runic shards -->
+<g fill="#78dfd2" opacity=".8" filter="url(#glow)">
+ <path d="M35 144l10-25 10 25-10 18zM254 125l9-22 9 22-9 17zM37 240l7-18 8 18-8 12z"/>
+</g>
+</svg>
