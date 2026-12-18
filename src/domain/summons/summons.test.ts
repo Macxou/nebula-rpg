@@ -20,6 +20,17 @@ describe("summon scaling", () => {
     expect(getSummonsForClasses(["technomancer"]).map(item => item.id)).toContain("scout-drone");
   });
 
+  it("provides at least one summon archetype for every playable class specialization", async () => {
+    const { classCatalog } = await import("../../content/classes/catalog");
+    for (const definition of classCatalog.filter(item => item.playable)) {
+      for (const specialization of definition.specializations) {
+        expect(summonCatalog.some(summon =>
+          summon.classId === definition.id && summon.specializationId === specialization.id
+        )).toBe(true);
+      }
+    }
+  });
+
   it("keeps quantity bonuses separate from per-unit stat bonuses", () => {
     const familiar = summonCatalog.find(item => item.id === "astral-familiar")!;
     const group = resolveSummonGroup(familiar, {

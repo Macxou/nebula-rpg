@@ -3,6 +3,16 @@ import type { SkillDefinition } from "../../domain/skills/automaticSkill";
 
 export const technomancerSkills: SkillDefinition[] = [
   {
+    id: "sentinel-drone-deploy",
+    name: "Déploiement du drone sentinelle",
+    classId: "technomancer",
+    specializationId: "support",
+    cooldownMs: 22000,
+    resourceCost: bigValue(38),
+    condition: { kind: "always" },
+    effect: { kind: "summon", summonId: "sentinel-drone" }
+  },
+  {
     id: "technomancer-pulse",
     name: "Impulsion technologique",
     classId: "technomancer",
