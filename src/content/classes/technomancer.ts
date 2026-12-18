@@ -9,7 +9,7 @@ export const technomancerSkills: SkillDefinition[] = [
     cooldownMs: 2500,
     resourceCost: bigValue(8),
     condition: { kind: "always" },
-    effect: { kind: "damage", baseDamage: bigValue(42) }
+    effect: { kind: "damage", baseDamage: bigValue(50) }
   },
   {
     id: "scout-drone-call",
@@ -29,7 +29,7 @@ export const technomancerSkills: SkillDefinition[] = [
     cooldownMs: 9000,
     resourceCost: bigValue(24),
     condition: { kind: "always" },
-    effect: { kind: "multi-hit", baseDamage: bigValue(18), hitCount: "5", intervalMs: 180, damageCoefficient: bigValue(1) }
+    effect: { kind: "multi-hit", baseDamage: bigValue(22), hitCount: "5", intervalMs: 180, damageCoefficient: bigValue(1) }
   },
   {
     id: "siege-turret-deploy",
@@ -49,7 +49,7 @@ export const technomancerSkills: SkillDefinition[] = [
     cooldownMs: 12000,
     resourceCost: bigValue(40),
     condition: { kind: "always" },
-    effect: { kind: "multi-hit", baseDamage: bigValue(35), hitCount: "4", intervalMs: 320, damageCoefficient: bigValue(1) }
+    effect: { kind: "multi-hit", baseDamage: bigValue(40), hitCount: "4", intervalMs: 320, damageCoefficient: bigValue(1) }
   },
   {
     id: "nanite-barrier",
@@ -59,7 +59,7 @@ export const technomancerSkills: SkillDefinition[] = [
     cooldownMs: 15000,
     resourceCost: bigValue(35),
     condition: { kind: "player-hp-below", percent: 60 },
-    effect: { kind: "shield", amount: bigValue(70), durationMs: 8000 }
+    effect: { kind: "shield", amount: bigValue(85), durationMs: 8000 }
   },
   {
     id: "disruptor-pulse",
