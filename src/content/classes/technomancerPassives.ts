@@ -3,7 +3,7 @@ import { bigValue } from "../../domain/combat/bigValue";
 
 export const technomancerPassives: PassiveDefinition[] = [
   {
-    id: "drone-network", branchId: "summoning"
+    id: "drone-network", branchId: "summoning",
     classId: "technomancer",
     name: "Réseau de drones",
     description: "Double le nombre de drones. +15 % de dégâts, +10 % de PV et de défense, +15 % de cadence.",
@@ -18,7 +18,7 @@ export const technomancerPassives: PassiveDefinition[] = [
     }
   },
   {
-    id: "automated-factory", branchId: "summoning"
+    id: "automated-factory", branchId: "summoning",
     classId: "technomancer",
     name: "Usine automatisée",
     description: "Ajoute une unité à chaque groupe et renforce ses dégâts et sa durabilité.",
@@ -34,7 +34,7 @@ export const technomancerPassives: PassiveDefinition[] = [
     }
   },
   {
-    id: "precision-targeting", branchId: "offense"
+    id: "precision-targeting", branchId: "offense",
     classId: "technomancer",
     name: "Ciblage prédictif",
     description: "+12 % aux dégâts des compétences technologiques et -5 % à leurs temps de recharge.",
@@ -42,7 +42,7 @@ export const technomancerPassives: PassiveDefinition[] = [
     modifiers: { skillDamageMultiplier: 1.12, cooldownMultiplier: 0.95 }
   },
   {
-    id: "capacitor-cycle", branchId: "resource"
+    id: "capacitor-cycle", branchId: "resource",
     classId: "technomancer",
     name: "Cycle de condensateurs",
     description: "+20 % de régénération de charge technologique.",
@@ -50,7 +50,7 @@ export const technomancerPassives: PassiveDefinition[] = [
     modifiers: { resourceRegenerationMultiplier: 1.2 }
   },
   {
-    id: "reactive-plating", branchId: "defense"
+    id: "reactive-plating", branchId: "defense",
     classId: "technomancer",
     name: "Blindage réactif",
     description: "+15 % d'efficacité aux boucliers et -5 % aux dégâts ennemis.",
@@ -58,7 +58,7 @@ export const technomancerPassives: PassiveDefinition[] = [
     modifiers: { shieldStrengthMultiplier: 1.15, enemyDamageMultiplier: 0.95 }
   },
   {
-    id: "autonomous-targeting", branchId: "summoning"
+    id: "autonomous-targeting", branchId: "summoning",
     classId: "technomancer",
     name: "Ciblage autonome",
     description: "+12 % aux dégâts des invocations technologiques.",

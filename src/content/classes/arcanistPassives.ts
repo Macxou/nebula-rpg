@@ -3,7 +3,7 @@ import { bigValue } from "../../domain/combat/bigValue";
 
 export const arcanistPassives: PassiveDefinition[] = [
   {
-    id: "astral-attunement", branchId: "offense"
+    id: "astral-attunement", branchId: "offense",
     procDefinitions: [{ id: "astral-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.25) }] }],
     classId: "arcanist",
     name: "Accord astral",
@@ -12,7 +12,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     modifiers: { skillDamageMultiplier: 1.05 }
   },
   {
-    id: "overload-mastery", branchId: "offense"
+    id: "overload-mastery", branchId: "offense",
     procDefinitions: [{ id: "overload-critical", trigger: "on-critical", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.5) }] }],
     classId: "arcanist",
     name: "Maîtrise de surcharge",
@@ -22,7 +22,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     modifiers: { skillDamageMultiplier: 1.1 }
   },
   {
-    id: "mana-flow", branchId: "resource"
+    id: "mana-flow", branchId: "resource",
     procDefinitions: [{ id: "mana-surge", trigger: "on-skill-cast", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.2) }] }],
     classId: "arcanist",
     name: "Flux de mana",
@@ -31,7 +31,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     modifiers: { resourceRegenerationMultiplier: 1.1 }
   },
   {
-    id: "resonant-barrier", branchId: "defense"
+    id: "resonant-barrier", branchId: "defense",
     procDefinitions: [{ id: "barrier-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.1) }] }],
     classId: "arcanist",
     name: "Barrière résonante",
@@ -41,7 +41,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     modifiers: { shieldStrengthMultiplier: 1.1, resourceRegenerationMultiplier: 1.05 }
   },
   {
-    id: "temporal-discipline", branchId: "offense"
+    id: "temporal-discipline", branchId: "offense",
     procDefinitions: [{ id: "temporal-critical", trigger: "on-critical", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.25) }] }],
     classId: "arcanist",
     name: "Discipline temporelle",
@@ -50,7 +50,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     modifiers: { cooldownMultiplier: 0.95 }
   },
   {
-    id: "summoning-convergence", branchId: "summoning"
+    id: "summoning-convergence", branchId: "summoning",
     classId: "arcanist",
     name: "Convergence d'invocation",
     description: "Double le nombre de créatures invoquées. +20 % de PV, dégâts et défense ; +10 % de vitesse d'attaque des invocations.",
@@ -65,7 +65,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     }
   },
   {
-    id: "summoning-overload", branchId: "summoning"
+    id: "summoning-overload", branchId: "summoning",
     classId: "arcanist",
     name: "Essaim transcendant",
     description: "Multiplie encore par deux le nombre d'invocations. +15 % de PV, dégâts et défense ; +10 % de vitesse d'attaque.",
@@ -81,7 +81,7 @@ export const arcanistPassives: PassiveDefinition[] = [
     }
   },
   {
-    id: "weakening-field", branchId: "defense"
+    id: "weakening-field", branchId: "defense",
     procDefinitions: [{ id: "weakening-echo", trigger: "on-hit", effects: [{ kind: "extra-hit", target: "same", damageMultiplier: bigValue(0.15) }] }],
     classId: "arcanist",
     name: "Champ d'affaiblissement",
