@@ -432,7 +432,9 @@ export default function App() {
   }
 
   function updateEquipment(nextInventory: EquipmentState) {
-    const nextCombat = applyEquipmentStatsToCombat(latestCombat.current, nextInventory, activeClassIds);
+    const currentBuild = latestCharacter.current.builds[latestCharacter.current.activeBuildId];
+    const currentClassIds = currentBuild?.classIds ?? ["arcanist"];
+    const nextCombat = applyEquipmentStatsToCombat(latestCombat.current, nextInventory, currentClassIds);
     latestInventory.current = nextInventory;
     latestCombat.current = nextCombat;
     setInventory(nextInventory);
@@ -440,11 +442,13 @@ export default function App() {
   }
 
   function onEquip(instanceId: string) {
-    updateEquipment(equipItem(inventory, instanceId, activeClassIds, equipmentCatalog));
+    const currentBuild = latestCharacter.current.builds[latestCharacter.current.activeBuildId];
+    const currentClassIds = currentBuild?.classIds ?? ["arcanist"];
+    updateEquipment(equipItem(latestInventory.current, instanceId, currentClassIds, equipmentCatalog));
   }
 
   function onUnequip(slot: EquipmentSlot) {
-    updateEquipment(unequipItem(inventory, slot));
+    updateEquipment(unequipItem(latestInventory.current, slot));
   }
 
   function onRecycleItems(instanceIds: readonly string[]) {
@@ -1036,8 +1040,24 @@ export default function App() {
               if (!definition) return null;
               const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
               const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
-              return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
+              const currentSlotItemId = inventory.equippedBySlot[definition.slot];
+              const comparisonInventory = { ...inventory, equippedBySlot: { ...inventory.equippedBySlot, [definition.slot]: item.instanceId } };
+              const currentBonuses = getEquipmentBonuses(inventory, equipmentCatalog, activeClassIds);
+              const proposedBonuses = getEquipmentBonuses(comparisonInventory, equipmentCatalog, activeClassIds);
+              const comparisons = [
+                { label: "ATQ", delta: subtractBigValues(proposedBonuses.attackDamage, currentBonuses.attackDamage) },
+                { label: "PV", delta: subtractBigValues(proposedBonuses.maxHealth, currentBonuses.maxHealth) },
+                { label: "VIT", delta: subtractBigValues(proposedBonuses.attackSpeed, currentBonuses.attackSpeed) }
+              ].filter(entry => entry.delta.mantissa !== 0);
+              return <div className="inventory-item equipment-item-row" key={item.instanceId}>
+                <div className="equipment-item-copy">
+                  <strong className={definition.rarity}>{definition.name}</strong>
+                  <small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small>
+                  {!equipped && compatible && <small className="equipment-comparison">
+                    {currentSlotItemId ? "Remplace l'objet équipé · " : "Emplacement libre · "}
+                    {comparisons.length ? comparisons.map(entry => entry.label + " " + (entry.delta.mantissa > 0 ? "+" : "") + formatBigValue(entry.delta)).join(" · ") : "Aucun changement sur les statistiques principales"}
+                  </small>}
+                </div>
                 {equipped ? <span className="equipped-label">{compatible ? "ÉQUIPÉ" : "ÉQUIPÉ · INACTIF"}</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
               </div>;
             })}
