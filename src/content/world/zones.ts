@@ -14,16 +14,16 @@ export const enemyCatalog: EnemyDefinition[] = [
   {
     id: "sanctuary-warden",
     bossPhases: [
-      { id: "warden-awakening", name: "Sceau brisé", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.1 },
-      { id: "warden-wrath", name: "Courroux astral", healthThresholdPercent: 35, enemyDamageMultiplier: 1.25, attackSpeedMultiplier: 1.15 }
+      { id: "warden-awakening", name: "Sceau brisé", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.1 , damageTakenMultiplier: 0.8},
+      { id: "warden-wrath", name: "Courroux astral", healthThresholdPercent: 35, enemyDamageMultiplier: 1.25, attackSpeedMultiplier: 1.15 , damageTakenMultiplier: 1.15}
     ],
     name: "Gardien du sanctuaire", level: 4, rarity: "boss", health: bigValue(1300), damage: bigValue(22), attacksPerSecond: 0.6, experienceReward: bigValue(110), lootTableId: "sanctuary-warden"
   },
   {
     id: "astral-archon",
     bossPhases: [
-      { id: "archon-awakening", name: "Couronne éveillée", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.1 },
-      { id: "archon-collapse", name: "Effondrement astral", healthThresholdPercent: 35, enemyDamageMultiplier: 1.2, attackSpeedMultiplier: 1.15 }
+      { id: "archon-awakening", name: "Couronne éveillée", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.1 , damageTakenMultiplier: 0.8},
+      { id: "archon-collapse", name: "Effondrement astral", healthThresholdPercent: 35, enemyDamageMultiplier: 1.2, attackSpeedMultiplier: 1.15 , damageTakenMultiplier: 1.15}
     ],
     name: "Archonte astral", level: 4, rarity: "boss", health: bigValue(1450), damage: bigValue(20), attacksPerSecond: 0.65, experienceReward: bigValue(120), lootTableId: "sanctuary-warden"
   },
@@ -34,16 +34,16 @@ export const enemyCatalog: EnemyDefinition[] = [
   {
     id: "garden-colossus",
     bossPhases: [
-      { id: "colossus-roots", name: "Racines éveillées", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.05 },
-      { id: "colossus-crush", name: "Écrasement", healthThresholdPercent: 30, enemyDamageMultiplier: 1.25, attackSpeedMultiplier: 1.1 }
+      { id: "colossus-roots", name: "Racines éveillées", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.05 , damageTakenMultiplier: 0.8},
+      { id: "colossus-crush", name: "Écrasement", healthThresholdPercent: 30, enemyDamageMultiplier: 1.25, attackSpeedMultiplier: 1.1 , damageTakenMultiplier: 1.15}
     ],
     name: "Colosse des jardins", level: 7, rarity: "boss", health: bigValue(2200), damage: bigValue(24), attacksPerSecond: 0.75, experienceReward: bigValue(260), lootTableId: "garden-colossus"
   },
   {
     id: "rootheart-titan",
     bossPhases: [
-      { id: "titan-awakening", name: "Cœur enraciné", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.05 },
-      { id: "titan-overgrowth", name: "Croissance dévorante", healthThresholdPercent: 30, enemyDamageMultiplier: 1.2, attackSpeedMultiplier: 1.1 }
+      { id: "titan-awakening", name: "Cœur enraciné", healthThresholdPercent: 70, enemyDamageMultiplier: 1.05, attackSpeedMultiplier: 1.05 , damageTakenMultiplier: 0.8},
+      { id: "titan-overgrowth", name: "Croissance dévorante", healthThresholdPercent: 30, enemyDamageMultiplier: 1.2, attackSpeedMultiplier: 1.1 , damageTakenMultiplier: 1.15}
     ],
     name: "Titan du cœur-racine", level: 7, rarity: "boss", health: bigValue(2350), damage: bigValue(23), attacksPerSecond: 0.8, experienceReward: bigValue(275), lootTableId: "garden-colossus"
   },
@@ -54,16 +54,16 @@ export const enemyCatalog: EnemyDefinition[] = [
   {
     id: "abyssal-engine",
     bossPhases: [
-      { id: "engine-overheat", name: "Surchauffe", healthThresholdPercent: 70, enemyDamageMultiplier: 1.1, attackSpeedMultiplier: 1.1 },
-      { id: "engine-core-break", name: "Rupture du noyau", healthThresholdPercent: 30, enemyDamageMultiplier: 1.35, attackSpeedMultiplier: 1.15 }
+      { id: "engine-overheat", name: "Surchauffe", healthThresholdPercent: 70, enemyDamageMultiplier: 1.1, attackSpeedMultiplier: 1.1 , damageTakenMultiplier: 0.8},
+      { id: "engine-core-break", name: "Rupture du noyau", healthThresholdPercent: 30, enemyDamageMultiplier: 1.35, attackSpeedMultiplier: 1.15 , damageTakenMultiplier: 1.15}
     ],
     name: "Moteur abyssal", level: 15, rarity: "boss", health: bigValue(3500), damage: bigValue(30), attacksPerSecond: 0.9, experienceReward: bigValue(850), lootTableId: "abyssal-engine"
   },
   {
     id: "singularity-devourer",
     bossPhases: [
-      { id: "devourer-awakening", name: "Faim singulière", healthThresholdPercent: 70, enemyDamageMultiplier: 1.1, attackSpeedMultiplier: 1.1 },
-      { id: "devourer-collapse", name: "Dévoration", healthThresholdPercent: 30, enemyDamageMultiplier: 1.3, attackSpeedMultiplier: 1.15 }
+      { id: "devourer-awakening", name: "Faim singulière", healthThresholdPercent: 70, enemyDamageMultiplier: 1.1, attackSpeedMultiplier: 1.1 , damageTakenMultiplier: 0.8},
+      { id: "devourer-collapse", name: "Dévoration", healthThresholdPercent: 30, enemyDamageMultiplier: 1.3, attackSpeedMultiplier: 1.15 , damageTakenMultiplier: 1.15}
     ],
     name: "Dévoreur de singularité", level: 15, rarity: "boss", health: bigValue(3700), damage: bigValue(28), attacksPerSecond: 0.95, experienceReward: bigValue(900), lootTableId: "abyssal-engine"
   }

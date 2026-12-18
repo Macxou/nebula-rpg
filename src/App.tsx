@@ -197,6 +197,7 @@ function isSkillCombatState(value: unknown): value is SkillCombatState {
     (value.bossPhaseId === undefined || typeof value.bossPhaseId === "string") &&
     (value.bossPhaseDamageMultiplier === undefined || (typeof value.bossPhaseDamageMultiplier === "number" && Number.isFinite(value.bossPhaseDamageMultiplier) && value.bossPhaseDamageMultiplier > 0)) &&
     (value.bossPhaseAttackSpeedMultiplier === undefined || (typeof value.bossPhaseAttackSpeedMultiplier === "number" && Number.isFinite(value.bossPhaseAttackSpeedMultiplier) && value.bossPhaseAttackSpeedMultiplier > 0)) &&
+    (value.bossPhaseDamageTakenMultiplier === undefined || (typeof value.bossPhaseDamageTakenMultiplier === "number" && Number.isFinite(value.bossPhaseDamageTakenMultiplier) && value.bossPhaseDamageTakenMultiplier > 0)) &&
     (value.nextScheduledHitSequence === undefined || (typeof value.nextScheduledHitSequence === "string" && /^[1-9]\d*$/.test(value.nextScheduledHitSequence))) &&
     (value.scheduledHits === undefined || (Array.isArray(value.scheduledHits) && value.scheduledHits.every(hit =>
       isRecord(hit) && typeof hit.id === "string" && /^[1-9]\d*$/.test(hit.id) &&

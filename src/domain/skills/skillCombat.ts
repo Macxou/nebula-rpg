@@ -62,6 +62,7 @@ export interface SkillCombatState {
   bossPhaseId?: string;
   bossPhaseDamageMultiplier?: number;
   bossPhaseAttackSpeedMultiplier?: number;
+  bossPhaseDamageTakenMultiplier?: number;
   scheduledHits?: ScheduledMultiHit[];
   nextScheduledHitSequence?: string;
 }
@@ -169,7 +170,7 @@ function updateBossPhase(combat: CombatState, skills: SkillCombatState, phases: 
   const progress = Math.max(0, Math.min(1, 1 - remaining / oldInterval));
   const nextEnemyAttackAtMs = combat.elapsedMs + (1 - progress) * newInterval;
   if (!Number.isFinite(nextEnemyAttackAtMs) || nextEnemyAttackAtMs < combat.elapsedMs) throw new RangeError("Boss phase produced an invalid enemy attack schedule");
-  return { ...skills, bossPhaseId: candidate.id, bossPhaseDamageMultiplier: candidate.enemyDamageMultiplier, bossPhaseAttackSpeedMultiplier: candidate.attackSpeedMultiplier, nextEnemyAttackAtMs };
+  return { ...skills, bossPhaseId: candidate.id, bossPhaseDamageMultiplier: candidate.enemyDamageMultiplier, bossPhaseAttackSpeedMultiplier: candidate.attackSpeedMultiplier, bossPhaseDamageTakenMultiplier: candidate.damageTakenMultiplier ?? 1, nextEnemyAttackAtMs };
 }
 
 function regenerateResource(state: SkillCombatState, elapsedMs: number, multiplier: number): SkillCombatState {
@@ -272,7 +273,7 @@ export function advanceCombatWithSkills(
     skills = { ...skills, criticalRandomState: randomState };
     const critical = randomState / 0x100000000 < (skills.criticalChance ?? 0.05);
     return {
-      damage: critical ? multiplyBigValues(damage, skills.criticalMultiplier ?? bigValue("1.5")) : damage,
+      damage: multiplyBigValues(critical ? multiplyBigValues(damage, skills.criticalMultiplier ?? bigValue("1.5")) : damage, bigValue(skills.bossPhaseDamageTakenMultiplier ?? 1)),
       critical
     };
   };
