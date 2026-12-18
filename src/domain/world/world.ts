@@ -205,5 +205,7 @@ export function selectRandomEnemyInSameTier(
     throw new RangeError("Random source must return a finite value in the [0, 1) range");
   }
   const selectedId = candidates[Math.floor(roll * candidates.length)]!;
-  return { ...state, encounterEnemyId: selectedId };
+  return zone.enemyIds.includes(selectedId)
+    ? { ...state, encounterIndex: zone.enemyIds.indexOf(selectedId), encounterEnemyId: undefined }
+    : { ...state, encounterEnemyId: selectedId };
 }
