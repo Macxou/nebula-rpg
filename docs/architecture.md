@@ -89,17 +89,3 @@ Les assets finaux doivent respecter une direction artistique documentée. Les pl
 Mesurer avant d'optimiser. Surveiller en particulier le poids des assets, le nombre d'objets animés, les allocations répétées et le coût des mises à jour React/Phaser.
 
 Toute optimisation doit préserver la lisibilité et la testabilité.
-
-
-## Première tranche implémentée
-
-Les modules suivants constituent le premier noyau métier :
-
-- `src/domain/shared/bigValue.ts` : valeurs non négatives à mantisse/exposant, sérialisables en JSON.
-- `src/domain/random/seededRandom.ts` : RNG xorshift32 déterministe, état persistant.
-- `src/domain/character/character.ts` : courbe XP, niveaux, statistiques de base et déblocage de classes.
-- `src/domain/world/world.ts` : trois zones, catalogue d'ennemis, paliers et scaling.
-- `src/domain/combat/combat.ts` : résolution des attaques et régénération aux instants d'événements.
-- `src/application/game/game.ts` : orchestration des combats, récompenses, changements de zone/palier et reprise.
-
-Cette tranche ne comprend pas encore l'interface de combat, les objets, le butin, la sauvegarde ni la simulation hors ligne. Ces éléments restent des étapes obligatoires avant de qualifier la V1 de jouable.

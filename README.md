@@ -2,7 +2,7 @@
 
 NÉBULA est un RPG web conçu pour fonctionner sur desktop et mobile, avec une attention particulière à Safari/iOS, aux performances et au fonctionnement hors ligne.
 
-Le moteur de jeu de base est en cours de reconstruction. La première tranche métier est ajoutée, mais la V1 ne sera déclarée jouable qu'après intégration de l'interface, du butin/équipement et de la persistance.
+Le dépôt est actuellement une **fondation technique**, pas encore une version jouable.
 
 ## État actuel
 
@@ -10,8 +10,6 @@ Le moteur de jeu de base est en cours de reconstruction. La première tranche m�
 - Phaser est conservé pour le rendu et les scènes de jeu.
 - PWA et publication des assets via Cloudflare Workers.
 - Tests automatisés avec Vitest.
-- Domaine initial : `BigValue`, progression XP/classes, trois zones, paliers de monde et combat automatique événementiel.
-- Simulation déterministe indépendante de la fréquence de rendu.
 - La branche `develop` est la branche d'intégration et de production.
 - Les anciens systèmes de gameplay ont été retirés lors de la remise à plat. Les anciennes sauvegardes locales ne sont pas chargées.
 
