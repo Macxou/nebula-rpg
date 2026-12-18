@@ -83,6 +83,26 @@ export const summonCatalog: readonly SummonDefinition[] = [
     id: "war-echo", classId: "guardian", specializationId: "berserker",
     name: "Écho de guerre", description: "Un avatar agressif qui convertit la rage en dégâts.",
     baseCount: "1", baseStats: { health: bigValue(170), damage: bigValue(24), defense: bigValue(10), attacksPerSecond: 0.9 }, aggroPriority: 25, durationMs: 18000
+  },
+  {
+    id: "astral-comet", classId: "arcanist", specializationId: "destruction",
+    name: "Comète astrale", description: "Un projectile vivant fragile qui concentre ses impacts sur la cible.",
+    baseCount: "1", baseStats: { health: bigValue(95), damage: bigValue(42), defense: bigValue(3), attacksPerSecond: 0.65 }, aggroPriority: 0, durationMs: 16000
+  },
+  {
+    id: "chrono-wisp", classId: "arcanist", specializationId: "control",
+    name: "Feu follet chronal", description: "Une présence défensive qui maintient une pression régulière.",
+    baseCount: "1", baseStats: { health: bigValue(210), damage: bigValue(13), defense: bigValue(16), attacksPerSecond: 0.8 }, aggroPriority: 30, durationMs: 26000
+  },
+  {
+    id: "sentinel-drone", classId: "technomancer", specializationId: "support",
+    name: "Drone sentinelle", description: "Un drone de soutien blindé qui détourne une partie de la pression ennemie.",
+    baseCount: "1", baseStats: { health: bigValue(230), damage: bigValue(11), defense: bigValue(20), attacksPerSecond: 0.75 }, aggroPriority: 55, durationMs: 28000
+  },
+  {
+    id: "chainbound-warden", classId: "guardian", specializationId: "control",
+    name: "Gardien entravé", description: "Un protecteur lourd qui ralentit le rythme du combat par sa présence.",
+    baseCount: "1", baseStats: { health: bigValue(280), damage: bigValue(14), defense: bigValue(24), attacksPerSecond: 0.65 }, aggroPriority: 85, durationMs: 30000
   }
 ];
 

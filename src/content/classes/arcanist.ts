@@ -4,6 +4,26 @@ import type { SkillDefinition } from "../../domain/skills/automaticSkill";
 /** Initial tuning values; these are content data, not final balance values. */
 export const arcanistSkills: SkillDefinition[] = [
   {
+    id: "astral-comet-call",
+    name: "Invocation de la comète astrale",
+    classId: "arcanist",
+    specializationId: "destruction",
+    cooldownMs: 24000,
+    resourceCost: bigValue(42),
+    condition: { kind: "always" },
+    effect: { kind: "summon", summonId: "astral-comet" }
+  },
+  {
+    id: "chrono-wisp-call",
+    name: "Invocation du feu follet chronal",
+    classId: "arcanist",
+    specializationId: "control",
+    cooldownMs: 26000,
+    resourceCost: bigValue(38),
+    condition: { kind: "always" },
+    effect: { kind: "summon", summonId: "chrono-wisp" }
+  },
+  {
     id: "astral-projectile",
     name: "Projectile astral",
     classId: "arcanist",
