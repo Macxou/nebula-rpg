@@ -296,6 +296,7 @@ export default function App() {
   const latestSkillCombat = useRef<SkillCombatState>(createSkillCombatState(initialEnemy.attacksPerSecond));
   const latestCombatModifiers = useRef<CombatSpecializationModifiers>(DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS);
   const latestOfflineRemaining = useRef(0);
+  const defeatRestartTimeout = useRef<number | null>(null);
   const latestSkillLoadout = useRef<{ skillId: string; priority: number; enabled: boolean }[]>([]);
   const [combat, setCombat] = useState<CombatState>(() => applyEquipmentStatsToCombat(createCombatState({ health: initialEnemy.health, damage: initialEnemy.damage }), createStarterEquipmentState(), ["arcanist"]));
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
@@ -393,21 +394,25 @@ export default function App() {
     setCharacter(nextCharacter);
   }
 
-  function startEncounter(nextWorld: WorldState) {
+  function startEncounter(nextWorld: WorldState, navigateToCombat = true) {
+    if (defeatRestartTimeout.current !== null) {
+      window.clearTimeout(defeatRestartTimeout.current);
+      defeatRestartTimeout.current = null;
+    }
     const nextEnemy = getCurrentEnemy(nextWorld, zoneCatalog, enemyCatalog);
     latestWorldState.current = nextWorld;
     latestEnemy.current = nextEnemy;
     setWorldState(nextWorld);
     const nextCombat = applyEquipmentStatsToCombat(
       createCombatState({ health: nextEnemy.health, damage: nextEnemy.damage }),
-      inventory,
-      activeClassIds
+      latestInventory.current,
+      latestCharacter.current.builds[latestCharacter.current.activeBuildId]?.classIds ?? ["arcanist"]
     );
     latestCombat.current = nextCombat;
     latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, latestCharacter.current.unlockedClassIds);
     setCombat(nextCombat);
     setSkillCombat(latestSkillCombat.current);
-    setScreen("combat");
+    if (navigateToCombat) setScreen("combat");
   }
 
   function onSelectZone(zoneId: string) {
@@ -746,6 +751,7 @@ export default function App() {
           setCombat(nextCombat);
           setSkillCombat(latestSkillCombat.current);
         } else if (!latestSkillCombat.current.playerDefeated) {
+          const wasPlayerDefeated = latestSkillCombat.current.playerDefeated;
           const result = advanceCombatWithSkills(
             latestCombat.current,
             latestSkillCombat.current,
@@ -768,6 +774,13 @@ export default function App() {
           latestSkillCombat.current = result.skills;
           setCombat(result.combat);
           setSkillCombat(result.skills);
+          if (!wasPlayerDefeated && result.skills.playerDefeated && defeatRestartTimeout.current === null) {
+            // Give the defeat state a moment to be visible, then retry the same encounter automatically.
+            defeatRestartTimeout.current = window.setTimeout(() => {
+              defeatRestartTimeout.current = null;
+              startEncounter(latestWorldState.current, false);
+            }, 1500);
+          }
           const defeatedEvents = result.events.filter(event => event.type === "enemy-defeated");
           if (defeatedEvents.length > 0) {
             const defeatedEnemy = latestEnemy.current;
@@ -807,6 +820,10 @@ export default function App() {
     return () => {
       active = false;
       cancelAnimationFrame(frame);
+      if (defeatRestartTimeout.current !== null) {
+        window.clearTimeout(defeatRestartTimeout.current);
+        defeatRestartTimeout.current = null;
+      }
     };
   }, [isLoaded]);
 
