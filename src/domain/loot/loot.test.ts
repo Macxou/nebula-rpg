@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
-import { createEquipmentState } from "../equipment/equipment";
+import { addOwnedItem, createEquipmentState, equipItem } from "../equipment/equipment";
 import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
 import { compareOwnedEquipment, createLootState, getRecycleValue, recycleOwnedItem, recycleOwnedItems, rollItemAffixes, rollLoot } from "./loot";
 
