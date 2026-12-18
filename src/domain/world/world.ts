@@ -8,6 +8,8 @@ export interface BossPhaseDefinition {
   healthThresholdPercent: number;
   enemyDamageMultiplier: number;
   attackSpeedMultiplier: number;
+  /** Multiplier applied to all player and summon damage while this phase is active. */
+  damageTakenMultiplier?: number;
 }
 export interface EnemyDefinition {
   id: string;
@@ -62,7 +64,8 @@ function validateCatalog(zones: readonly ZoneDefinition[], enemies?: readonly En
         throw new RangeError("Boss phase thresholds must be strictly descending percentages between zero and one hundred");
       }
       if (!Number.isFinite(phase.enemyDamageMultiplier) || phase.enemyDamageMultiplier <= 0 ||
-          !Number.isFinite(phase.attackSpeedMultiplier) || phase.attackSpeedMultiplier <= 0) {
+          !Number.isFinite(phase.attackSpeedMultiplier) || phase.attackSpeedMultiplier <= 0 ||
+          (phase.damageTakenMultiplier !== undefined && (!Number.isFinite(phase.damageTakenMultiplier) || phase.damageTakenMultiplier <= 0))) {
         throw new RangeError("Boss phase multipliers must be positive and finite");
       }
       previousThreshold = phase.healthThresholdPercent;

@@ -41,6 +41,15 @@ describe("automatic skill combat integration", () => {
     expect(result.events.filter(event => event.type === "player-hit")).toHaveLength(2);
   });
 
+  it("applies boss phase damage resistance to player and summon damage after the phase begins", () => {
+    const combat = { ...createCombatState({ health: bigValue(1000), damage: bigValue(0) }), playerDamage: bigValue(100), nextAttackAtMs: 800 };
+    const phases = [{ id: "armored", name: "Carapace renforcée", healthThresholdPercent: 90, enemyDamageMultiplier: 1, attackSpeedMultiplier: 1, damageTakenMultiplier: 0.5 }];
+    const result = advanceCombatWithSkills(combat, createSkillCombatState(0.1), 2000, [], [], undefined, [], phases);
+    expect(result.skills.bossPhaseId).toBe("armored");
+    expect(result.skills.bossPhaseDamageTakenMultiplier).toBe(0.5);
+    expect(result.combat.enemyHp).toEqual(bigValue(850));
+  });
+
   it("applies temporary weakness to enemy attacks and expires it", () => {
     const weaknessSkill = {
       id: "temporal-bind",
