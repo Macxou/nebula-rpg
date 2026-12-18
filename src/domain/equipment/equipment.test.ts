@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { equipmentCatalog } from "../../content/items/catalog";
 import {
-  addOwnedItem, calculateCharacterStats, createEquipmentState, equipItem,
+  addOwnedItem, calculateCharacterStats, createEquipmentState, EQUIPMENT_SLOTS, equipItem,
   getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, unequipItem
 } from "./equipment";
 
 describe("inventory and equipment", () => {
+  it("defines twelve distinct equipment slots and provides an item for each", () => {
+    expect(EQUIPMENT_SLOTS).toHaveLength(12);
+    expect(new Set(EQUIPMENT_SLOTS).size).toBe(12);
+    for (const slot of EQUIPMENT_SLOTS) {
+      expect(equipmentCatalog.some(item => item.slot === slot), slot).toBe(true);
+    }
+  });
+
   it("adds owned item instances without duplicating IDs", () => {
     const state = createEquipmentState();
     const next = addOwnedItem(state, { instanceId: "focus-1", definitionId: "arcanist-astral-focus" }, equipmentCatalog);

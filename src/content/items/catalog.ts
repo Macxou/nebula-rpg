@@ -34,6 +34,34 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     statModifiers: { attackDamage: bigValue(4), attackSpeed: bigValue("0.03") }
   },
   {
+    id: "sanctuary-buckler",
+    name: "Bocle des veilleurs",
+    slot: "offhand",
+    rarity: "uncommon",
+    statModifiers: { maxHealth: bigValue(22), attackDamage: bigValue(3) }
+  },
+  {
+    id: "twilight-ring",
+    name: "Anneau du crépuscule",
+    slot: "ring2",
+    rarity: "rare",
+    statModifiers: { attackDamage: bigValue(9), attackSpeed: bigValue("0.06") }
+  },
+  {
+    id: "first-star-fragment",
+    name: "Fragment du premier astre",
+    slot: "artifact",
+    rarity: "epic",
+    statModifiers: { attackDamage: bigValue(28), maxHealth: bigValue(24), summonDamageMultiplier: bigValue(1.15) }
+  },
+  {
+    id: "origins-relic",
+    name: "Relique des origines",
+    slot: "relic",
+    rarity: "legendary",
+    statModifiers: { attackDamage: bigValue(42), maxHealth: bigValue(48), summonHealthMultiplier: bigValue(1.2) }
+  },
+  {
     id: "void-thread-mantle",
     name: "Manteau de fil du Néant",
     slot: "legs",
@@ -137,7 +165,8 @@ export const starterLootTable: LootTable = {
   creditsMin: 8,
   creditsMax: 15,
   entries: [
-    { definitionId: "wanderer-hood", weight: 55 },
+    { definitionId: "wanderer-hood", weight: 50 },
+    { definitionId: "sanctuary-buckler", weight: 5 },
     { definitionId: "prismatic-ring", weight: 30 },
     { definitionId: "void-thread-mantle", weight: 12 },
     { definitionId: "fractured-star", weight: 3 }
@@ -154,7 +183,8 @@ export const lootTableCatalog: LootTable[] = [
       { definitionId: "void-thread-mantle", weight: 55 },
       { definitionId: "fractured-star", weight: 35 },
       { definitionId: "crystal-bloom-circlet", weight: 10 },
-      { definitionId: "astral-summoner-focus", weight: 5 }
+      { definitionId: "astral-summoner-focus", weight: 5 },
+      { definitionId: "twilight-ring", weight: 5 }
     ]
   },
   {
@@ -174,7 +204,8 @@ export const lootTableCatalog: LootTable[] = [
     entries: [
       { definitionId: "prismatic-gauntlets", weight: 45 },
       { definitionId: "rift-scepter", weight: 35 },
-      { definitionId: "fractured-star", weight: 20 }
+      { definitionId: "fractured-star", weight: 20 },
+      { definitionId: "first-star-fragment", weight: 10 }
     ]
   },
   {
@@ -195,7 +226,8 @@ export const lootTableCatalog: LootTable[] = [
     entries: [
       { definitionId: "abyssal-cuirass", weight: 55 },
       { definitionId: "singularity-core", weight: 45 },
-      { definitionId: "guardian-oath-standard", weight: 10 }
+      { definitionId: "guardian-oath-standard", weight: 10 },
+      { definitionId: "origins-relic", weight: 5 }
     ]
   }
 ];
