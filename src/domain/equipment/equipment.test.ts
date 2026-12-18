@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { equipmentCatalog } from "../../content/items/catalog";
 import {
-  addOwnedItem, calculateCharacterStats, createEquipmentState, equipItem,
+  addOwnedItem, calculateCharacterStats, createEquipmentState, dismantleItem, equipItem,
   getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, unequipItem
 } from "./equipment";
 
@@ -135,6 +135,31 @@ describe("inventory and equipment", () => {
         { id: "same", name: "B", stat: "maxHealth", value: bigValue(1) }
       ]
     }, equipmentCatalog)).toThrow("unique");
+  });
+
+
+  it("dismantles unequipped items and awards credits according to rarity", () => {
+    const expected = [
+      ["wanderer-hood", 5],
+      ["arcanist-starglass-robe", 12],
+      ["void-thread-mantle", 30],
+      ["fractured-star", 75],
+      ["abyssal-cuirass", 200]
+    ] as const;
+    for (const [definitionId, credits] of expected) {
+      const state = addOwnedItem(createEquipmentState(), { instanceId: "salvage-1", definitionId }, equipmentCatalog);
+      const result = dismantleItem(state, "salvage-1", equipmentCatalog);
+      expect(result.inventory.items).toHaveLength(0);
+      expect(result.creditsAwarded).toEqual(bigValue(credits));
+      expect(state.items).toHaveLength(1);
+    }
+  });
+
+  it("prevents dismantling equipped or unknown items", () => {
+    let state = addOwnedItem(createEquipmentState(), { instanceId: "equipped-hood", definitionId: "wanderer-hood" }, equipmentCatalog);
+    state = equipItem(state, "equipped-hood", ["arcanist"], equipmentCatalog);
+    expect(() => dismantleItem(state, "equipped-hood", equipmentCatalog)).toThrow("Unequip");
+    expect(() => dismantleItem(state, "missing", equipmentCatalog)).toThrow("not owned");
   });
 
   it("requires unequipping before removing an item", () => {
