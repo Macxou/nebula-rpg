@@ -93,7 +93,10 @@ describe("world zones and encounters", () => {
   it("defines ordered, valid phases only for bosses", () => {
     const bosses = enemyCatalog.filter(enemy => enemy.rarity === "boss");
     expect(bosses.every(enemy => (enemy.bossPhases?.length ?? 0) >= 2)).toBe(true);
-    expect(bosses.every(enemy => enemy.bossPhases?.every(phase => phase.damageTakenMultiplier === undefined || (Number.isFinite(phase.damageTakenMultiplier) && phase.damageTakenMultiplier > 0))).toBe(true);
+    expect(bosses.every(enemy => enemy.bossPhases?.every(phase =>
+      phase.damageTakenMultiplier === undefined ||
+      (Number.isFinite(phase.damageTakenMultiplier) && phase.damageTakenMultiplier > 0)
+    ))).toBe(true);
     const invalid = {
       ...enemyCatalog.find(enemy => enemy.rarity === "boss")!,
       bossPhases: [
