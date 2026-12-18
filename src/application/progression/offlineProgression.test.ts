@@ -141,4 +141,13 @@ describe("offline progression", () => {
     expect(result.report.elapsedMsConsumed).toBe(0);
     expect(result.report.encountersDefeated).toBe(0);
   });
+  it("applies the selected world tier to offline enemy stats and rewards", () => {
+    const input = createInput(1000);
+    const tierTwo = { ...input, world: { ...input.world, worldTier: 2 } };
+    const result = simulateOfflineProgress(tierTwo);
+    expect(result.report.encountersDefeated).toBe(1);
+    expect(result.report.experienceAwarded).toEqual(bigValue(33.75));
+    expect(result.combat.enemyMaxHp).toEqual(bigValue(609));
+  });
+
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { bigValue, multiplyBigValues } from "../combat/bigValue";
 import { enemyCatalog, zoneCatalog } from "../../content/world/zones";
-import { advanceWorldEncounter, createWorldState, getCurrentEnemy, isWorldState, selectZone, unlockAvailableZones, selectRandomEnemyInSameTier } from "./world";
+import { advanceWorldEncounter, createWorldState, getCurrentEnemy, getMaximumWorldTier, isWorldState, selectZone, selectWorldTier, unlockAvailableZones, selectRandomEnemyInSameTier } from "./world";
 
 describe("world zones and encounters", () => {
   it("starts in the first level-one zone and resolves its first enemy", () => {
@@ -131,6 +132,47 @@ describe("world zones and encounters", () => {
       ]
     };
     expect(isWorldState(createWorldState(zoneCatalog), zoneCatalog, [invalid, ...enemyCatalog.filter(enemy => enemy.id !== invalid.id)])).toBe(false);
+  });
+
+  it("unlocks an unbounded sequence of world tiers from character level", () => {
+    expect(getMaximumWorldTier(1)).toBe(1);
+    expect(getMaximumWorldTier(10)).toBe(1);
+    expect(getMaximumWorldTier(11)).toBe(2);
+    expect(getMaximumWorldTier(21)).toBe(3);
+    expect(getMaximumWorldTier(1_000_001)).toBe(100_001);
+  });
+
+  it("scales enemy health, damage and experience deterministically by world tier", () => {
+    const initial = createWorldState(zoneCatalog);
+    const base = getCurrentEnemy(initial, zoneCatalog, enemyCatalog);
+    const tierTwo = selectWorldTier(initial, 2, 11);
+    const scaled = getCurrentEnemy(tierTwo, zoneCatalog, enemyCatalog);
+
+    expect(scaled.health).toEqual(multiplyBigValues(base.health, bigValue(1.45)));
+    expect(scaled.damage).toEqual(multiplyBigValues(base.damage, bigValue(1.25)));
+    expect(scaled.experienceReward).toEqual(multiplyBigValues(base.experienceReward, bigValue(1.35)));
+    expect(getCurrentEnemy(tierTwo, zoneCatalog, enemyCatalog)).toEqual(scaled);
+    expect(getCurrentEnemy(initial, zoneCatalog, enemyCatalog)).toEqual(base);
+  });
+
+  it("preserves tier 1 for legacy saves and rejects invalid or locked tiers", () => {
+    const initial = createWorldState(zoneCatalog);
+    const legacy = { ...initial };
+    delete (legacy as { worldTier?: number }).worldTier;
+    expect(isWorldState(legacy, zoneCatalog, enemyCatalog)).toBe(true);
+    expect(getCurrentEnemy(legacy, zoneCatalog, enemyCatalog)).toEqual(getCurrentEnemy(initial, zoneCatalog, enemyCatalog));
+    expect(() => selectWorldTier(initial, 2, 10)).toThrow("locked");
+    expect(() => selectWorldTier(initial, 0, 20)).toThrow("positive safe integer");
+    expect(isWorldState({ ...initial, worldTier: 0 }, zoneCatalog, enemyCatalog)).toBe(false);
+    expect(isWorldState({ ...initial, worldTier: 1.5 }, zoneCatalog, enemyCatalog)).toBe(false);
+  });
+
+  it("resets the encounter when the selected world tier changes", () => {
+    const initial = { ...createWorldState(zoneCatalog), encounterIndex: 2, encounterEnemyId: "sanctuary-vanguard" };
+    const selected = selectWorldTier(initial, 2, 11);
+    expect(selected.worldTier).toBe(2);
+    expect(selected.encounterIndex).toBe(0);
+    expect(selected.encounterEnemyId).toBeUndefined();
   });
 
 });
