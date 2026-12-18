@@ -1,16 +1,30 @@
 import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "../combat/bigValue";
-import { addOwnedItem, countAffixValueToIntegerString, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type RolledItemAffix } from "../equipment/equipment";
+import { addOwnedItem, countAffixValueToIntegerString, removeOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type ItemRarity, type RolledItemAffix } from "../equipment/equipment";
 
 export interface LootDrop {
   instanceId: string;
   definitionId: string;
   sourceId: string;
   obtainedAtSequence: number;
+  recycled?: boolean;
+  recycleCreditsAwarded?: BigValue;
+}
+export interface RecycledLootItem {
+  instanceId: string;
+  definitionId: string;
+  rarity: ItemRarity;
+  creditsAwarded: BigValue;
+  sourceId: string;
+  recycledAtSequence: number;
 }
 export interface LootState {
   credits: BigValue;
   drops: LootDrop[];
   nextDropSequence: number;
+  autoRecycleEnabled?: boolean;
+  autoRecycleCommon?: boolean;
+  autoRecycleUncommon?: boolean;
+  recycledItems?: RecycledLootItem[];
 }
 export interface LootTableEntry {
   definitionId: string;
@@ -28,8 +42,56 @@ export interface LootReward {
   creditsAwarded: BigValue;
   drops: LootDrop[];
 }
+const RECYCLE_CREDITS_BY_RARITY: Record<ItemRarity, number> = {
+  common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200
+};
+export function getRecycleValue(rarity: ItemRarity): BigValue {
+  return bigValue(RECYCLE_CREDITS_BY_RARITY[rarity]);
+}
 export function createLootState(): LootState {
-  return { credits: bigValue(0), drops: [], nextDropSequence: 1 };
+  return {
+    credits: bigValue(0), drops: [], nextDropSequence: 1,
+    autoRecycleEnabled: false, autoRecycleCommon: false, autoRecycleUncommon: false,
+    recycledItems: []
+  };
+}
+export interface RecycleReward {
+  state: LootState;
+  inventory: EquipmentState;
+  creditsAwarded: BigValue;
+}
+export function recycleOwnedItem(
+  state: LootState,
+  inventory: EquipmentState,
+  instanceId: string,
+  catalog: readonly EquipmentDefinition[]
+): RecycleReward {
+  const owned = inventory.items.find(item => item.instanceId === instanceId);
+  if (!owned) throw new Error("Item is not owned: " + instanceId);
+  if (Object.values(inventory.equippedBySlot).includes(instanceId)) {
+    throw new Error("Equipped items cannot be recycled");
+  }
+  const definition = catalog.find(item => item.id === owned.definitionId);
+  if (!definition) throw new Error("Unknown item definition: " + owned.definitionId);
+  const creditsAwarded = getRecycleValue(definition.rarity);
+  const nextInventory = removeOwnedItem(inventory, instanceId);
+  const recycledItem: RecycledLootItem = {
+    instanceId, definitionId: definition.id, rarity: definition.rarity, creditsAwarded,
+    sourceId: state.drops.find(drop => drop.instanceId === instanceId)?.sourceId ?? "inventory",
+    recycledAtSequence: state.recycledItems?.length ?? 0
+  };
+  return {
+    state: {
+      ...state,
+      credits: addBigValues(state.credits, creditsAwarded),
+      recycledItems: [...(state.recycledItems ?? []), recycledItem],
+      drops: state.drops.map(drop => drop.instanceId === instanceId
+        ? { ...drop, recycled: true, recycleCreditsAwarded: creditsAwarded }
+        : drop)
+    },
+    inventory: nextInventory,
+    creditsAwarded
+  };
 }
 function seededUnit(seed: number): number {
   let value = seed >>> 0;
@@ -145,9 +207,24 @@ export function rollLoot(
       if (inventory.items.some(item => item.instanceId === instanceId)) throw new Error("Loot item ID already exists: " + instanceId);
       const drop: LootDrop = { instanceId, definitionId: selected.definitionId, sourceId, obtainedAtSequence: sequence };
       const affixes = rollItemAffixes(seed ^ 0x27d4eb2d, definition.rarity, affixCatalog);
-      nextInventory = addOwnedItem(nextInventory, { instanceId, definitionId: drop.definitionId, affixes }, catalog);
-      drops.push(drop);
-      nextState.drops = [...state.drops, drop];
+      const shouldAutoRecycle = state.autoRecycleEnabled === true &&
+        ((definition.rarity === "common" && state.autoRecycleCommon === true) ||
+         (definition.rarity === "uncommon" && state.autoRecycleUncommon === true));
+      const recycleCredits = shouldAutoRecycle ? getRecycleValue(definition.rarity) : undefined;
+      const recordedDrop: LootDrop = shouldAutoRecycle
+        ? { ...drop, recycled: true, recycleCreditsAwarded: recycleCredits }
+        : drop;
+      if (shouldAutoRecycle && recycleCredits) {
+        nextState.credits = addBigValues(nextState.credits, recycleCredits);
+        nextState.recycledItems = [...(state.recycledItems ?? []), {
+          instanceId, definitionId: definition.id, rarity: definition.rarity,
+          creditsAwarded: recycleCredits, sourceId, recycledAtSequence: state.recycledItems?.length ?? 0
+        }];
+      } else {
+        nextInventory = addOwnedItem(nextInventory, { instanceId, definitionId: drop.definitionId, affixes }, catalog);
+      }
+      drops.push(recordedDrop);
+      nextState.drops = [...state.drops, recordedDrop];
       nextState.nextDropSequence = sequence + 1;
     }
   }

@@ -17,7 +17,7 @@ import { classResourceCatalog } from "./domain/character/classResources";
 import { combineSummonScalingModifiers, summonCatalog } from "./domain/summons/summons";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
-import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
+import { createLootState, getRecycleValue, recycleOwnedItem, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
   equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
@@ -141,7 +141,18 @@ function isLootState(value: unknown): value is LootState {
       typeof drop.instanceId === "string" &&
       typeof drop.definitionId === "string" &&
       typeof drop.sourceId === "string" &&
-      Number.isSafeInteger(drop.obtainedAtSequence));
+      Number.isSafeInteger(drop.obtainedAtSequence) &&
+      (drop.recycled === undefined || typeof drop.recycled === "boolean") &&
+      (drop.recycleCreditsAwarded === undefined || isBigValue(drop.recycleCreditsAwarded))) &&
+    (value.autoRecycleEnabled === undefined || typeof value.autoRecycleEnabled === "boolean") &&
+    (value.autoRecycleCommon === undefined || typeof value.autoRecycleCommon === "boolean") &&
+    (value.autoRecycleUncommon === undefined || typeof value.autoRecycleUncommon === "boolean") &&
+    (value.recycledItems === undefined || (Array.isArray(value.recycledItems) && value.recycledItems.every(item =>
+      isRecord(item) && typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
+      ["common", "uncommon", "rare", "epic", "legendary"].includes(String(item.rarity)) &&
+      isBigValue(item.creditsAwarded) && typeof item.sourceId === "string" &&
+      Number.isSafeInteger(item.recycledAtSequence)
+    )));
 }
 function isBigValue(value: unknown): value is BigValue {
   return isRecord(value) &&
@@ -433,6 +444,25 @@ export default function App() {
 
   function onUnequip(slot: EquipmentSlot) {
     updateEquipment(unequipItem(inventory, slot));
+  }
+
+  function onRecycleItem(instanceId: string) {
+    const owned = inventory.items.find(item => item.instanceId === instanceId);
+    const definition = owned && equipmentCatalog.find(item => item.id === owned.definitionId);
+    if (!owned || !definition || Object.values(inventory.equippedBySlot).includes(instanceId)) return;
+    const value = getRecycleValue(definition.rarity);
+    if (!window.confirm("Recycler " + definition.name + " contre " + formatBigValue(value) + " crédits ? Cette action est irréversible.")) return;
+    const reward = recycleOwnedItem(latestLoot.current, latestInventory.current, instanceId, equipmentCatalog);
+    latestLoot.current = reward.state;
+    latestInventory.current = reward.inventory;
+    setLoot(reward.state);
+    updateEquipment(reward.inventory);
+  }
+
+  function onToggleAutoRecycle(setting: "autoRecycleEnabled" | "autoRecycleCommon" | "autoRecycleUncommon", enabled: boolean) {
+    const nextLoot = { ...latestLoot.current, [setting]: enabled };
+    latestLoot.current = nextLoot;
+    setLoot(nextLoot);
   }
 
   useEffect(() => {
@@ -1010,20 +1040,49 @@ export default function App() {
           <div className="section-heading"><div><span className="eyebrow">RÉCOMPENSES DE COMBAT</span><h2>Butin récupéré</h2></div><span className="inventory-count">{loot.drops.length} OBJETS</span></div>
           <div className="inventory-stats">
             <span><small>CRÉDITS</small><strong>{formatBigValue(loot.credits)}</strong></span>
-            <span><small>OBJETS</small><strong>{loot.drops.length}</strong></span>
-            <span><small>PROCHAIN ID</small><strong>{loot.nextDropSequence}</strong></span>
+            <span><small>OBJETS OBTENUS</small><strong>{loot.drops.length}</strong></span>
+            <span><small>RECYCLÉS</small><strong>{loot.recycledItems?.length ?? 0}</strong></span>
+          </div>
+          <div className="recycle-panel">
+            <div className="passive-heading"><div><span className="eyebrow">AUTOMATISATION</span><strong>Recyclage automatique</strong></div><span className={loot.autoRecycleEnabled ? "recycle-active" : ""}>{loot.autoRecycleEnabled ? "ACTIF" : "INACTIF"}</span></div>
+            <label className="recycle-toggle"><input type="checkbox" checked={loot.autoRecycleEnabled ?? false} onChange={event => onToggleAutoRecycle("autoRecycleEnabled", event.target.checked)} /><span><strong>Activer le recyclage automatique</strong><small>Les objets éligibles sont convertis en crédits dès leur obtention.</small></span></label>
+            <label className="recycle-toggle"><input type="checkbox" checked={loot.autoRecycleCommon ?? false} disabled={!loot.autoRecycleEnabled} onChange={event => onToggleAutoRecycle("autoRecycleCommon", event.target.checked)} /><span><strong>Objets communs · 5 crédits</strong><small>Recyclage automatique à l'obtention.</small></span></label>
+            <label className="recycle-toggle"><input type="checkbox" checked={loot.autoRecycleUncommon ?? false} disabled={!loot.autoRecycleEnabled} onChange={event => onToggleAutoRecycle("autoRecycleUncommon", event.target.checked)} /><span><strong>Objets inhabituels · 12 crédits</strong><small>Recyclage automatique à l'obtention.</small></span></label>
+            <p className="recycle-protection">Les objets rares, épiques et légendaires sont toujours conservés automatiquement. Un objet équipé ne peut jamais être recyclé.</p>
           </div>
           <div className="inventory-list">
-            <span className="eyebrow">HISTORIQUE DES BUTINS</span>
-            {loot.drops.length === 0 ? <p className="empty-loot">Aucune récompense pour le moment. Éliminez une sentinelle pour obtenir des crédits et une chance d'objet.</p> : loot.drops.map(drop => {
-              const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
-              const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
-              return <div className="inventory-item" key={drop.instanceId}>
-                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + formatBigValue(affix.value) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
-                <span className="equipped-label">AJOUTÉ</span>
+            <span className="eyebrow">OBJETS RECYCLABLES · INVENTAIRE</span>
+            {inventory.items.length === 0 ? <p className="empty-loot">Aucun objet en inventaire.</p> : inventory.items.map(item => {
+              const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
+              if (!definition) return null;
+              const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
+              return <div className="inventory-item" key={item.instanceId}>
+                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></div>
+                {equipped ? <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span> : <button className="small-action recycle-action" onClick={() => onRecycleItem(item.instanceId)}>Recycler</button>}
               </div>;
             })}
           </div>
+          <div className="inventory-list">
+            <span className="eyebrow">HISTORIQUE DES BUTINS</span>
+            {loot.drops.length === 0 ? <p className="empty-loot">Aucune récompense pour le moment. Éliminez un ennemi pour obtenir des crédits et une chance d'objet.</p> : [...loot.drops].reverse().map(drop => {
+              const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
+              const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
+              return <div className="inventory-item" key={drop.instanceId}>
+                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
+                <span className="equipped-label">{drop.recycled ? "RECYCLÉ · +" + formatBigValue(drop.recycleCreditsAwarded ?? getRecycleValue(definition?.rarity ?? "common")) : owned ? "INVENTAIRE" : "CONSERVÉ"}</span>
+              </div>;
+            })}
+          </div>
+          {(loot.recycledItems?.length ?? 0) > 0 && <div className="inventory-list">
+            <span className="eyebrow">HISTORIQUE DU RECYCLAGE</span>
+            {[...(loot.recycledItems ?? [])].reverse().map(item => {
+              const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
+              return <div className="inventory-item" key={item.instanceId}>
+                <div><strong className={item.rarity}>{definition?.name ?? item.definitionId}</strong><small>{item.sourceId.toUpperCase()} · {item.rarity.toUpperCase()}</small></div>
+                <span className="equipped-label">+{formatBigValue(item.creditsAwarded)} CRÉDITS</span>
+              </div>;
+            })}
+          </div>}
         </section>
       ) : screen === "skills" ? (
         <section className="inventory-card">
