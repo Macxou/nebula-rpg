@@ -1,46 +1,50 @@
 # NÉBULA
 
-Le dépôt a été réinitialisé pour reconstruire le jeu sur une base propre.
+NÉBULA est un RPG web conçu pour fonctionner sur desktop et mobile, avec une attention particulière à Safari/iOS, aux performances et au fonctionnement hors ligne.
+
+Le dépôt est actuellement une **fondation technique**, pas encore une version jouable.
 
 ## État actuel
 
-- Le code de gameplay précédent a été retiré.
-- Le dépôt conserve son historique Git.
-- La branche `develop` reste la branche d'intégration et de production.
-- La fondation web reste basée sur React, TypeScript et Vite.
-- Phaser reste disponible comme dépendance pour le futur rendu de jeu.
-- La configuration PWA et Cloudflare Workers Assets est conservée.
-- Aucun accès aux anciennes sauvegardes locales n'est effectué par cette version minimale.
-
-Cette base ne constitue pas encore une boucle de jeu : elle sert de point de départ technique.
+- Application web basée sur React, TypeScript et Vite.
+- Phaser est conservé pour le rendu et les scènes de jeu.
+- PWA et publication des assets via Cloudflare Workers.
+- Tests automatisés avec Vitest.
+- La branche `develop` est la branche d'intégration et de production.
+- Les anciens systèmes de gameplay ont été retirés lors de la remise à plat. Les anciennes sauvegardes locales ne sont pas chargées.
 
 ## Prérequis
 
 - Node.js 22+
 - npm 10+
 
-## Commandes
+## Démarrage
 
 ```bash
 npm ci
 npm run dev
-npm test
-npm run build
-npx wrangler deploy --dry-run
 ```
 
-## Structure
+## Vérifications locales
 
-- `src/App.tsx` : composition de l'application.
-- `src/main.tsx` : point d'entrée React.
-- `src/styles.css` : styles globaux.
-- `vite.config.ts` : build Vite et génération du service worker.
-- `wrangler.jsonc` : publication des assets statiques sur Cloudflare Workers.
+```bash
+npm run typecheck
+npm test
+npm run build
+npm exec -- wrangler deploy --dry-run
+```
 
-## Workflow Git
+## Documentation projet
 
-- Créer chaque branche de travail depuis `develop`.
-- Cibler `develop` pour chaque Pull Request.
-- Exécuter tests, build et dry-run Wrangler avant fusion.
-- Fusionner en Squash après revue et CI verte.
-- Ne pas utiliser `main` comme branche de production sans décision explicite.
+- [Contribution et workflow Git](CONTRIBUTING.md)
+- [Architecture cible](docs/architecture.md)
+- [Décisions d'architecture](docs/decisions/README.md)
+- [Sécurité](SECURITY.md)
+
+## Principes
+
+- Le domaine et les règles de jeu ne dépendent ni de React ni de Phaser.
+- Les calculs de simulation ne dépendent pas de la fréquence d'affichage.
+- Les données de jeu sont séparées de leur présentation.
+- Les sauvegardes sont versionnées et migrées explicitement.
+- Une fonctionnalité n'est terminée que si son comportement, ses tests et son rendu sont vérifiés.
