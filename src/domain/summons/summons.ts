@@ -67,12 +67,12 @@ export const summonCatalog: readonly SummonDefinition[] = [
   {
     id: "scout-drone", classId: "technomancer", specializationId: "drones",
     name: "Drone éclaireur", description: "Un drone rapide qui maintient une pression offensive constante.",
-    baseCount: "2", baseStats: { health: bigValue(75), damage: bigValue(14), defense: bigValue(3), attacksPerSecond: 1.6 }, aggroPriority: 0, durationMs: 25000
+    baseCount: "2", baseStats: { health: bigValue(85), damage: bigValue(8), defense: bigValue(4), attacksPerSecond: 1.2 }, aggroPriority: 0, durationMs: 25000
   },
   {
     id: "siege-turret", classId: "technomancer", specializationId: "artillery",
     name: "Tourelle de siège", description: "Une tourelle lourde qui concentre ses tirs.",
-    baseCount: "1", baseStats: { health: bigValue(180), damage: bigValue(55), defense: bigValue(10), attacksPerSecond: 0.45 }, aggroPriority: 0, durationMs: 30000
+    baseCount: "1", baseStats: { health: bigValue(200), damage: bigValue(38), defense: bigValue(12), attacksPerSecond: 0.5 }, aggroPriority: 0, durationMs: 30000
   },
   {
     id: "oath-sentinel", classId: "guardian", specializationId: "defense",
@@ -82,7 +82,7 @@ export const summonCatalog: readonly SummonDefinition[] = [
   {
     id: "war-echo", classId: "guardian", specializationId: "berserker",
     name: "Écho de guerre", description: "Un avatar agressif qui convertit la rage en dégâts.",
-    baseCount: "1", baseStats: { health: bigValue(150), damage: bigValue(42), defense: bigValue(8), attacksPerSecond: 1.1 }, aggroPriority: 25, durationMs: 18000
+    baseCount: "1", baseStats: { health: bigValue(170), damage: bigValue(24), defense: bigValue(10), attacksPerSecond: 0.9 }, aggroPriority: 25, durationMs: 18000
   }
 ];
 

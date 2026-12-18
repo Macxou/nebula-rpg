@@ -266,8 +266,8 @@ describe("automatic skill combat integration", () => {
     const loadout = [{ skillId: "astral-projectile", priority: 0, enabled: true }];
     const modifiers = { skillDamageMultiplier: 1.2, resourceRegenerationMultiplier: 1, shieldStrengthMultiplier: 1, enemyDamageMultiplier: 1, cooldownMultiplier: 1 };
     const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 0, loadout, arcanistSkills, modifiers);
-    expect(result.events[0]?.damage).toEqual(bigValue(72));
-    expect(result.combat.enemyHp).toEqual(bigValue(828));
+    expect(result.events[0]?.damage).toEqual(bigValue("69.6"));
+    expect(result.combat.enemyHp).toEqual(bigValue("830.4"));
   });
 
   it("applies Invocation's resource regeneration multiplier", () => {
@@ -291,7 +291,7 @@ describe("automatic skill combat integration", () => {
     const result = advanceCombatWithSkills(createCombatState(), createSkillCombatState(), 0, defaultLoadout, arcanistSkills);
     expect(result.skills.skillCastCount).toBe("1");
     expect(result.events[0]?.skillId).toBe("astral-projectile");
-    expect(result.combat.enemyHp).toEqual(bigValue(840));
+    expect(result.combat.enemyHp).toEqual(bigValue(842));
   });
 
   it("regenerates resource and uses skill cooldowns at deterministic combat events", () => {
@@ -307,10 +307,10 @@ describe("automatic skill combat integration", () => {
     const first = advanceCombatWithSkills(combat, createSkillCombatState(), 6400, loadout, arcanistSkills);
     expect(first.skills.skillCastCount).toBe("1");
     expect(bigValueRatioToNumber(first.combat.playerHp, first.combat.playerMaxHp)).toBeCloseTo(0.375);
-    expect(first.skills.shield).toEqual(bigValue(25));
+    expect(first.skills.shield).toEqual(bigValue(40));
     const second = advanceCombatWithSkills(first.combat, first.skills, 1600, loadout, arcanistSkills);
     expect(second.combat.playerHp).toEqual(first.combat.playerHp);
-    expect(second.skills.shield).toEqual(bigValue(0));
+    expect(second.skills.shield).toEqual(bigValue(15));
   });
 
   it("produces identical results for different frame-sized time slices", () => {
@@ -343,7 +343,7 @@ describe("automatic skill combat integration", () => {
     );
     expect(result.skills.skillCastCount).toBe("1");
     // BigValue stores two significant digits: 813 is represented as 8.1e2.
-    expect(result.combat.enemyHp).toEqual(bigValue(810));
+    expect(result.combat.enemyHp).toEqual(bigValue(813));
     expect(result.skills.eventState?.queue).toHaveLength(0);
   });
 

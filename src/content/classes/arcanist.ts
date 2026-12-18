@@ -10,7 +10,7 @@ export const arcanistSkills: SkillDefinition[] = [
     cooldownMs: 3000,
     resourceCost: bigValue(15),
     condition: { kind: "always" },
-    effect: { kind: "damage", baseDamage: bigValue(60) }
+    effect: { kind: "damage", baseDamage: bigValue(58) }
   },
   {
     id: "astral-barrage",
@@ -20,7 +20,7 @@ export const arcanistSkills: SkillDefinition[] = [
     cooldownMs: 9000,
     resourceCost: bigValue(30),
     condition: { kind: "always" },
-    effect: { kind: "multi-hit", baseDamage: bigValue(28), hitCount: "5", intervalMs: 180, damageCoefficient: bigValue(1) }
+    effect: { kind: "multi-hit", baseDamage: bigValue(30), hitCount: "5", intervalMs: 180, damageCoefficient: bigValue(1) }
   },
   {
     id: "astral-barrier",
@@ -29,7 +29,7 @@ export const arcanistSkills: SkillDefinition[] = [
     cooldownMs: 12000,
     resourceCost: bigValue(25),
     condition: { kind: "player-hp-below", percent: 40 },
-    effect: { kind: "shield", amount: bigValue(50), durationMs: 5000 }
+    effect: { kind: "shield", amount: bigValue(65), durationMs: 5000 }
   },
   {
     id: "unstable-nova",
@@ -38,7 +38,7 @@ export const arcanistSkills: SkillDefinition[] = [
     cooldownMs: 8000,
     resourceCost: bigValue(35),
     condition: { kind: "target-hp-below", percent: 50 },
-    effect: { kind: "damage", baseDamage: bigValue(120) }
+    effect: { kind: "damage", baseDamage: bigValue(110) }
   },
   {
     id: "singularity-lance",
@@ -48,7 +48,7 @@ export const arcanistSkills: SkillDefinition[] = [
     cooldownMs: 14000,
     resourceCost: bigValue(45),
     condition: { kind: "target-hp-below", percent: 75 },
-    effect: { kind: "damage", baseDamage: bigValue(240) }
+    effect: { kind: "damage", baseDamage: bigValue(210) }
   },
   {
     id: "arcane-overload",
@@ -58,7 +58,7 @@ export const arcanistSkills: SkillDefinition[] = [
     cooldownMs: 5000,
     resourceCost: bigValue(20),
     condition: { kind: "always" },
-    effect: { kind: "damage", baseDamage: bigValue(90) }
+    effect: { kind: "damage", baseDamage: bigValue(80) }
   },
   {
     id: "astral-familiar-call",
