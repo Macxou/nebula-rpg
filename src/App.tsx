@@ -1157,7 +1157,7 @@ export default function App() {
             {[...(loot.recycledItems ?? [])].reverse().map(item => {
               const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={item.rarity}>{definition?.name ?? "Objet inconnu"}</strong><small>{enemyNameById(item.sourceId)} · {item.rarity.toUpperCase()}</small></div>
+                <div><strong className={item.rarity}>{definition?.name ?? "Objet inconnu"}</strong><small>{enemyNameById(item.sourceId)} · {RARITY_LABELS[item.rarity]}</small></div>
                 <span className="equipped-label">+{formatBigValue(item.creditsAwarded)} CRÉDITS</span>
               </div>;
             })}
