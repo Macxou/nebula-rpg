@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCharacterState } from "../../domain/character/character";
 import { createCombatState } from "../../domain/combat/combat";
-import { bigValue } from "../../domain/combat/bigValue";
+import { bigValue, bigValueRatioToNumber } from "../../domain/combat/bigValue";
 import { createEquipmentState } from "../../domain/equipment/equipment";
 import { createLootState } from "../../domain/loot/loot";
 import { createSkillCombatState } from "../../domain/skills/skillCombat";
@@ -67,7 +67,8 @@ describe("restoreGameSave", () => {
       defaults(),
       1_000
     );
-    expect(snapshot.combat.playerHp).toEqual(bigValue(130));
+    expect(snapshot.combat.playerMaxHp).toEqual(bigValue(178));
+    expect(bigValueRatioToNumber(snapshot.combat.playerHp, snapshot.combat.playerMaxHp)).toBeCloseTo(100 / 120);
     expect(snapshot.combat.attackCount).toBe("2");
     expect(snapshot.inventory).toEqual(createStarterEquipmentState());
     expect(snapshot.loot).toEqual(createLootState());

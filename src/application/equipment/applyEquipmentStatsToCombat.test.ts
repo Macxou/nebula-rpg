@@ -7,8 +7,8 @@ import { applyEquipmentStatsToCombat } from "./applyEquipmentStatsToCombat";
 describe("equipment combat integration", () => {
   it("applies equipped bonuses to damage, health and attack speed", () => {
     const combat = applyEquipmentStatsToCombat(createCombatState(), createStarterEquipmentState(), ["arcanist"]);
-    expect(combat.playerDamage).toEqual(bigValue(57));
-    expect(combat.playerMaxHp).toEqual(bigValue(156));
+    expect(combat.playerDamage).toEqual(bigValue(60));
+    expect(combat.playerMaxHp).toEqual(bigValue(178));
     expect(combat.attacksPerSecond).toBeCloseTo(1.33);
   });
 
