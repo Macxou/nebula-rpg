@@ -63,7 +63,13 @@ export class LocalStorageGameSaveRepository implements GameSaveRepository {
     let parsed: unknown;
     try { parsed = JSON.parse(serialized); }
     catch { return { kind: "invalid", reason: "Le fichier de sauvegarde n'est pas un JSON valide." }; }
-    if (!isRecord(parsed) || !Number.isSafeInteger(parsed.savedAt)) {
+    if (!isRecord(parsed)) {
+      return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
+    }
+    if (parsed.version !== 1 && parsed.version !== GAME_SAVE_VERSION) {
+      return { kind: "invalid", reason: "Cette version de sauvegarde n'est pas prise en charge." };
+    }
+    if (!Number.isSafeInteger(parsed.savedAt)) {
       return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
 
