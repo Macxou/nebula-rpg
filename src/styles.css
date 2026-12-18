@@ -118,3 +118,5 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .connection-state.offline:before{background:#e4a34e}
 
 .inventory-item-actions{display:flex;flex-direction:row!important;align-items:center;gap:6px;flex-shrink:0}.dismantle-action{border-color:#76504e;background:#39252d;color:#f0b9ad}
+
+.dismantle-feedback{margin:8px 0;padding:9px 10px;border:1px solid #3c665a;border-radius:8px;background:#172b2a;color:#9be0c3;font-size:10px;line-height:1.5}
