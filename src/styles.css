@@ -177,3 +177,28 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .exploration-help span { font-size: 10px; }
   .exploration-footer { flex-direction: column; padding: 8px 12px 20px; font-size: 7px; }
 }
+
+.scene-status.error { color: #f0a39a; }
+.scene-status.error i { background: #e47f73; box-shadow: 0 0 7px rgb(228 127 115 / 55%); }
+.exploration-frame { position: relative; }
+.scene-error {
+  position: absolute;
+  z-index: 20;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  width: min(390px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid rgb(228 127 115 / 35%);
+  border-radius: 7px;
+  background: rgb(12 23 22 / 96%);
+  color: #d7e0d8;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 38%);
+}
+.scene-error strong { color: #f0b0a5; font: 600 15px Manrope, sans-serif; }
+.scene-error span { color: #a7b5aa; font-size: 12px; line-height: 1.5; }
+.scene-error a { justify-self: center; margin-top: 3px; padding: 9px 13px; border: 1px solid rgb(120 215 202 / 35%); border-radius: 4px; color: #a9e3d8; font-size: 11px; text-decoration: none; }
+.scene-error a:hover { background: rgb(120 215 202 / 9%); }
