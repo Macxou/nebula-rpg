@@ -1,0 +1,81 @@
+import {
+  addBigValues, bigValue, minBigValues, multiplyBigValues, type BigValue
+} from "../../domain/shared/bigValue";
+import { createCharacterState, getPlayerStats, grantSharedExperience, type CharacterState } from "../../domain/character/character";
+import {
+  advanceWorldEncounter, createWorldState, getCurrentEnemy, getMaximumWorldTier,
+  selectWorldTier, selectZone, unlockAvailableZones, type WorldState
+} from "../../domain/world/world";
+import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
+
+export interface GameState {
+  character: CharacterState;
+  world: WorldState;
+  combat: ReturnType<typeof createCombatState>;
+  credits: BigValue;
+  totalEnemiesDefeated: number;
+}
+export interface GameStepResult { state: GameState; events: CombatEvent[]; }
+
+export function createInitialGameState(seed = 1): GameState {
+  const character = createCharacterState();
+  const world = createWorldState(seed);
+  return {
+    character, world,
+    combat: createCombatState(character, getCurrentEnemy(world)),
+    credits: bigValue(0),
+    totalEnemiesDefeated: 0
+  };
+}
+
+export function advanceGame(state: GameState, elapsedMs: number): GameStepResult {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
+  let current = state;
+  let remainingMs = elapsedMs;
+  const events: CombatEvent[] = [];
+  let safety = 0;
+
+  while (remainingMs > 0 && !current.combat.playerDefeated) {
+    const result = advanceCombat(current.combat, remainingMs);
+    current = { ...current, combat: result.state };
+    events.push(...result.events);
+    remainingMs = Math.max(0, remainingMs - result.consumedMs);
+
+    if (!result.state.enemyDefeated) break;
+    if (result.consumedMs <= 0) throw new Error("Combat simulation made no progress after an enemy defeat");
+
+    const defeatedEnemy = getCurrentEnemy(current.world);
+    const character = grantSharedExperience(current.character, defeatedEnemy.experienceReward);
+    const world = advanceWorldEncounter(unlockAvailableZones(current.world, character.level));
+    const credits = addBigValues(current.credits, defeatedEnemy.creditsReward);
+    const playerMaxHp = getPlayerStats(character.level).maxHealth;
+    const healedHp = minBigValues(
+      playerMaxHp,
+      addBigValues(result.state.playerHp, multiplyBigValues(playerMaxHp, bigValue("0.25")))
+    );
+    current = {
+      ...current, character, world, credits,
+      totalEnemiesDefeated: current.totalEnemiesDefeated + 1,
+      combat: createCombatState(character, getCurrentEnemy(world), healedHp)
+    };
+    safety += 1;
+    if (safety > 100_000) throw new Error("Game step exceeded the encounter safety limit");
+  }
+  return { state: current, events };
+}
+
+export function selectGameZone(state: GameState, zoneId: string): GameState {
+  const world = selectZone(state.world, zoneId, state.character);
+  return { ...state, world, combat: createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp) };
+}
+export function selectGameWorldTier(state: GameState, worldTier: number): GameState {
+  const world = selectWorldTier(state.world, worldTier, state.character.level);
+  return { ...state, world, combat: createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp) };
+}
+export function reviveGame(state: GameState): GameState {
+  if (!state.combat.playerDefeated) return state;
+  return { ...state, combat: reviveCombat(state.character, getCurrentEnemy(state.world)) };
+}
+export function maximumWorldTier(state: GameState): number {
+  return getMaximumWorldTier(state.character.level);
+}
