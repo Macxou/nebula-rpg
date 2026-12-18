@@ -790,7 +790,7 @@ export default function App() {
             activeBuild?.classIds ?? ["arcanist"]
           );
           latestCombat.current = nextCombat;
-          latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, character.unlockedClassIds);
+          latestSkillCombat.current = createSkillCombatState(nextEnemy.attacksPerSecond, latestCharacter.current.unlockedClassIds);
           setCombat(nextCombat);
           setSkillCombat(latestSkillCombat.current);
         } else if (!latestSkillCombat.current.playerDefeated) {
