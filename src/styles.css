@@ -191,3 +191,125 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .dismantle-preview>div strong{font-size:12px;color:#e5dcff}
 .dismantle-preview p{margin:0;color:#a7a2c2;font-size:11px;line-height:1.5}
 .dismantle-preview button{width:100%;padding:10px}
+
+
+/* Immersive RPG visual direction — presentation only. */
+:root{
+  color-scheme:dark;
+  --nebula-ink:#080b18;
+  --nebula-panel:#11172a;
+  --nebula-panel-raised:#171d34;
+  --nebula-line:rgba(151,133,204,.28);
+  --nebula-violet:#a98aff;
+  --nebula-cyan:#70dce7;
+  --nebula-muted:#aaa9c4;
+}
+body{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(91,67,151,.24),transparent 34%),
+    radial-gradient(ellipse at 88% 26%,rgba(35,119,145,.13),transparent 32%),
+    linear-gradient(180deg,#111329 0%,#090d1b 48%,#070a14 100%);
+  background-attachment:fixed;
+}
+.shell{isolation:isolate}
+.topbar{position:relative}
+.topbar:after{
+  content:"";position:absolute;left:0;right:0;bottom:-11px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(169,138,255,.42),rgba(112,220,231,.28),transparent);
+}
+h1{text-shadow:0 0 24px rgba(169,138,255,.2)}
+.eyebrow{color:#aaa2cc;letter-spacing:1.35px}
+.hero-card,.combat-card,.inventory-card{
+  border-color:var(--nebula-line);
+  background:
+    linear-gradient(145deg,rgba(31,32,62,.97),rgba(13,19,37,.98) 72%),
+    var(--nebula-panel);
+  box-shadow:0 18px 48px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.035);
+}
+.hero-card:before,.combat-card:before,.inventory-card:before{
+  content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;
+  background:linear-gradient(115deg,rgba(169,138,255,.055),transparent 35%,transparent 72%,rgba(112,220,231,.035));
+}
+.hero-card,.combat-card,.inventory-card{position:relative;overflow:hidden}
+.section-heading h2{color:#f0ecff;letter-spacing:.15px}
+.section-heading .inventory-count{padding:6px 9px;border:1px solid rgba(169,138,255,.26);border-radius:8px;background:rgba(105,79,158,.13)}
+.inventory-stats{border-color:rgba(151,133,204,.22)}
+.inventory-stats small{color:#9e9ab9}
+.inventory-stats strong{color:#f0eaff}
+.bottom-nav{
+  border-top:1px solid rgba(151,133,204,.3);
+  background:rgba(8,11,24,.94);
+  box-shadow:0 -12px 32px rgba(0,0,0,.25);
+}
+.bottom-nav .selected{color:#d2c0ff}
+.bottom-nav .selected b{text-shadow:0 0 14px rgba(169,138,255,.7)}
+.small-action,.next,.save-transfer-button{
+  transition:background-color .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease;
+}
+.small-action{border-color:rgba(169,138,255,.42);background:linear-gradient(135deg,#30254c,#211d39);color:#e4d8ff}
+.small-action:not(:disabled):active,.next:active,.save-transfer-button:not(:disabled):active{transform:translateY(1px)}
+.small-action:focus-visible,.next:focus-visible,.recycle-toggle input:focus-visible,.recycle-select input:focus-visible,.dismantle-rarity-filters input:focus-visible{
+  outline:2px solid var(--nebula-cyan);outline-offset:3px;
+}
+.recycle-panel{
+  position:relative;margin:16px 0;padding:14px;
+  border:1px solid rgba(137,113,193,.42);border-radius:13px;
+  background:linear-gradient(145deg,rgba(35,30,61,.88),rgba(15,20,39,.94));
+  box-shadow:inset 0 1px rgba(255,255,255,.035);
+}
+.recycle-panel>.passive-heading:first-child{padding-bottom:10px;border-bottom:1px solid rgba(151,133,204,.2)}
+.recycle-panel .passive-heading strong{font-size:12px;color:#f0eaff}
+.recycle-panel .passive-heading>span{padding:5px 8px;border:1px solid rgba(169,138,255,.22);border-radius:7px;background:rgba(169,138,255,.08)}
+.recycle-panel .passive-heading>span.recycle-active{border-color:rgba(112,220,183,.32);background:rgba(60,160,130,.1)}
+.recycle-toggle{gap:10px;padding:11px 2px;border-color:rgba(151,133,204,.16)}
+.recycle-toggle strong{font-size:12px;color:#eee9ff}
+.recycle-toggle small{font-size:11px;line-height:1.55;color:#b1aec9}
+.recycle-toggle input{width:16px;height:16px;accent-color:#a98aff}
+.dismantle-heading{margin-top:12px;padding-top:15px;border-top:1px solid rgba(169,138,255,.34)}
+.dismantle-heading .eyebrow{color:#c3a6ff}
+.dismantle-rarity-filters{gap:7px}
+.dismantle-rarity-filters>strong{color:#d9d2ed}
+.dismantle-rarity-filters label{
+  min-height:32px;padding:6px 9px;border-color:rgba(151,133,204,.25);
+  background:rgba(8,12,25,.45);border-radius:8px;
+}
+.dismantle-rarity-filters label:has(input:checked){
+  border-color:rgba(169,138,255,.58);background:rgba(111,82,166,.2);color:#f0eaff;
+}
+.recycle-protection{
+  margin-top:11px;padding:9px 10px;border:1px solid rgba(224,182,110,.2);
+  border-radius:8px;background:rgba(117,83,34,.1);color:#e4c995;
+}
+.dismantle-preview{
+  position:relative;gap:10px;padding:14px;border-color:rgba(112,220,231,.3);
+  border-radius:13px;background:
+    radial-gradient(ellipse at 100% 0%,rgba(68,151,167,.13),transparent 58%),
+    linear-gradient(145deg,rgba(24,40,58,.92),rgba(17,21,40,.96));
+}
+.dismantle-preview .eyebrow{color:#8edce4}
+.dismantle-preview>div strong{font-size:13px;color:#f0f7ff}
+.dismantle-preview p{font-size:11px;line-height:1.55;color:#b3c1d0}
+.dismantle-preview button{min-height:40px;border-color:rgba(112,220,231,.38);background:linear-gradient(100deg,#25445a,#352b58);color:#effcff}
+.inventory-list{position:relative}
+.inventory-list>.passive-heading{align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid rgba(151,133,204,.2)}
+.inventory-list>.passive-heading strong{font-size:12px;color:#e8e2fa}
+.inventory-item{
+  min-height:62px;padding:12px 2px;border-bottom-color:rgba(151,133,204,.16);
+}
+.inventory-item strong{font-size:12px;line-height:1.35}
+.inventory-item small{font-size:11px;line-height:1.45;color:#a6a2bd}
+.recycle-select{align-items:flex-start}
+.recycle-select input{width:17px;height:17px;margin-top:1px;accent-color:#a98aff}
+.recycle-select span{gap:5px}
+.equipped-label{font-size:11px;line-height:1.4;text-align:right;color:#82dfc4}
+.recycle-action{min-height:42px;border-color:rgba(169,138,255,.55);background:linear-gradient(100deg,#49336f,#332c57);color:#f5edff}
+.empty-loot{padding:16px 4px;color:#b5b1ca}
+@media(max-width:360px){
+  .recycle-panel{padding:11px}
+  .dismantle-rarity-filters{gap:6px}
+  .dismantle-rarity-filters label{padding:6px 7px}
+  .inventory-item{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
