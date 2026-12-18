@@ -497,7 +497,14 @@ export default function App() {
     setSelectedRecycleIds([]);
   }
 
-  function onToggleDismantleRarity(rarity: ItemRarity, enabled: boolean) {\n    const current = latestLoot.current.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"];\n    const nextLoot = { ...latestLoot.current, dismantleRarities: enabled ? [...new Set([...current, rarity])] : current.filter(value => value !== rarity) };\n    latestLoot.current = nextLoot;\n    setLoot(nextLoot);\n  }\n\n  function onToggleAutoRecycle(setting: "autoRecycleEnabled" | "autoRecycleCommon" | "autoRecycleUncommon" | "autoDismantleInferiorEnabled", enabled: boolean) {
+  function onToggleDismantleRarity(rarity: ItemRarity, enabled: boolean) {
+    const current = latestLoot.current.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"];
+    const nextLoot = { ...latestLoot.current, dismantleRarities: enabled ? [...new Set([...current, rarity])] : current.filter(value => value !== rarity) };
+    latestLoot.current = nextLoot;
+    setLoot(nextLoot);
+  }
+
+  function onToggleAutoRecycle(setting: "autoRecycleEnabled" | "autoRecycleCommon" | "autoRecycleUncommon" | "autoDismantleInferiorEnabled", enabled: boolean) {
     const nextLoot = { ...latestLoot.current, [setting]: enabled };
     latestLoot.current = nextLoot;
     setLoot(nextLoot);
