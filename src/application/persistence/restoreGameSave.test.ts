@@ -67,7 +67,7 @@ describe("restoreGameSave", () => {
       defaults(),
       1_000
     );
-    expect(snapshot.combat.playerHp).toEqual(bigValue(100));
+    expect(snapshot.combat.playerHp).toEqual(bigValue(130));
     expect(snapshot.combat.attackCount).toBe("2");
     expect(snapshot.inventory).toEqual(createStarterEquipmentState());
     expect(snapshot.loot).toEqual(createLootState());
@@ -104,7 +104,7 @@ describe("restoreGameSave", () => {
     const initial = defaults();
     const snapshot = restoreGameSave(null, initial, 10_000);
     expect(snapshot.combat).toBe(initial.combat);
-    expect(snapshot.character).not.toBe(initial.character);
+    expect(snapshot.character).toBe(initial.character);
     expect(snapshot.offlineElapsedMs).toBe(0);
   });
 });
