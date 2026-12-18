@@ -1,16 +1,40 @@
 import { useCallback, useState } from "react";
 import { GameViewport } from "./components/GameViewport";
-import { attack, createEncounter } from "./game/combat";
-import type { EncounterState } from "./game/combat";
+import { useGameSession } from "./hooks/useGameSession";
+import { formatBigValue, toNumber } from "./domain/shared/bigValue";
+import { getPlayerStats } from "./domain/character/character";
+import { enemyCatalog, getCurrentEnemy, getZone } from "./domain/world/world";
+
+function eventDescription(type: string, enemyName: string, damage: string) {
+  switch (type) {
+    case "player-hit": return `Frappe arcanique : ${damage} dégâts.`;
+    case "enemy-hit": return `${enemyName} vous inflige ${damage} dégâts.`;
+    case "enemy-defeated": return `${enemyName} est vaincu.`;
+    case "player-defeated": return "Vous êtes vaincu. Votre progression est conservée.";
+    default: return "Événement de combat.";
+  }
+}
+
+function eventTime(atMs: number) {
+  const seconds = Math.floor(atMs / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 export default function App() {
-  const [encounter, setEncounter] = useState<EncounterState>(createEncounter);
+  const { game, recentEvents, revive } = useGameSession();
   const [sceneReady, setSceneReady] = useState(false);
-
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
-  const handleAttack = () => setEncounter((current) => attack(current));
-  const handleRestart = () => setEncounter(createEncounter);
-  const healthPercent = (encounter.enemyHealth / encounter.enemyMaxHealth) * 100;
+
+  const enemy = getCurrentEnemy(game.world);
+  const zone = getZone(game.world.activeZoneId);
+  const playerStats = getPlayerStats(game.character.level);
+  const enemyHealth = toNumber(game.combat.enemyHp);
+  const enemyMaxHealth = toNumber(game.combat.enemyMaxHp);
+  const playerHealth = formatBigValue(game.combat.playerHp);
+  const playerMaxHealth = formatBigValue(game.combat.playerMaxHp);
+  const healthPercent = enemyMaxHealth > 0 ? Math.max(0, Math.min(100, (enemyHealth / enemyMaxHealth) * 100)) : 0;
+  const enemyDefeated = game.combat.enemyDefeated;
+  const playerDefeated = game.combat.playerDefeated;
 
   return (
     <main className="game-shell">
@@ -21,12 +45,12 @@ export default function App() {
         </a>
         <div className="topbar-meta">
           <span className="online-indicator" />
-          <span>PROTOTYPE JOUABLE</span>
+          <span>COMBAT AUTOMATIQUE</span>
         </div>
-        <div className="resource-pill" aria-label={`Essence : ${encounter.essence}`}>
+        <div className="resource-pill" aria-label={`Crédits : ${formatBigValue(game.credits)}`}>
           <span className="resource-gem">◆</span>
-          <strong>{encounter.essence}</strong>
-          <span>ESSENCE</span>
+          <strong>{formatBigValue(game.credits)}</strong>
+          <span>CRÉDITS</span>
         </div>
       </header>
 
@@ -50,56 +74,54 @@ export default function App() {
           <div className="page-heading">
             <div>
               <p className="eyebrow">RÉGION · FRONTIÈRE OUBLIÉE</p>
-              <h1 id="zone-title">Le sanctuaire englouti</h1>
-              <p className="zone-subtitle">Les pierres murmurent encore sous la brume.</p>
+              <h1 id="zone-title">{zone.name}</h1>
+              <p className="zone-subtitle">{zone.description}</p>
             </div>
-            <div className="tier-badge"><span>ZONE</span><strong>I</strong><small>PALIER 01</small></div>
+            <div className="tier-badge"><span>MONDE</span><strong>{game.world.worldTier}</strong><small>PALIER</small></div>
           </div>
 
           <section className="battle-card" aria-label="Combat en cours">
             <div className="battle-topline">
-              <span><i className="live-dot" /> RENCONTRE {encounter.defeated ? "TERMINÉE" : "EN COURS"}</span>
-              <span>MENACE · {encounter.defeated ? "ÉLIMINÉE" : "FAIBLE"}</span>
+              <span><i className="live-dot" /> RENCONTRE {playerDefeated ? "INTERROMPUE" : "AUTOMATIQUE"}</span>
+              <span>ENNEMIS VAINCUS · {game.totalEnemiesDefeated}</span>
             </div>
             <GameViewport onReady={handleSceneReady} />
             <div className="scene-caption">
               <span className={sceneReady ? "scene-status ready" : "scene-status"}>
                 <i /> {sceneReady ? "SCÈNE CHARGÉE" : "CHARGEMENT DE LA SCÈNE"}
               </span>
-              <span>SANCTUAIRE · NIVEAU 1</span>
+              <span>{zone.name.toLocaleUpperCase("fr-FR")} · NIVEAU {enemy.level}</span>
             </div>
             <div className="enemy-panel">
               <div className="enemy-heading">
                 <div>
-                  <span className="enemy-type">CRÉATURE · ABERRATION</span>
-                  <h2>{encounter.defeated ? "Sentinelle dissipée" : "Sentinelle de brume"}</h2>
+                  <span className="enemy-type">CRÉATURE · {enemy.rarity.toLocaleUpperCase("fr-FR")}</span>
+                  <h2>{enemy.name}</h2>
                 </div>
-                <span className="enemy-level">NIV. 1</span>
+                <span className="enemy-level">NIV. {enemy.level}</span>
               </div>
-              <div className="health-track" role="progressbar" aria-label="Points de vie de la sentinelle" aria-valuenow={encounter.enemyHealth} aria-valuemin={0} aria-valuemax={encounter.enemyMaxHealth}>
+              <div className="health-track" role="progressbar" aria-label="Points de vie de l'ennemi" aria-valuenow={Math.round(enemyHealth)} aria-valuemin={0} aria-valuemax={Math.round(enemyMaxHealth)}>
                 <span style={{ width: `${healthPercent}%` }} />
               </div>
-              <div className="health-label"><span>VITALITÉ</span><strong>{encounter.enemyHealth} / {encounter.enemyMaxHealth}</strong></div>
+              <div className="health-label"><span>VITALITÉ</span><strong>{formatBigValue(game.combat.enemyHp)} / {formatBigValue(game.combat.enemyMaxHp)}</strong></div>
             </div>
           </section>
 
           <div className="combat-actions">
-            {encounter.defeated ? (
+            {playerDefeated ? (
               <div className="victory-panel" role="status">
                 <span className="victory-icon">✦</span>
-                <div><strong>Victoire</strong><span>+12 essences récupérées</span></div>
-                <button className="secondary-button" type="button" onClick={handleRestart}>Nouvelle rencontre</button>
+                <div><strong>Personnage vaincu</strong><span>La progression acquise est conservée.</span></div>
+                <button className="secondary-button" type="button" onClick={revive}>Reprendre</button>
               </div>
             ) : (
               <>
                 <div className="action-copy">
-                  <span className="action-label">ACTION DISPONIBLE</span>
-                  <strong>Frappe arcanique</strong>
-                  <span>Inflige 18 dégâts · Automatique désactivé</span>
+                  <span className="action-label">SYSTÈME ACTIF</span>
+                  <strong>Combat automatique</strong>
+                  <span>Le moteur simule les attaques et les récompenses.</span>
                 </div>
-                <button className="attack-button" type="button" onClick={handleAttack}>
-                  <span>✧</span> Attaquer <kbd>18 DMG</kbd>
-                </button>
+                <div className="combat-auto-indicator"><i /> EN COURS</div>
               </>
             )}
           </div>
@@ -109,21 +131,29 @@ export default function App() {
           <section className="character-card">
             <p className="panel-kicker">VOYAGEUR</p>
             <div className="portrait"><span>✦</span><div className="portrait-orbit" /></div>
-            <h2>Éclaireur astral</h2>
-            <p className="character-level">NIVEAU 1 · NOVICE</p>
-            <div className="stat-row"><span>Vitalité</span><strong>120 / 120</strong></div>
-            <div className="stat-track"><span className="vitality" /></div>
-            <div className="stat-row"><span>Puissance</span><strong>18</strong></div>
-            <div className="stat-row"><span>Défense</span><strong>8</strong></div>
+            <h2>{game.character.activeClassId === "arcanist" ? "Arcaniste" : game.character.activeClassId}</h2>
+            <p className="character-level">NIVEAU {game.character.level} · NOVICE</p>
+            <div className="stat-row"><span>Vitalité</span><strong>{playerHealth} / {playerMaxHealth}</strong></div>
+            <div className="stat-track"><span className="vitality" style={{ width: `${Math.max(0, Math.min(100, (toNumber(game.combat.playerHp) / Math.max(1, toNumber(game.combat.playerMaxHp))) * 100))}%` }} /></div>
+            <div className="stat-row"><span>Puissance</span><strong>{formatBigValue(playerStats.attackDamage)}</strong></div>
+            <div className="stat-row"><span>Expérience</span><strong>{formatBigValue(game.character.experience)}</strong></div>
+            <div className="stat-row"><span>Crédits</span><strong>{formatBigValue(game.credits)}</strong></div>
           </section>
           <section className="activity-card">
             <p className="panel-kicker">JOURNAL DE COMBAT</p>
-            <div className="log-entry"><span className="log-time">00:01</span><span>Vous entrez dans le sanctuaire.</span></div>
-            {encounter.attacks > 0 && <div className="log-entry"><span className="log-time">00:02</span><span>Frappe arcanique : <b>18 dégâts</b>.</span></div>}
-            {encounter.defeated && <div className="log-entry reward-entry"><span className="log-time">00:03</span><span>Sentinelle vaincue. <b>+12 essence</b>.</span></div>}
-            {encounter.attacks === 0 && <p className="empty-log">Le combat apparaîtra ici.</p>}
+            {recentEvents.length === 0 && <p className="empty-log">Le combat automatique va commencer.</p>}
+            {recentEvents.map((event, index) => {
+              const eventEnemy = enemyCatalog.find((item) => item.id === event.enemyId);
+              const name = eventEnemy?.name ?? event.enemyId;
+              return (
+                <div className={event.type === "enemy-defeated" ? "log-entry reward-entry" : "log-entry"} key={`${event.enemyId}-${event.type}-${event.atMs}-${index}`}>
+                  <span className="log-time">{eventTime(event.atMs)}</span>
+                  <span>{eventDescription(event.type, name, formatBigValue(event.damage))}</span>
+                </div>
+              );
+            })}
           </section>
-          <div className="build-tag"><span /> BUILD 0.1 · COMBAT TEST</div>
+          <div className="build-tag"><span /> BUILD 0.2 · MOTEUR DE JEU</div>
         </aside>
       </div>
     </main>
