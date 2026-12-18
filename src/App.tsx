@@ -868,7 +868,8 @@ export default function App() {
                 defeatedEnemy.id,
                 (Number(BigInt(event.id) % 0xFFFFFFFFn) + latestLoot.current.nextDropSequence) >>> 0,
                 equipmentCatalog,
-                affixCatalog
+                affixCatalog,
+                latestCharacter.current.builds[latestCharacter.current.activeBuildId]?.classIds ?? ["arcanist"]
               );
               latestLoot.current = reward.state;
               latestInventory.current = reward.inventory;
