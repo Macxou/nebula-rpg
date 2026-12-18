@@ -62,6 +62,20 @@ export const equipmentCatalog: EquipmentDefinition[] = [
     statModifiers: { attackDamage: bigValue(42), maxHealth: bigValue(48), summonHealthMultiplier: bigValue(1.2) }
   },
   {
+    id: "infinite-star-crown",
+    name: "Couronne de l'étoile infinie",
+    slot: "artifact",
+    rarity: "mythic",
+    statModifiers: { attackDamage: bigValue(80), maxHealth: bigValue(60), summonDamageMultiplier: bigValue(1.25), summonCountMultiplier: bigValue(2) }
+  },
+  {
+    id: "first-singularity-relic",
+    name: "Relique de la première singularité",
+    slot: "relic",
+    rarity: "transcendent",
+    statModifiers: { attackDamage: bigValue(150), maxHealth: bigValue(120), attackSpeed: bigValue("0.15"), summonHealthMultiplier: bigValue(1.5), summonDamageMultiplier: bigValue(1.5), summonCountMultiplier: bigValue(3) }
+  },
+  {
     id: "void-thread-mantle",
     name: "Manteau de fil du Néant",
     slot: "legs",
@@ -227,7 +241,9 @@ export const lootTableCatalog: LootTable[] = [
       { definitionId: "abyssal-cuirass", weight: 55 },
       { definitionId: "singularity-core", weight: 45 },
       { definitionId: "guardian-oath-standard", weight: 10 },
-      { definitionId: "origins-relic", weight: 5 }
+      { definitionId: "origins-relic", weight: 5 },
+      { definitionId: "infinite-star-crown", weight: 3 },
+      { definitionId: "first-singularity-relic", weight: 1 }
     ]
   }
 ];

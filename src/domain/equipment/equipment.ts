@@ -13,7 +13,7 @@ export type EquipmentStat =
   | "summonAdditionalCount" | "summonCountMultiplier"
   | "summonHealthMultiplier" | "summonDamageMultiplier"
   | "summonDefenseMultiplier" | "summonAttackSpeedMultiplier";
-export type ItemRarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
+export type ItemRarity = "common" | "uncommon" | "rare" | "epic" | "legendary" | "mythic" | "transcendent";
 
 export interface EquipmentDefinition {
   id: string;

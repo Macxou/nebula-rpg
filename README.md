@@ -18,6 +18,7 @@ RPG idle science-fantasy conçu en priorité pour mobile, avec combat automatiqu
 - Paliers de difficulté sans plafond, débloqués tous les dix niveaux, avec scaling déterministe des PV, dégâts et expérience.
 - Expérience, niveaux, crédits, butin, objets et affixes d'équipement.
 - Équipement sur 12 emplacements : arme, main secondaire, armures, deux anneaux, amulette, artefact et relique.
+- Sept raretés d'équipement, de commun à transcendant, avec affixes et valeurs de recyclage adaptées.
 - Sauvegarde locale IndexedDB avec migrations de schéma.
 - Export/import JSON des sauvegardes, avec validation et prise en charge des anciens schémas.
 - Progression hors ligne calculée à la reprise.

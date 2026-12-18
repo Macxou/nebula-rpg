@@ -257,7 +257,7 @@ export default function App() {
   }
 
   function onToggleDismantleRarity(rarity: ItemRarity, enabled: boolean) {
-    const current = latestLoot.current.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"];
+    const current = latestLoot.current.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"];
     const nextLoot = { ...latestLoot.current, dismantleRarities: enabled ? [...new Set([...current, rarity])] : current.filter(value => value !== rarity) };
     latestLoot.current = nextLoot;
     setLoot(nextLoot);
@@ -779,13 +779,13 @@ export default function App() {
             <label className="recycle-toggle"><input type="checkbox" checked={loot.autoRecycleUncommon ?? false} disabled={!loot.autoRecycleEnabled} onChange={event => onToggleAutoRecycle("autoRecycleUncommon", event.target.checked)} /><span><strong>Objets inhabituels · 12 crédits</strong><small>Recyclage automatique à l'obtention.</small></span></label>
             <div className="passive-heading dismantle-heading"><div><span className="eyebrow">DÉMANTÈLEMENT INTELLIGENT</span><strong>Équipements inférieurs</strong></div><span className={loot.autoDismantleInferiorEnabled ? "recycle-active" : ""}>{loot.autoDismantleInferiorEnabled ? "ACTIF" : "INACTIF"}</span></div>
             <label className="recycle-toggle"><input type="checkbox" checked={loot.autoDismantleInferiorEnabled ?? false} onChange={event => onToggleAutoRecycle("autoDismantleInferiorEnabled", event.target.checked)} /><span><strong>Démanteler automatiquement les objets inférieurs</strong><small>Compare chaque nouvel objet à celui équipé dans le même emplacement, affixes et bonus d'invocation compris.</small></span></label>
-            <div className="dismantle-rarity-filters"><strong>Raretés autorisées</strong>{(["common", "uncommon", "rare", "epic", "legendary"] as ItemRarity[]).map(rarity => <label key={rarity}><input type="checkbox" checked={(loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"]).includes(rarity)} onChange={event => onToggleDismantleRarity(rarity, event.target.checked)} /><span>{RARITY_LABELS[rarity]}</span></label>)}</div>
+            <div className="dismantle-rarity-filters"><strong>Raretés autorisées</strong>{(["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"] as ItemRarity[]).map(rarity => <label key={rarity}><input type="checkbox" checked={(loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"]).includes(rarity)} onChange={event => onToggleDismantleRarity(rarity, event.target.checked)} /><span>{RARITY_LABELS[rarity]}</span></label>)}</div>
             <p className="recycle-protection">Toutes les raretés sont éligibles par défaut. Les objets équipés sont toujours protégés. Les comparaisons mixtes ou sans équipement de référence sont conservées.</p>
           </div>
           <div className="dismantle-preview">
             <div><span className="eyebrow">ANALYSE DE L'INVENTAIRE</span><strong>{inventory.items.filter(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior").length} équipement(s) strictement inférieur(s)</strong></div>
             <p>Les objets présentant des compromis de statistiques sont exclus de la sélection automatique.</p>
-            <button className="small-action" disabled={!inventory.items.some(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior")} onClick={() => setSelectedRecycleIds(inventory.items.filter(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior" && (loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"]).includes(equipmentCatalog.find(definition => definition.id === item.definitionId)!.rarity)).map(item => item.instanceId))}>Sélectionner les équipements inférieurs</button>
+            <button className="small-action" disabled={!inventory.items.some(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior")} onClick={() => setSelectedRecycleIds(inventory.items.filter(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior" && (loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"]).includes(equipmentCatalog.find(definition => definition.id === item.definitionId)!.rarity)).map(item => item.instanceId))}>Sélectionner les équipements inférieurs</button>
           </div>
           <div className="inventory-list">
             <div className="passive-heading">
@@ -798,14 +798,21 @@ export default function App() {
             {inventory.items.length === 0 ? <p className="empty-loot">Aucun objet en inventaire.</p> : inventory.items.map(item => {
               const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
               if (!definition) return null;
-              const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
+              const equippedSlot = (Object.entries(inventory.equippedBySlot) as [EquipmentSlot, string | undefined][])
+                .find(([, equippedId]) => equippedId === item.instanceId)?.[0];
+              const equipped = equippedSlot !== undefined;
               const selected = selectedRecycleIds.includes(item.instanceId);
               return <div className="inventory-item" key={item.instanceId}>
                 <label className="recycle-select">
                   <input type="checkbox" checked={selected} disabled={equipped} onChange={event => setSelectedRecycleIds(current => event.target.checked ? [...current, item.instanceId] : current.filter(id => id !== item.instanceId))} />
                   <span><strong className={definition.rarity}>{definition.name}</strong><small>{SLOT_LABELS[definition.slot]} · {RARITY_LABELS[definition.rarity]} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></span>
                 </label>
-                {equipped ? <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span> : null}
+                {equipped && equippedSlot
+                  ? <div className="equipped-protection-actions">
+                      <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span>
+                      <button className="small-action" onClick={() => onUnequip(equippedSlot)}>Déséquiper</button>
+                    </div>
+                  : null}
               </div>;
             })}
             <button className="small-action recycle-action recycle-bulk-action" disabled={selectedRecycleIds.length === 0} onClick={() => onRecycleItems(selectedRecycleIds)}>

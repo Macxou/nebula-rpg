@@ -118,9 +118,12 @@ function isLootState(value: unknown): value is LootState {
     (value.autoRecycleEnabled === undefined || typeof value.autoRecycleEnabled === "boolean") &&
     (value.autoRecycleCommon === undefined || typeof value.autoRecycleCommon === "boolean") &&
     (value.autoRecycleUncommon === undefined || typeof value.autoRecycleUncommon === "boolean") &&
+    (value.autoDismantleInferiorEnabled === undefined || typeof value.autoDismantleInferiorEnabled === "boolean") &&
+    (value.dismantleRarities === undefined || (Array.isArray(value.dismantleRarities) &&
+      value.dismantleRarities.every(rarity => ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"].includes(String(rarity))))) &&
     (value.recycledItems === undefined || (Array.isArray(value.recycledItems) && value.recycledItems.every(item =>
       isRecord(item) && typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
-      ["common", "uncommon", "rare", "epic", "legendary"].includes(String(item.rarity)) &&
+      ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"].includes(String(item.rarity)) &&
       isBigValue(item.creditsAwarded) && typeof item.sourceId === "string" &&
       Number.isSafeInteger(item.recycledAtSequence)
     )));

@@ -81,4 +81,22 @@ describe("save validation compatibility", () => {
     expect(isGameSaveState({ ...current, pendingOfflineMs: -1 })).toBe(false);
     expect(isPreviousGameSaveState({ ...current, combat: { ...current.combat, attackCount: -1 } })).toBe(false);
   });
+  it("accepts new rarity filters and recycled item history in current saves", () => {
+    const current = historicalStates()[9][1];
+    const validLoot = {
+      ...current.loot,
+      dismantleRarities: ["common", "mythic", "transcendent"],
+      recycledItems: [{
+        instanceId: "old-mythic",
+        definitionId: "infinite-star-crown",
+        rarity: "mythic",
+        creditsAwarded: bigValue(500),
+        sourceId: "abyssal-engine",
+        recycledAtSequence: 0
+      }]
+    };
+    expect(isGameSaveState({ ...current, loot: validLoot })).toBe(true);
+    expect(isGameSaveState({ ...current, loot: { ...validLoot, dismantleRarities: ["mythic", "unknown"] } })).toBe(false);
+  });
+
 });
