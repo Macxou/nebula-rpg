@@ -775,7 +775,7 @@ export default function App() {
           setCombat(result.combat);
           setSkillCombat(result.skills);
           if (!wasPlayerDefeated && result.skills.playerDefeated && defeatRestartTimeout.current === null) {
-            // Give the defeat state a moment to be visible, then retry the same encounter automatically.
+            // Show the defeat state briefly, then retry with a different enemy of the same rarity.
             defeatRestartTimeout.current = window.setTimeout(() => {
               defeatRestartTimeout.current = null;
               const retryWorld = selectRandomEnemyInSameTier(latestWorldState.current, zoneCatalog, enemyCatalog);
