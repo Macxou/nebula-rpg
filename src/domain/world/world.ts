@@ -1,5 +1,6 @@
 import { BIG_ZERO, compareBigValues } from "../combat/bigValue";
 import type { BigValue } from "../combat/bigValue";
+import { createRandomState, nextRandom, type RandomState } from "../random/seededRandom";
 
 export interface BossPhaseDefinition {
   id: string;
@@ -38,6 +39,8 @@ export interface WorldState {
   unlockedZoneIds: string[];
   /** Optional active variant; omitted for ordinary progression encounters and legacy saves. */
   encounterEnemyId?: string;
+  /** Persisted PRNG state used for deterministic encounter retries. Optional for legacy saves. */
+  randomState?: RandomState;
 }
 
 function validateCatalog(zones: readonly ZoneDefinition[], enemies?: readonly EnemyDefinition[]): void {
@@ -84,10 +87,20 @@ function validateCatalog(zones: readonly ZoneDefinition[], enemies?: readonly En
   if (!zones.some(zone => zone.requiredLevel === 1)) throw new Error("World requires at least one level-one zone");
 }
 
-export function createWorldState(zones: readonly ZoneDefinition[]): WorldState {
+const DEFAULT_WORLD_RANDOM_SEED = 0x4e454255;
+
+export function createWorldState(
+  zones: readonly ZoneDefinition[],
+  randomSeed: number = DEFAULT_WORLD_RANDOM_SEED
+): WorldState {
   validateCatalog(zones);
   const firstZone = [...zones].sort((a, b) => a.requiredLevel - b.requiredLevel)[0];
-  return { activeZoneId: firstZone.id, encounterIndex: 0, unlockedZoneIds: [firstZone.id] };
+  return {
+    activeZoneId: firstZone.id,
+    encounterIndex: 0,
+    unlockedZoneIds: [firstZone.id],
+    randomState: createRandomState(randomSeed)
+  };
 }
 
 export function isWorldState(
@@ -192,7 +205,7 @@ export function selectRandomEnemyInSameTier(
   state: WorldState,
   zones: readonly ZoneDefinition[],
   enemies: readonly EnemyDefinition[],
-  random: () => number = Math.random
+  random?: () => number
 ): WorldState {
   const current = getCurrentEnemy(state, zones, enemies);
   const zone = zones.find(item => item.id === state.activeZoneId);
@@ -203,12 +216,16 @@ export function selectRandomEnemyInSameTier(
   if (candidates.length === 0) {
     throw new Error("No alternate enemy exists in the active zone for tier: " + current.rarity);
   }
-  const roll = random();
+  const sample = random
+    ? { value: random(), nextState: state.randomState }
+    : nextRandom(state.randomState ?? createRandomState(DEFAULT_WORLD_RANDOM_SEED));
+  const roll = sample.value;
   if (!Number.isFinite(roll) || roll < 0 || roll >= 1) {
     throw new RangeError("Random source must return a finite value in the [0, 1) range");
   }
   const selectedId = candidates[Math.floor(roll * candidates.length)]!;
+  const nextWorldState = { ...state, randomState: sample.nextState };
   return zone.enemyIds.includes(selectedId)
-    ? { ...state, encounterIndex: zone.enemyIds.indexOf(selectedId), encounterEnemyId: undefined }
-    : { ...state, encounterEnemyId: selectedId };
+    ? { ...nextWorldState, encounterIndex: zone.enemyIds.indexOf(selectedId), encounterEnemyId: undefined }
+    : { ...nextWorldState, encounterEnemyId: selectedId };
 }

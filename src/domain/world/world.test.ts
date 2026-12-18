@@ -73,6 +73,32 @@ describe("world zones and encounters", () => {
     expect(() => selectRandomEnemyInSameTier(initial, zoneCatalog, enemyCatalog, () => 1)).toThrow("[0, 1)");
   });
 
+  it("persists random state so encounter retries replay identically", () => {
+    const initial = createWorldState(zoneCatalog, 12345);
+    const first = selectRandomEnemyInSameTier(initial, zoneCatalog, enemyCatalog);
+    const replay = selectRandomEnemyInSameTier(initial, zoneCatalog, enemyCatalog);
+
+    expect(first).toEqual(replay);
+    expect(first.randomState).not.toBe(initial.randomState);
+    expect(isWorldState(first, zoneCatalog, enemyCatalog)).toBe(true);
+  });
+
+  it("accepts legacy world saves without random state and initializes it on retry", () => {
+    const initial = createWorldState(zoneCatalog);
+    const legacy = { ...initial };
+    delete (legacy as { randomState?: number }).randomState;
+
+    expect(isWorldState(legacy, zoneCatalog, enemyCatalog)).toBe(true);
+    expect(selectRandomEnemyInSameTier(legacy, zoneCatalog, enemyCatalog).randomState).toBeDefined();
+  });
+
+  it("rejects malformed persisted random states", () => {
+    const initial = createWorldState(zoneCatalog);
+    expect(isWorldState({ ...initial, randomState: -1 }, zoneCatalog, enemyCatalog)).toBe(false);
+    expect(isWorldState({ ...initial, randomState: 0x1_0000_0000 }, zoneCatalog, enemyCatalog)).toBe(false);
+    expect(isWorldState({ ...initial, randomState: 1.5 }, zoneCatalog, enemyCatalog)).toBe(false);
+  });
+
   it("provides at least two retry candidates for every rarity in every zone", () => {
     const unlocked = unlockAvailableZones(createWorldState(zoneCatalog), 10, zoneCatalog);
     for (const zone of zoneCatalog) {
