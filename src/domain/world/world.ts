@@ -169,3 +169,31 @@ export function getCurrentEnemy(
   if (!enemy) throw new Error("Zone references unknown enemy: " + enemyId);
   return enemy;
 }
+
+
+/**
+ * Picks a different enemy from the active zone with the same rarity.
+ * The injected random source keeps the selection deterministic in tests.
+ */
+export function selectRandomEnemyInSameTier(
+  state: WorldState,
+  zones: readonly ZoneDefinition[],
+  enemies: readonly EnemyDefinition[],
+  random: () => number = Math.random
+): WorldState {
+  const current = getCurrentEnemy(state, zones, enemies);
+  const zone = zones.find(item => item.id === state.activeZoneId);
+  if (!zone) throw new Error("Unknown active zone: " + state.activeZoneId);
+  const candidates = zone.enemyIds
+    .filter(id => id !== current.id)
+    .filter(id => enemies.find(enemy => enemy.id === id)?.rarity === current.rarity);
+  if (candidates.length === 0) {
+    throw new Error("No alternate enemy exists in the active zone for tier: " + current.rarity);
+  }
+  const roll = random();
+  if (!Number.isFinite(roll) || roll < 0 || roll >= 1) {
+    throw new RangeError("Random source must return a finite value in the [0, 1) range");
+  }
+  const selectedId = candidates[Math.floor(roll * candidates.length)]!;
+  return { ...state, encounterIndex: zone.enemyIds.indexOf(selectedId) };
+}
