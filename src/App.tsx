@@ -21,7 +21,7 @@ function eventTime(atMs: number) {
 }
 
 export default function App() {
-  const { game, recentEvents, revive } = useGameSession();
+  const { game, recentEvents, revive, saveStatus } = useGameSession();
   const [sceneReady, setSceneReady] = useState(false);
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
@@ -152,7 +152,7 @@ export default function App() {
               );
             })}
           </section>
-          <div className="build-tag"><span /> BUILD 0.2 · MOTEUR DE JEU</div>
+          <div className="build-tag"><span /> BUILD 0.3 · {saveStatus === "loading" ? "CHARGEMENT" : saveStatus === "active" ? "SAUVEGARDE ACTIVE" : "SAUVEGARDE INDISPONIBLE"}</div>
         </aside>
       </div>
     </main>

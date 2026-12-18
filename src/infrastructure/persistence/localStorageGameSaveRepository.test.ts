@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { createInitialGameState } from "../../application/game/game";
+import {
+  GAME_SAVE_STORAGE_KEY,
+  LocalStorageGameSaveRepository
+} from "./localStorageGameSaveRepository";
+
+class MemoryStorage {
+  private values = new Map<string, string>();
+
+  getItem(key: string) {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string) {
+    this.values.set(key, value);
+  }
+
+  seed(key: string, value: string) {
+    this.values.set(key, value);
+  }
+}
+
+describe("LocalStorageGameSaveRepository", () => {
+  it("round-trips a versioned game save", () => {
+    const storage = new MemoryStorage();
+    const repository = new LocalStorageGameSaveRepository(storage);
+    const game = createInitialGameState(42);
+
+    repository.save(game, 1_800_000_000_000);
+
+    expect(repository.load()).toEqual({
+      kind: "loaded",
+      save: { version: 1, savedAt: 1_800_000_000_000, game }
+    });
+  });
+
+  it("reports an empty storage without creating a save", () => {
+    const repository = new LocalStorageGameSaveRepository(new MemoryStorage());
+
+    expect(repository.load()).toEqual({ kind: "empty" });
+  });
+
+  it("rejects malformed JSON and unsupported versions without overwriting them", () => {
+    const storage = new MemoryStorage();
+    storage.seed(GAME_SAVE_STORAGE_KEY, "{broken");
+    const repository = new LocalStorageGameSaveRepository(storage);
+
+    expect(repository.load().kind).toBe("invalid");
+    expect(storage.getItem(GAME_SAVE_STORAGE_KEY)).toBe("{broken");
+
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 99 }));
+    expect(repository.load()).toEqual({
+      kind: "invalid",
+      reason: "Cette version de sauvegarde n'est pas prise en charge."
+    });
+  });
+
+  it("rejects a save with an invalid game state", () => {
+    const storage = new MemoryStorage();
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({
+      version: 1,
+      savedAt: 100,
+      game: { character: {}, world: {}, combat: {} }
+    }));
+
+    expect(new LocalStorageGameSaveRepository(storage).load().kind).toBe("invalid");
+  });
+});
