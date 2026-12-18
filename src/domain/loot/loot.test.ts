@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { createEquipmentState } from "../equipment/equipment";
 import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
-import { createLootState, getRecycleValue, recycleOwnedItem, recycleOwnedItems, rollItemAffixes, rollLoot } from "./loot";
+import { compareOwnedEquipment, createLootState, getRecycleValue, recycleOwnedItem, recycleOwnedItems, rollItemAffixes, rollLoot } from "./loot";
 
 describe("loot rewards", () => {
   it("awards deterministic credits and one weighted equipment drop", () => {
@@ -124,6 +124,35 @@ describe("loot rewards", () => {
     const equipped = { ...loot.inventory, equippedBySlot: { head: "loot-1" as const } };
     expect(() => recycleOwnedItem(loot.state, equipped, "loot-1", equipmentCatalog)).toThrow("Equipped items cannot be recycled");
     expect(equipped.items).toHaveLength(1);
+  });
+
+  it("classifies strict inferior equipment while preserving mixed-stat upgrades", () => {
+    let inventory = createEquipmentState();
+    inventory = addOwnedItem(inventory, { instanceId: "equipped-helm", definitionId: "crystal-bloom-circlet", affixes: [
+      { id: "power", name: "Puissance", stat: "attackDamage", value: bigValue(10) }
+    ] }, equipmentCatalog);
+    inventory = equipItem(inventory, "equipped-helm", ["arcanist"], equipmentCatalog);
+    inventory = addOwnedItem(inventory, { instanceId: "inferior-helm", definitionId: "crystal-bloom-circlet", affixes: [
+      { id: "weak", name: "Faible", stat: "attackDamage", value: bigValue(1) }
+    ] }, equipmentCatalog);
+    inventory = addOwnedItem(inventory, { instanceId: "mixed-helm", definitionId: "crystal-bloom-circlet", affixes: [
+      { id: "vitality", name: "Vitalité", stat: "maxHealth", value: bigValue(100) }
+    ] }, equipmentCatalog);
+    expect(compareOwnedEquipment("inferior-helm", inventory, equipmentCatalog, ["arcanist"])).toBe("inferior");
+    expect(compareOwnedEquipment("mixed-helm", inventory, equipmentCatalog, ["arcanist"])).toBe("mixed");
+    expect(compareOwnedEquipment("equipped-helm", inventory, equipmentCatalog, ["arcanist"])).toBe("uncomparable");
+  });
+
+  it("automatically dismantles inferior drops across every configured rarity", () => {
+    let inventory = createEquipmentState();
+    inventory = addOwnedItem(inventory, { instanceId: "equipped-weapon", definitionId: "rift-scepter" }, equipmentCatalog);
+    inventory = equipItem(inventory, "equipped-weapon", ["arcanist"], equipmentCatalog);
+    const state = { ...createLootState(), autoDismantleInferiorEnabled: true };
+    const table = { id: "inferior-weapon", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "arcanist-astral-focus", weight: 1 }] };
+    const result = rollLoot(state, inventory, table, "enemy", 42, equipmentCatalog, [], ["arcanist"]);
+    expect(result.inventory.items).toHaveLength(1);
+    expect(result.state.drops[0]?.recycled).toBe(true);
+    expect(result.state.credits).toEqual(getRecycleValue("common"));
   });
 
   it("uses the documented recycle value for each rarity", () => {
