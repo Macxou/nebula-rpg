@@ -819,17 +819,6 @@ export default function App() {
               Recycler la sélection ({selectedRecycleIds.length})
             </button>
           </div>
-          <div className="inventory-list">
-            <span className="eyebrow">HISTORIQUE DES BUTINS</span>
-            {loot.drops.length === 0 ? <p className="empty-loot">Aucune récompense pour le moment. Éliminez un ennemi pour obtenir des crédits et une chance d'objet.</p> : [...loot.drops].reverse().map(drop => {
-              const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
-              const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
-              return <div className="inventory-item" key={drop.instanceId}>
-                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? "Objet inconnu"}</strong><small>{enemyNameById(drop.sourceId)} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
-                <span className="equipped-label">{drop.recycled ? "RECYCLÉ · +" + formatBigValue(drop.recycleCreditsAwarded ?? getRecycleValue(definition?.rarity ?? "common")) : owned ? "INVENTAIRE" : "CONSERVÉ"}</span>
-              </div>;
-            })}
-          </div>
           {(loot.recycledItems?.length ?? 0) > 0 && <div className="inventory-list">
             <span className="eyebrow">HISTORIQUE DU RECYCLAGE</span>
             {[...(loot.recycledItems ?? [])].reverse().map(item => {
