@@ -164,7 +164,8 @@ describe("inventory and equipment", () => {
     expect(first.state.items[0]?.upgradeLevel).toBe(1);
     expect(first.state.items[0]?.affixes).toEqual(initial.items[0]?.affixes);
     expect(initial.items[0]?.upgradeLevel).toBeUndefined();
-    expect(getEquipmentBonuses(first.state, equipmentCatalog).attackDamage).toEqual(bigValue("6.3"));
+    const equipped = equipItem(first.state, "reinforced-ring", ["arcanist"], equipmentCatalog);
+    expect(getEquipmentBonuses(equipped, equipmentCatalog).attackDamage).toEqual(bigValue("6.3"));
     expect(getEquipmentUpgradeCost("uncommon", 1)).toEqual(bigValue(80));
   });
 

@@ -78,12 +78,10 @@ export function isLegacyGameSaveState(value: unknown): value is LegacyGameSaveSt
     typeof character.activeBuildId === "string";
 }
 
-export function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveState {
+function isEquipmentInventory(value: unknown): value is EquipmentState {
   return isRecord(value) &&
-    isLegacyGameSaveState(value) &&
-    isRecord(value["inventory"]) &&
-    Array.isArray(value["inventory"].items) &&
-    value["inventory"].items.every(item => isRecord(item) &&
+    Array.isArray(value.items) &&
+    value.items.every(item => isRecord(item) &&
       typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
       (item.upgradeLevel === undefined || (Number.isSafeInteger(item.upgradeLevel) && (item.upgradeLevel as number) >= 0 && (item.upgradeLevel as number) < Number.MAX_SAFE_INTEGER)) &&
       (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
@@ -93,7 +91,11 @@ export function isEquipmentGameSaveState(value: unknown): value is EquipmentGame
           ((affix.stat === "summonAdditionalCount" && /^(0|[1-9]\d*)$/.test(affix.exactIntegerValue)) ||
            (affix.stat === "summonCountMultiplier" && /^[1-9]\d*$/.test(affix.exactIntegerValue)))))
       )))) &&
-    isRecord(value["inventory"].equippedBySlot);
+    isRecord(value.equippedBySlot);
+}
+
+export function isEquipmentGameSaveState(value: unknown): value is EquipmentGameSaveState {
+  return isRecord(value) && isLegacyGameSaveState(value) && isEquipmentInventory(value.inventory);
 }
 export function isLootGameSaveState(value: unknown): value is LootGameSaveState {
   if (!isRecord(value) || !isEquipmentGameSaveState(value)) return false;
@@ -148,10 +150,7 @@ function isBigCombatGameSaveState(value: unknown): value is PreviousGameSaveStat
 export function isPreviousGameSaveState(value: unknown): value is PreviousGameSaveState {
   if (!isRecord(value) || !isBigCombatGameSaveState(value)) return false;
   const record = value as Record<string, unknown>;
-  return isRecord(record.inventory) &&
-    Array.isArray(record.inventory.items) &&
-    isRecord(record.inventory.equippedBySlot) &&
-    isLootState(record.loot);
+  return isEquipmentInventory(record.inventory) && isLootState(record.loot);
 }
 function isSkillCombatState(value: unknown): value is SkillCombatState {
   return isRecord(value) &&
