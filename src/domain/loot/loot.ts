@@ -60,38 +60,65 @@ export interface RecycleReward {
   inventory: EquipmentState;
   creditsAwarded: BigValue;
 }
+export function recycleOwnedItems(
+  state: LootState,
+  inventory: EquipmentState,
+  instanceIds: readonly string[],
+  catalog: readonly EquipmentDefinition[]
+): RecycleReward {
+  if (instanceIds.length === 0) throw new Error("At least one item must be selected for recycling");
+  if (new Set(instanceIds).size !== instanceIds.length) throw new Error("An item cannot be recycled more than once");
+  const equippedIds = new Set(Object.values(inventory.equippedBySlot).filter((id): id is string => !!id));
+  const selected = instanceIds.map(instanceId => {
+    const owned = inventory.items.find(item => item.instanceId === instanceId);
+    if (!owned) throw new Error("Item is not owned: " + instanceId);
+    if (equippedIds.has(instanceId)) throw new Error("Equipped items cannot be recycled");
+    const definition = catalog.find(item => item.id === owned.definitionId);
+    if (!definition) throw new Error("Unknown item definition: " + owned.definitionId);
+    return { owned, definition, credits: getRecycleValue(definition.rarity) };
+  });
+
+  // Validate the entire selection before changing either state: the operation is atomic.
+  let nextInventory = inventory;
+  let creditsAwarded = BIG_ZERO;
+  const previousHistory = state.recycledItems ?? [];
+  const recycledItems = [...previousHistory];
+  const recycledById = new Map<string, BigValue>();
+  for (const [index, item] of selected.entries()) {
+    nextInventory = removeOwnedItem(nextInventory, item.owned.instanceId);
+    creditsAwarded = addBigValues(creditsAwarded, item.credits);
+    recycledById.set(item.owned.instanceId, item.credits);
+    recycledItems.push({
+      instanceId: item.owned.instanceId,
+      definitionId: item.definition.id,
+      rarity: item.definition.rarity,
+      creditsAwarded: item.credits,
+      sourceId: state.drops.find(drop => drop.instanceId === item.owned.instanceId)?.sourceId ?? "inventory",
+      recycledAtSequence: previousHistory.length + index
+    });
+  }
+  return {
+    state: {
+      ...state,
+      credits: addBigValues(state.credits, creditsAwarded),
+      recycledItems,
+      drops: state.drops.map(drop => {
+        const value = recycledById.get(drop.instanceId);
+        return value ? { ...drop, recycled: true, recycleCreditsAwarded: value } : drop;
+      })
+    },
+    inventory: nextInventory,
+    creditsAwarded
+  };
+}
+
 export function recycleOwnedItem(
   state: LootState,
   inventory: EquipmentState,
   instanceId: string,
   catalog: readonly EquipmentDefinition[]
 ): RecycleReward {
-  const owned = inventory.items.find(item => item.instanceId === instanceId);
-  if (!owned) throw new Error("Item is not owned: " + instanceId);
-  if (Object.values(inventory.equippedBySlot).includes(instanceId)) {
-    throw new Error("Equipped items cannot be recycled");
-  }
-  const definition = catalog.find(item => item.id === owned.definitionId);
-  if (!definition) throw new Error("Unknown item definition: " + owned.definitionId);
-  const creditsAwarded = getRecycleValue(definition.rarity);
-  const nextInventory = removeOwnedItem(inventory, instanceId);
-  const recycledItem: RecycledLootItem = {
-    instanceId, definitionId: definition.id, rarity: definition.rarity, creditsAwarded,
-    sourceId: state.drops.find(drop => drop.instanceId === instanceId)?.sourceId ?? "inventory",
-    recycledAtSequence: state.recycledItems?.length ?? 0
-  };
-  return {
-    state: {
-      ...state,
-      credits: addBigValues(state.credits, creditsAwarded),
-      recycledItems: [...(state.recycledItems ?? []), recycledItem],
-      drops: state.drops.map(drop => drop.instanceId === instanceId
-        ? { ...drop, recycled: true, recycleCreditsAwarded: creditsAwarded }
-        : drop)
-    },
-    inventory: nextInventory,
-    creditsAwarded
-  };
+  return recycleOwnedItems(state, inventory, [instanceId], catalog);
 }
 function seededUnit(seed: number): number {
   let value = seed >>> 0;

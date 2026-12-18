@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bigValue } from "../combat/bigValue";
 import { createEquipmentState } from "../equipment/equipment";
 import { affixCatalog, equipmentCatalog, starterLootTable } from "../../content/items/catalog";
-import { createLootState, getRecycleValue, recycleOwnedItem, rollItemAffixes, rollLoot } from "./loot";
+import { createLootState, getRecycleValue, recycleOwnedItem, recycleOwnedItems, rollItemAffixes, rollLoot } from "./loot";
 
 describe("loot rewards", () => {
   it("awards deterministic credits and one weighted equipment drop", () => {
@@ -132,6 +132,29 @@ describe("loot rewards", () => {
     expect(getRecycleValue("rare")).toEqual(bigValue(30));
     expect(getRecycleValue("epic")).toEqual(bigValue(75));
     expect(getRecycleValue("legendary")).toEqual(bigValue(200));
+  });
+
+
+  it("recycles multiple selected items atomically and awards the summed value", () => {
+    const commonTable = { id: "common-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "wanderer-hood", weight: 1 }] };
+    const first = rollLoot(createLootState(), createEquipmentState(), commonTable, "enemy-a", 17, equipmentCatalog);
+    const second = rollLoot(first.state, first.inventory, commonTable, "enemy-b", 18, equipmentCatalog);
+    const result = recycleOwnedItems(second.state, second.inventory, ["loot-1", "loot-2"], equipmentCatalog);
+    expect(result.inventory.items).toHaveLength(0);
+    expect(result.creditsAwarded).toEqual(bigValue(10));
+    expect(result.state.credits).toEqual(bigValue(10));
+    expect(result.state.recycledItems).toHaveLength(2);
+    expect(result.state.drops.every(drop => drop.recycled === true)).toBe(true);
+  });
+
+  it("rejects a bulk recycle selection without partially changing inventory", () => {
+    const commonTable = { id: "common-only", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "wanderer-hood", weight: 1 }] };
+    const loot = rollLoot(createLootState(), createEquipmentState(), commonTable, "enemy", 17, equipmentCatalog);
+    const equipped = { ...loot.inventory, equippedBySlot: { head: "loot-1" as const } };
+    expect(() => recycleOwnedItems(loot.state, equipped, ["loot-1", "missing"], equipmentCatalog)).toThrow();
+    expect(equipped.items).toHaveLength(1);
+    expect(loot.state.credits).toEqual(bigValue(0));
+    expect(loot.state.recycledItems).toHaveLength(0);
   });
 
 });

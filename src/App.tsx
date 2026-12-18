@@ -17,7 +17,7 @@ import { classResourceCatalog } from "./domain/character/classResources";
 import { combineSummonScalingModifiers, summonCatalog } from "./domain/summons/summons";
 import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
-import { createLootState, getRecycleValue, recycleOwnedItem, rollLoot, type LootState } from "./domain/loot/loot";
+import { createLootState, getRecycleValue, recycleOwnedItems, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
   equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
@@ -313,6 +313,7 @@ export default function App() {
   const [character, setCharacter] = useState<CharacterState>(() => createCharacterState());
   const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
   const [loot, setLoot] = useState<LootState>(() => createLootState());
+  const [selectedRecycleIds, setSelectedRecycleIds] = useState<string[]>([]);
   const [skillCombat, setSkillCombat] = useState<SkillCombatState>(() => createSkillCombatState(initialEnemy.attacksPerSecond));
   const [offlineRemainingMs, setOfflineRemainingMs] = useState(0);
   const [offlineReport, setOfflineReport] = useState<OfflineProgressReport | null>(null);
@@ -446,17 +447,24 @@ export default function App() {
     updateEquipment(unequipItem(inventory, slot));
   }
 
-  function onRecycleItem(instanceId: string) {
-    const owned = inventory.items.find(item => item.instanceId === instanceId);
-    const definition = owned && equipmentCatalog.find(item => item.id === owned.definitionId);
-    if (!owned || !definition || Object.values(inventory.equippedBySlot).includes(instanceId)) return;
-    const value = getRecycleValue(definition.rarity);
-    if (!window.confirm("Recycler " + definition.name + " contre " + formatBigValue(value) + " crédits ? Cette action est irréversible.")) return;
-    const reward = recycleOwnedItem(latestLoot.current, latestInventory.current, instanceId, equipmentCatalog);
+  function onRecycleItems(instanceIds: readonly string[]) {
+    if (instanceIds.length === 0) return;
+    const selected = instanceIds.map(instanceId => {
+      const owned = latestInventory.current.items.find(item => item.instanceId === instanceId);
+      const definition = owned && equipmentCatalog.find(item => item.id === owned.definitionId);
+      return owned && definition && !Object.values(latestInventory.current.equippedBySlot).includes(instanceId)
+        ? { owned, definition } : null;
+    });
+    if (selected.some(item => item === null)) return;
+    const total = selected.reduce((sum, item) => addBigValues(sum, getRecycleValue(item!.definition.rarity)), bigValue(0));
+    const names = selected.map(item => item!.definition.name);
+    if (!window.confirm("Recycler " + names.length + " objet(s) (" + names.join(", ") + ") contre " + formatBigValue(total) + " crédits ? Cette action est irréversible.")) return;
+    const reward = recycleOwnedItems(latestLoot.current, latestInventory.current, instanceIds, equipmentCatalog);
     latestLoot.current = reward.state;
     latestInventory.current = reward.inventory;
     setLoot(reward.state);
     updateEquipment(reward.inventory);
+    setSelectedRecycleIds([]);
   }
 
   function onToggleAutoRecycle(setting: "autoRecycleEnabled" | "autoRecycleCommon" | "autoRecycleUncommon", enabled: boolean) {
@@ -1051,16 +1059,29 @@ export default function App() {
             <p className="recycle-protection">Les objets rares, épiques et légendaires sont toujours conservés automatiquement. Un objet équipé ne peut jamais être recyclé.</p>
           </div>
           <div className="inventory-list">
-            <span className="eyebrow">OBJETS RECYCLABLES · INVENTAIRE</span>
+            <div className="passive-heading">
+              <div><span className="eyebrow">OBJETS RECYCLABLES · INVENTAIRE</span><strong>{selectedRecycleIds.length} sélectionné(s)</strong></div>
+              <button className="small-action" disabled={inventory.items.every(item => Object.values(inventory.equippedBySlot).includes(item.instanceId))} onClick={() => {
+                const eligible = inventory.items.filter(item => !Object.values(inventory.equippedBySlot).includes(item.instanceId)).map(item => item.instanceId);
+                setSelectedRecycleIds(eligible);
+              }}>Tout sélectionner</button>
+            </div>
             {inventory.items.length === 0 ? <p className="empty-loot">Aucun objet en inventaire.</p> : inventory.items.map(item => {
               const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
               if (!definition) return null;
               const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
+              const selected = selectedRecycleIds.includes(item.instanceId);
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></div>
-                {equipped ? <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span> : <button className="small-action recycle-action" onClick={() => onRecycleItem(item.instanceId)}>Recycler</button>}
+                <label className="recycle-select">
+                  <input type="checkbox" checked={selected} disabled={equipped} onChange={event => setSelectedRecycleIds(current => event.target.checked ? [...current, item.instanceId] : current.filter(id => id !== item.instanceId))} />
+                  <span><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></span>
+                </label>
+                {equipped ? <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span> : null}
               </div>;
             })}
+            <button className="small-action recycle-action recycle-bulk-action" disabled={selectedRecycleIds.length === 0} onClick={() => onRecycleItems(selectedRecycleIds)}>
+              Recycler la sélection ({selectedRecycleIds.length})
+            </button>
           </div>
           <div className="inventory-list">
             <span className="eyebrow">HISTORIQUE DES BUTINS</span>
