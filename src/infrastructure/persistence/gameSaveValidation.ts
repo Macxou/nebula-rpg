@@ -45,7 +45,7 @@ interface SkillGameSaveState extends PreviousGameSaveState {
 interface WorldGameSaveState extends SkillGameSaveState {
   world: WorldState;
 }
-interface GameSaveState extends WorldGameSaveState {
+export interface GameSaveState extends WorldGameSaveState {
   pendingOfflineMs: number;
 }
 

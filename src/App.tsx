@@ -6,7 +6,7 @@ import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, ad
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { classSkillCatalog, getSkillsForBuild } from "./content/classes/classSkills";
-import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues, type BigValue } from "./domain/combat/bigValue";
+import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
@@ -27,7 +27,7 @@ import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableC
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
 import { createRandomSeed } from "./infrastructure/random/randomSeed";
-import { isLegacyGameSaveState, isEquipmentGameSaveState, isLootGameSaveState, isPreviousGameSaveState, isSkillGameSaveState, isWorldGameSaveState, isGameSaveState, isPortableSaveEnvelope, migrateLegacyCombat, type PortableSaveEnvelope } from "./infrastructure/persistence/gameSaveValidation";
+import { isLegacyGameSaveState, isEquipmentGameSaveState, isLootGameSaveState, isPreviousGameSaveState, isSkillGameSaveState, isWorldGameSaveState, isGameSaveState, isPortableSaveEnvelope, migrateLegacyCombat, type GameSaveState, type PortableSaveEnvelope } from "./infrastructure/persistence/gameSaveValidation";
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
   weapon: "Arme", head: "Tête", chest: "Torse", hands: "Mains",
