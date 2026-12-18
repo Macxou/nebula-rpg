@@ -75,20 +75,23 @@ export const zoneCatalog: ZoneDefinition[] = [
     name: "Sanctuaire oublié",
     description: "Une enclave astrale abandonnée où les sentinelles veillent encore sur les fragments d'un ancien serment.",
     requiredLevel: 1,
-    enemyIds: ["sanctuary-scout", "astral-wraith", "fractured-sentinel", "sanctuary-vanguard", "sanctuary-warden", "astral-archon"]
+    enemyIds: ["sanctuary-scout", "astral-wraith", "fractured-sentinel", "sanctuary-warden"],
+    enemyVariantIds: ["sanctuary-vanguard", "astral-archon"]
   },
   {
     id: "fractured-gardens",
     name: "Jardins fracturés",
     description: "Des jardins cristallisés, déformés par une énergie instable qui a éveillé leurs anciens gardiens.",
     requiredLevel: 5,
-    enemyIds: ["thorn-stalker", "crystal-spore", "crystal-hunter", "verdant-reaper", "garden-colossus", "rootheart-titan"]
+    enemyIds: ["thorn-stalker", "crystal-hunter", "garden-colossus"],
+    enemyVariantIds: ["crystal-spore", "verdant-reaper", "rootheart-titan"]
   },
   {
     id: "void-forge",
     name: "Forge du Néant",
     description: "Une forge dimensionnelle où la technologie et le vide façonnent des machines hostiles.",
     requiredLevel: 10,
-    enemyIds: ["void-forger", "void-harvester", "rift-guardian", "rift-executioner", "abyssal-engine", "singularity-devourer"]
+    enemyIds: ["void-forger", "rift-guardian", "abyssal-engine"],
+    enemyVariantIds: ["void-harvester", "rift-executioner", "singularity-devourer"]
   }
 ];
