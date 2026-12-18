@@ -1,4 +1,4 @@
-import { BIG_ZERO, compareBigValues } from "../combat/bigValue";
+import { BIG_ZERO, bigValue, compareBigValues, multiplyBigValues } from "../combat/bigValue";
 import type { BigValue } from "../combat/bigValue";
 import { createRandomState, nextRandom, type RandomState } from "../random/seededRandom";
 
@@ -41,6 +41,8 @@ export interface WorldState {
   encounterEnemyId?: string;
   /** Persisted PRNG state used for deterministic encounter retries. Optional for legacy saves. */
   randomState?: RandomState;
+  /** Optional for compatibility with existing saves; omitted means tier 1. */
+  worldTier?: number;
 }
 
 function validateCatalog(zones: readonly ZoneDefinition[], enemies?: readonly EnemyDefinition[]): void {
@@ -99,7 +101,8 @@ export function createWorldState(
     activeZoneId: firstZone.id,
     encounterIndex: 0,
     unlockedZoneIds: [firstZone.id],
-    randomState: createRandomState(randomSeed)
+    randomState: createRandomState(randomSeed),
+    worldTier: 1
   };
 }
 
@@ -135,7 +138,9 @@ export function isWorldState(
     (record.randomState === undefined ||
       (Number.isInteger(record.randomState) &&
        (record.randomState as number) >= 0 &&
-       (record.randomState as number) <= 0xffff_ffff));
+       (record.randomState as number) <= 0xffff_ffff)) &&
+    (record.worldTier === undefined ||
+      (Number.isSafeInteger(record.worldTier) && (record.worldTier as number) >= 1));
 }
 
 export function unlockAvailableZones(
@@ -153,6 +158,44 @@ export function unlockAvailableZones(
   }
   const normalized = zones.filter(zone => unlocked.has(zone.id)).map(zone => zone.id);
   return { ...state, unlockedZoneIds: normalized };
+}
+
+/**
+ * One additional world tier is unlocked every ten character levels.
+ * Tier 1 is available from the start; progression has no configured ceiling.
+ */
+export function getMaximumWorldTier(characterLevel: number): number {
+  if (!Number.isSafeInteger(characterLevel) || characterLevel < 1) {
+    throw new RangeError("Character level must be a positive safe integer");
+  }
+  return Math.floor((characterLevel - 1) / 10) + 1;
+}
+
+export function selectWorldTier(
+  state: WorldState,
+  worldTier: number,
+  characterLevel: number
+): WorldState {
+  if (!Number.isSafeInteger(worldTier) || worldTier < 1) {
+    throw new RangeError("World tier must be a positive safe integer");
+  }
+  const maximum = getMaximumWorldTier(characterLevel);
+  if (worldTier > maximum) {
+    throw new Error("World tier is locked: " + worldTier);
+  }
+  return { ...state, worldTier, encounterIndex: 0, encounterEnemyId: undefined };
+}
+
+function powerBigValue(base: BigValue, exponent: number): BigValue {
+  let result = bigValue(1);
+  let factor = base;
+  let remaining = exponent;
+  while (remaining > 0) {
+    if (remaining % 2 === 1) result = multiplyBigValues(result, factor);
+    remaining = Math.floor(remaining / 2);
+    if (remaining > 0) factor = multiplyBigValues(factor, factor);
+  }
+  return result;
 }
 
 export function selectZone(
@@ -197,7 +240,21 @@ export function getCurrentEnemy(
   if (state.encounterEnemyId && !(zone.enemyVariantIds ?? []).includes(state.encounterEnemyId)) throw new Error("Active enemy variant does not belong to the active zone");
   const enemy = enemies.find(item => item.id === enemyId);
   if (!enemy) throw new Error("Zone references unknown enemy: " + enemyId);
-  return enemy;
+  const worldTier = state.worldTier ?? 1;
+  if (!Number.isSafeInteger(worldTier) || worldTier < 1) {
+    throw new RangeError("World tier must be a positive safe integer");
+  }
+  if (worldTier === 1) return enemy;
+
+  // Separate exponential curves preserve the challenge/reward balance while
+  // BigValue exponentiation keeps the calculation logarithmic in the tier.
+  const tierOffset = worldTier - 1;
+  return {
+    ...enemy,
+    health: multiplyBigValues(enemy.health, powerBigValue(bigValue(1.45), tierOffset)),
+    damage: multiplyBigValues(enemy.damage, powerBigValue(bigValue(1.25), tierOffset)),
+    experienceReward: multiplyBigValues(enemy.experienceReward, powerBigValue(bigValue(1.35), tierOffset))
+  };
 }
 
 

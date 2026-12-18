@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createArena, updateArena } from "./rendering/arena";
 import { createCombatState, type CombatState } from "./domain/combat/combat";
 
-import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, selectRandomEnemyInSameTier, type WorldState } from "./domain/world/world";
+import { createWorldState, getCurrentEnemy, getMaximumWorldTier, unlockAvailableZones, selectZone, selectWorldTier, advanceWorldEncounter, selectRandomEnemyInSameTier, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { classSkillCatalog, getSkillsForBuild } from "./content/classes/classSkills";
@@ -106,6 +106,8 @@ export default function App() {
   const activeEnemy = getCurrentEnemy(worldState, zoneCatalog, enemyCatalog);
   const activeBossPhase = activeEnemy.bossPhases?.find(phase => phase.id === skillCombat.bossPhaseId);
   const activeZone = zoneCatalog.find(zone => zone.id === worldState.activeZoneId)!;
+  const activeWorldTier = worldState.worldTier ?? 1;
+  const maximumWorldTier = getMaximumWorldTier(character.level);
   latestWorldState.current = worldState;
   latestEnemy.current = activeEnemy;
   const activeBuild = character.builds[character.activeBuildId];
@@ -208,6 +210,10 @@ export default function App() {
 
   function onSelectZone(zoneId: string) {
     startEncounter(selectZone(worldState, zoneId, character.level, zoneCatalog));
+  }
+
+  function onSelectWorldTier(worldTier: number) {
+    startEncounter(selectWorldTier(worldState, worldTier, character.level));
   }
 
   function updateEquipment(nextInventory: EquipmentState) {
@@ -671,7 +677,7 @@ export default function App() {
       </section>
       {screen === "combat" ? (
         <section className="combat-card">
-          <div className="section-heading"><div><span className="eyebrow">ZONE · NIVEAU REQUIS {activeZone.requiredLevel}</span><h2>{activeZone.name}</h2></div><span className="live"><i /> AUTO</span></div>
+          <div className="section-heading"><div><span className="eyebrow">ZONE · NIVEAU REQUIS {activeZone.requiredLevel} · PALIER {activeWorldTier}</span><h2>{activeZone.name}</h2></div><span className="live"><i /> AUTO</span></div>
           <div className="arena" ref={arenaHost} />
           <div className="enemy-row"><div><span className="eyebrow">ENNEMI · {(ENEMY_RARITY_LABELS[activeEnemy.rarity] ?? "ENNEMI")} · NIVEAU {activeEnemy.level}</span><strong>{combat.defeated ? activeEnemy.name + " vaincu" : skillCombat.playerDefeated ? "Héros vaincu" : activeEnemy.name}</strong>{activeBossPhase && <small className="boss-phase">{activeBossPhase.name}</small>}</div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
           <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
@@ -937,6 +943,14 @@ export default function App() {
         <section className="inventory-card world-screen">
           <div className="section-heading"><div><span className="eyebrow">EXPLORATION</span><h2>Monde connu</h2></div><span className="inventory-count">{worldState.unlockedZoneIds.length}/{zoneCatalog.length} ZONES</span></div>
           <p className="skill-config-intro">Les zones se débloquent avec le niveau partagé du héros. Chaque zone contient une suite d'ennemis et un boss.</p>
+          <div className="world-tier-panel">
+            <div><span className="eyebrow">DIFFICULTÉ DU MONDE</span><strong>Palier {activeWorldTier}</strong><small>PV ×1,45ⁿ · dégâts ×1,25ⁿ · XP ×1,35ⁿ (n = palier − 1)</small></div>
+            <div className="world-tier-actions">
+              <button className="small-action" disabled={activeWorldTier <= 1} onClick={() => onSelectWorldTier(activeWorldTier - 1)} aria-label="Diminuer le palier">−</button>
+              <button className="small-action" disabled={activeWorldTier >= maximumWorldTier} onClick={() => onSelectWorldTier(activeWorldTier + 1)} aria-label="Augmenter le palier">+</button>
+            </div>
+            <p>{activeWorldTier < maximumWorldTier ? "Palier " + (activeWorldTier + 1) + " disponible." : "Prochain palier au niveau " + (activeWorldTier * 10 + 1) + "."} Chaque palier augmente la puissance des ennemis et les récompenses. Le choix reste réversible.</p>
+          </div>
           <div className="zone-list">
             {zoneCatalog.map(zone => {
               const unlocked = worldState.unlockedZoneIds.includes(zone.id);

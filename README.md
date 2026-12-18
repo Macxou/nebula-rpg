@@ -14,7 +14,8 @@ RPG idle science-fantasy conçu en priorité pour mobile, avec combat automatiqu
 - Ressources propres à chaque classe.
 - Invocations pour les trois classes, avec quantité, statistiques individuelles, cadence, survie et aggro.
 - Bonus d'équipement qui peuvent augmenter le nombre d'invocations et leurs statistiques.
-- Zones, ennemis, élites et boss à plusieurs phases.
+- Trois zones de départ, ennemis, élites et boss à plusieurs phases.
+- Paliers de difficulté sans plafond, débloqués tous les dix niveaux, avec scaling déterministe des PV, dégâts et expérience.
 - Expérience, niveaux, crédits, butin, objets et affixes d'équipement.
 - Sauvegarde locale IndexedDB avec migrations de schéma.
 - Export/import JSON des sauvegardes, avec validation et prise en charge des anciens schémas.
