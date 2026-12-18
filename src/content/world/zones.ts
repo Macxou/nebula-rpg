@@ -3,14 +3,19 @@ import type { EnemyDefinition, ZoneDefinition } from "../../domain/world/world";
 
 export const enemyCatalog: EnemyDefinition[] = [
   {
-    id: "fractured-sentinel", name: "Sentinelle fracturée", level: 1, rarity: "elite",
-    health: bigValue(900), damage: bigValue(25), attacksPerSecond: 0.625,
-    experienceReward: bigValue(35), lootTableId: "forgotten-sanctuary"
+    id: "sanctuary-scout", name: "Éclaireur du sanctuaire", level: 1, rarity: "normal",
+    health: bigValue(240), damage: bigValue(8), attacksPerSecond: 0.5,
+    experienceReward: bigValue(25), lootTableId: "forgotten-sanctuary"
   },
   {
     id: "astral-wraith", name: "Spectre astral", level: 2, rarity: "normal",
-    health: bigValue(1100), damage: bigValue(28), attacksPerSecond: 0.7,
+    health: bigValue(520), damage: bigValue(14), attacksPerSecond: 0.6,
     experienceReward: bigValue(45), lootTableId: "forgotten-sanctuary"
+  },
+  {
+    id: "fractured-sentinel", name: "Sentinelle fracturée", level: 3, rarity: "elite",
+    health: bigValue(900), damage: bigValue(25), attacksPerSecond: 0.625,
+    experienceReward: bigValue(75), lootTableId: "forgotten-sanctuary"
   },
   {
     id: "sanctuary-warden",
@@ -67,7 +72,7 @@ export const zoneCatalog: ZoneDefinition[] = [
     name: "Sanctuaire oublié",
     description: "Une enclave astrale abandonnée où les sentinelles veillent encore sur les fragments d'un ancien serment.",
     requiredLevel: 1,
-    enemyIds: ["fractured-sentinel", "astral-wraith", "sanctuary-warden"]
+    enemyIds: ["sanctuary-scout", "astral-wraith", "fractured-sentinel", "sanctuary-warden"]
   },
   {
     id: "fractured-gardens",
