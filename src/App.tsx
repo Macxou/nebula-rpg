@@ -430,6 +430,7 @@ export default function App() {
     if (!item || Object.values(inventory.equippedBySlot).includes(instanceId)) return;
     const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
     if (!definition) return;
+    if (!window.confirm("Démanteler " + definition.name + " contre " + ({ common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200 }[definition.rarity]) + " crédits ? Cette action est irréversible.")) return;
     const reward = dismantleItem(inventory, instanceId, equipmentCatalog);
     const nextLoot = { ...latestLoot.current, credits: addBigValues(latestLoot.current.credits, reward.creditsAwarded) };
     latestLoot.current = nextLoot;
