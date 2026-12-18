@@ -143,3 +143,37 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 
 .combat-auto-indicator { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 17px; border: 1px solid rgb(120 215 202 / 28%); border-radius: 4px; background: rgb(120 215 202 / 7%); color: #a9e3d8; font-size: 9px; font-weight: 700; letter-spacing: .13em; }
 .combat-auto-indicator i { width: 7px; height: 7px; border-radius: 50%; background: #78d7ca; box-shadow: 0 0 10px #78d7ca; }
+
+/* Top-down exploration prototype */
+.exploration-shell { min-height: 100dvh; }
+.exploration-page { width: min(1380px, 100%); margin: 0 auto; padding: 28px 30px 18px; }
+.exploration-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.exploration-heading h1 { margin: 0; color: #f0eee8; font: 700 clamp(24px, 3vw, 34px) Manrope, Georgia, serif; letter-spacing: -.04em; }
+.exploration-heading p:last-child { margin: 7px 0 0; color: #91a39a; font-size: 13px; }
+.exploration-heading .scene-status { margin-bottom: 7px; color: #a4b7aa; font-size: 9px; letter-spacing: .13em; }
+.exploration-frame { overflow: hidden; border: 1px solid rgb(177 190 151 / 23%); border-radius: 8px; background: #182e2b; box-shadow: 0 25px 70px rgb(0 0 0 / 30%); }
+.exploration-viewport { height: min(67vh, 690px); min-height: 390px; touch-action: none; }
+.exploration-viewport canvas { touch-action: none; }
+.world-legend { display: flex; flex-wrap: wrap; gap: 20px; padding: 11px 16px; border-top: 1px solid rgb(255 255 255 / 7%); background: #101d1b; color: #9caca0; font-size: 10px; }
+.world-legend span { display: flex; align-items: center; gap: 7px; }
+.world-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.legend-player { background: #8bd5c3; box-shadow: 0 0 8px #8bd5c3; }
+.legend-place { background: #d7bd85; }
+.legend-path { width: 17px !important; height: 4px !important; border-radius: 3px !important; background: #a99c79; }
+.exploration-help { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.exploration-help div { display: flex; gap: 12px; align-items: baseline; padding: 13px 15px; border: 1px solid var(--line); border-radius: 5px; background: rgb(15 26 38 / 75%); }
+.exploration-help strong { color: #a8d7c7; font-size: 10px; letter-spacing: .12em; }
+.exploration-help span { color: #9aa8a6; font-size: 11px; line-height: 1.5; }
+.exploration-footer { display: flex; justify-content: space-between; gap: 14px; width: min(1380px, 100%); margin: 0 auto; padding: 8px 30px 24px; color: #62766f; font-size: 8px; letter-spacing: .1em; }
+@media (max-width: 700px) {
+  .exploration-page { padding: 18px 10px 12px; }
+  .exploration-heading { align-items: start; flex-direction: column; gap: 10px; }
+  .exploration-heading h1 { font-size: 24px; }
+  .exploration-heading p:last-child { font-size: 11px; }
+  .exploration-viewport { height: 66dvh; min-height: 390px; max-height: 620px; }
+  .world-legend { gap: 12px; padding: 9px 11px; font-size: 9px; }
+  .exploration-help { grid-template-columns: 1fr; gap: 7px; }
+  .exploration-help div { padding: 10px 12px; }
+  .exploration-help span { font-size: 10px; }
+  .exploration-footer { flex-direction: column; padding: 8px 12px 20px; font-size: 7px; }
+}
