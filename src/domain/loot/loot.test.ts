@@ -91,7 +91,7 @@ describe("loot rewards", () => {
     const starter = lootTableCatalog.find(table => table.id === "forgotten-sanctuary")!;
     const finalBoss = lootTableCatalog.find(table => table.id === "abyssal-engine")!;
     expect(finalBoss.creditsMin).toBeGreaterThan(starter.creditsMax);
-    expect(finalBoss.entries.every(entry => ["abyssal-cuirass", "singularity-core", "guardian-oath-standard"].includes(entry.definitionId))).toBe(true);
+    expect(finalBoss.entries.every(entry => ["abyssal-cuirass", "singularity-core", "guardian-oath-standard", "origins-relic"].includes(entry.definitionId))).toBe(true);
   });
 
   it("keeps automatic recycling disabled by default and preserves higher rarities", () => {

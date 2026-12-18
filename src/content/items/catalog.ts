@@ -238,8 +238,7 @@ export function createStarterEquipmentState(): EquipmentState {
     { instanceId: "starter-astral-focus", definitionId: "arcanist-astral-focus" },
     { instanceId: "starter-hood", definitionId: "wanderer-hood" },
     { instanceId: "starter-starglass-robe", definitionId: "arcanist-starglass-robe" },
-    { instanceId: "starter-prismatic-ring", definitionId: "prismatic-ring" },
-    { instanceId: "starter-sanctuary-buckler", definitionId: "sanctuary-buckler" }
+    { instanceId: "starter-prismatic-ring", definitionId: "prismatic-ring" }
   ];
   for (const item of starterItems) state = addOwnedItem(state, item, equipmentCatalog);
   for (const item of starterItems) state = equipItem(state, item.instanceId, ["arcanist"], equipmentCatalog);
