@@ -4,7 +4,7 @@ import { createCharacterState, experienceRequiredForLevel, grantSharedExperience
 import { createCombatState } from "../../domain/combat/combat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {
-  advanceGame, createInitialGameState, maximumWorldTier, reviveGame,
+  advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
   selectGameWorldTier, selectGameZone
 } from "./game";
 
@@ -27,6 +27,17 @@ describe("application game loop", () => {
     expect(split.credits).toEqual(whole.credits);
     expect(split.combat.enemyId).toBe(whole.combat.enemyId);
     expect(toNumber(split.combat.playerHp)).toBeCloseTo(toNumber(whole.combat.playerHp), 8);
+  });
+  it("uses the same deterministic rules for elapsed-time catch-up", () => {
+    const initial = createInitialGameState(42);
+    const caughtUp = advanceGameForDuration(initial, 10_000);
+    const split = advanceGame(advanceGame(initial, 5_000).state, 5_000).state;
+
+    expect(caughtUp.totalEnemiesDefeated).toBe(split.totalEnemiesDefeated);
+    expect(caughtUp.character.experience).toEqual(split.character.experience);
+    expect(caughtUp.credits).toEqual(split.credits);
+    expect(caughtUp.combat.enemyId).toBe(split.combat.enemyId);
+    expect(toNumber(caughtUp.combat.playerHp)).toBeCloseTo(toNumber(split.combat.playerHp), 8);
   });
   it("requires the correct level for zones and world tiers", () => {
     const initial = createInitialGameState(42);

@@ -64,6 +64,27 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
   return { state: current, events };
 }
 
+
+const MAX_GAME_ADVANCE_CHUNK_MS = 24 * 60 * 60 * 1000;
+
+/** Advances a long elapsed period in bounded chunks using the exact same game rules. */
+export function advanceGameForDuration(state: GameState, elapsedMs: number): GameState {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
+    throw new RangeError("Game elapsed time must be non-negative");
+  }
+
+  let current = state;
+  let remainingMs = elapsedMs;
+
+  while (remainingMs > 0 && !current.combat.playerDefeated) {
+    const chunkMs = Math.min(remainingMs, MAX_GAME_ADVANCE_CHUNK_MS);
+    current = advanceGame(current, chunkMs).state;
+    remainingMs = Math.max(0, remainingMs - chunkMs);
+  }
+
+  return current;
+}
+
 export function selectGameZone(state: GameState, zoneId: string): GameState {
   const world = selectZone(state.world, zoneId, state.character);
   return { ...state, world, combat: createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp) };
