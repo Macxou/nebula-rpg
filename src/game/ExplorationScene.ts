@@ -20,18 +20,19 @@ const PLACES: PointOfInterest[] = [
   { x: 880, y: 835, title: "Entrée de la mine", detail: "Une galerie ancienne descend sous la ville. L'accès sera bientôt dégagé." },
   { x: 1515, y: 835, title: "Porte des Marches", detail: "Au-delà de cette porte s'étend la première région sauvage." },
 ];
+const GUIDE: PointOfInterest = { x: 930, y: 510, title: "Émissaire", detail: "Bienvenue à Brumeterre. La route vers les Marches s'ouvrira après votre première mission." };
+const INTERACTABLES = [...PLACES, GUIDE];
 
 export class ExplorationScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Container;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-  private obstacles: Obstacle[] = OBSTACLES;
+  private obstacles: Obstacle[] = [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }];
   private destination: Phaser.Math.Vector2 | null = null;
   private joystickPointerId: number | null = null;
   private joystickVector = new Phaser.Math.Vector2();
   private joystickGraphics!: Phaser.GameObjects.Graphics;
   private statusText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
-  private activePlace: PointOfInterest | null = null;
   private lastInteractionAt = 0;
 
   constructor() {
@@ -112,7 +113,6 @@ export class ExplorationScene extends Phaser.Scene {
     this.player.setDepth(this.player.y);
 
     const nearby = this.findNearbyPlace();
-    this.activePlace = nearby;
     if (nearby) {
       this.promptText.setText(`${nearby.title}  ·  Appuyez sur E pour interagir`);
       if (Phaser.Input.Keyboard.JustDown(this.keys.interact)) this.interact(nearby);
@@ -152,7 +152,7 @@ export class ExplorationScene extends Phaser.Scene {
     g.fillRoundedRect(100, 110, 85, 40, 7);
     g.fillRoundedRect(1530, 130, 130, 70, 7);
 
-    this.obstacles.forEach((rect, index) => {
+    OBSTACLES.forEach((rect, index) => {
       g.fillStyle(0x172923, 0.35);
       g.fillRoundedRect(rect.x + 10, rect.y + 14, rect.width, rect.height, 18);
       g.fillStyle(index % 2 === 0 ? 0x5b5949 : 0x4c5a50, 1);
@@ -215,8 +215,7 @@ export class ExplorationScene extends Phaser.Scene {
     ]);
     npc.setDepth(530);
     this.add.text(930, 540, "Émissaire", { fontSize: "12px", color: "#f1dfb8", stroke: "#17231e", strokeThickness: 4 }).setOrigin(0.5);
-    this.obstacles = [...this.obstacles, { x: 885, y: 475, width: 90, height: 68 }];
-    PLACES.push({ x: 930, y: 510, title: "Émissaire", detail: "Bienvenue à Brumeterre. La route vers les Marches s'ouvrira après votre première mission." });
+
   }
 
   private createPlayer() {
@@ -284,11 +283,11 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private findNearbyPlace() {
-    return PLACES.find((place) => Phaser.Math.Distance.Between(this.player.x, this.player.y, place.x, place.y) < 78) ?? null;
+    return INTERACTABLES.find((place) => Phaser.Math.Distance.Between(this.player.x, this.player.y, place.x, place.y) < 78) ?? null;
   }
 
   private findPlaceAt(x: number, y: number) {
-    return PLACES.find((place) => Phaser.Math.Distance.Between(x, y, place.x, place.y) < 62) ?? null;
+    return INTERACTABLES.find((place) => Phaser.Math.Distance.Between(x, y, place.x, place.y) < 62) ?? null;
   }
 
   private interact(place: PointOfInterest) {
