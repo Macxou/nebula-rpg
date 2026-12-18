@@ -4,7 +4,10 @@ import { resolveAxisPosition } from "./movement";
 type Obstacle = { x: number; y: number; width: number; height: number };
 type PointOfInterest = { x: number; y: number; title: string; detail: string };
 
-const WORLD = { width: 1800, height: 1200 };
+const TILE_SIZE = 32;
+const MAP_COLUMNS = 57;
+const MAP_ROWS = 38;
+const WORLD = { width: TILE_SIZE * MAP_COLUMNS, height: TILE_SIZE * MAP_ROWS };
 const OBSTACLES: Obstacle[] = [
   { x: 260, y: 170, width: 270, height: 180 },
   { x: 650, y: 130, width: 210, height: 150 },
@@ -38,7 +41,8 @@ export class ExplorationScene extends Phaser.Scene {
   private facingFrame = 1;
 
   preload() {
-    this.load.image("brumeterre-map", "/assets/world/brumeterre-map.svg");
+    this.load.spritesheet("terrain-tiles", "/assets/world/terrain-tiles.svg", { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+    this.load.image("brumeterre-props", "/assets/world/brumeterre-map.svg");
     this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
     this.load.image("village-emissary", "/assets/world/village-emissary.svg");
   }
@@ -149,7 +153,50 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private drawWorld() {
-    this.add.image(0, 0, "brumeterre-map").setOrigin(0).setDepth(-10);
+    const tilemap = this.make.tilemap({
+      tileWidth: TILE_SIZE,
+      tileHeight: TILE_SIZE,
+      width: MAP_COLUMNS,
+      height: MAP_ROWS,
+    });
+    const tileset = tilemap.addTilesetImage("terrain-tiles", "terrain-tiles", TILE_SIZE, TILE_SIZE, 0, 0);
+    if (!tileset) throw new Error("Unable to create the Brumeterre terrain tileset.");
+
+    const ground = tilemap.createBlankLayer("ground", tileset, 0, 0);
+    if (!ground) throw new Error("Unable to create the Brumeterre ground layer.");
+
+    for (let y = 0; y < MAP_ROWS; y += 1) {
+      for (let x = 0; x < MAP_COLUMNS; x += 1) {
+        const variation = (x * 17 + y * 31 + x * y * 7) % 13;
+        const tileIndex = variation === 0 ? 1 : variation === 1 ? 2 : variation === 2 ? 7 : 0;
+        ground.putTileAt(tileIndex, x, y);
+      }
+    }
+
+    const paintPath = (x: number, y: number) => {
+      const variation = (x * 11 + y * 19) % 4;
+      ground.putTileAt(variation === 0 ? 5 : 4, x, y);
+    };
+    const verticalPath = (x: number, fromY: number, toY: number) => {
+      for (let y = Math.min(fromY, toY); y <= Math.max(fromY, toY); y += 1) paintPath(x, y);
+    };
+    const horizontalPath = (y: number, fromX: number, toX: number) => {
+      for (let x = Math.min(fromX, toX); x <= Math.max(fromX, toX); x += 1) paintPath(x, y);
+    };
+
+    horizontalPath(18, 0, MAP_COLUMNS - 1);
+    verticalPath(28, 0, MAP_ROWS - 1);
+    verticalPath(12, 12, 18);
+    verticalPath(23, 10, 18);
+    verticalPath(39, 13, 18);
+    horizontalPath(26, 27, 28);
+    verticalPath(47, 18, 26);
+
+    for (let y = 16; y <= 20; y += 1) {
+      for (let x = 25; x <= 31; x += 1) ground.putTileAt(6, x, y);
+    }
+    ground.setDepth(-20);
+    this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
   }
 
   private createPlaces() {

@@ -9,16 +9,16 @@
  <g id="forge"><ellipse cx="56" cy="83" rx="52" ry="13" fill="#20372a" opacity=".55"/><rect x="12" y="36" width="88" height="48" fill="#5b5141" stroke="#34352d" stroke-width="5"/><path d="M5 40L30 7h54l27 33v7H5z" fill="#46524a" stroke="#303b34" stroke-width="5"/><path d="M20 37l17-23h40l20 23z" fill="#78806a"/><rect x="43" y="54" width="29" height="30" fill="#292d29"/><path d="M48 76q9-22 19 0z" fill="#e58b3d"/><path d="M54 76q4-14 9 0z" fill="#ffd47c"/><rect x="18" y="51" width="16" height="15" fill="#8bb2a4" stroke="#34352d" stroke-width="4"/><rect x="78" y="51" width="16" height="15" fill="#8bb2a4" stroke="#34352d" stroke-width="4"/></g>
  <g id="sanctuary"><ellipse cx="56" cy="83" rx="52" ry="13" fill="#20372a" opacity=".55"/><rect x="15" y="37" width="82" height="47" fill="#b3a17a" stroke="#4e493c" stroke-width="5"/><path d="M7 39L56 2l49 37v8H7z" fill="#547d79" stroke="#384c46" stroke-width="5"/><path d="M20 37L56 10l36 27z" fill="#83aaa0"/><rect x="45" y="54" width="22" height="30" fill="#293d3b"/><rect x="24" y="51" width="13" height="17" fill="#7fb5ad" stroke="#4e493c" stroke-width="3"/><rect x="75" y="51" width="13" height="17" fill="#7fb5ad" stroke="#4e493c" stroke-width="3"/><path d="M56 12v18M48 21h16" stroke="#e5d39a" stroke-width="4"/><rect x="52" y="73" width="8" height="4" fill="#e7d49a"/></g>
 </defs>
-<rect width="1800" height="1200" fill="url(#grass)"/>
-<path d="M-40 585H1840v112H-40z" fill="url(#dirt)" stroke="#6e6047" stroke-width="10"/>
-<path d="M875 -40h112v1280H875z" fill="url(#dirt)" stroke="#6e6047" stroke-width="10"/>
-<path d="M0 584H1800M930 0V1200" stroke="#c0a475" stroke-width="4" stroke-dasharray="14 18" opacity=".42"/>
-<path d="M395 395L395 585M755 340L755 585M1245 435L1245 585M880 835L930 835M1515 835L1515 585" stroke="#a78b5e" stroke-width="52" fill="none"/>
-<path d="M395 395L395 585M755 340L755 585M1245 435L1245 585M880 835L930 835M1515 835L1515 585" stroke="#b69a6b" stroke-width="42" stroke-dasharray="4 12" fill="none" opacity=".45"/>
-<path d="M790 520h280v140H790z" fill="url(#stone)" stroke="#565e50" stroke-width="8"/>
-<path d="M835 550h190v82H835z" fill="#68725d" stroke="#a39a78" stroke-width="6"/>
-<rect x="855" y="568" width="150" height="44" fill="#547e7a" stroke="#d0bc89" stroke-width="5"/>
-<path d="M870 590h120M930 575v30" stroke="#b9d1b3" stroke-width="5"/>
+
+
+
+
+
+
+
+
+
+
 <!-- Major village buildings -->
 <use xlink:href="#house" transform="translate(230 145) scale(2.4 1.9)"/>
 <use xlink:href="#forge" transform="translate(620 110) scale(2 1.6)"/>
