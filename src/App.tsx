@@ -3,7 +3,12 @@ import { GameViewport } from "./components/GameViewport";
 
 export default function App() {
   const [sceneReady, setSceneReady] = useState(false);
-  const handleSceneReady = useCallback(() => setSceneReady(true), []);
+  const [sceneError, setSceneError] = useState(false);
+  const handleSceneReady = useCallback(() => {
+    setSceneError(false);
+    setSceneReady(true);
+  }, []);
+  const handleSceneError = useCallback(() => setSceneError(true), []);
 
   return (
     <main className="game-shell exploration-shell">
@@ -22,11 +27,20 @@ export default function App() {
             <h1 id="world-title">Le village de Brumeterre</h1>
             <p>Un refuge à la lisière des Marches sauvages.</p>
           </div>
-          <span className={sceneReady ? "scene-status ready" : "scene-status"}><i />{sceneReady ? "MONDE CHARGÉ" : "CHARGEMENT DU MONDE"}</span>
+          <span className={sceneError ? "scene-status error" : sceneReady ? "scene-status ready" : "scene-status"}>
+            <i />{sceneError ? "ÉCHEC DU CHARGEMENT" : sceneReady ? "MONDE CHARGÉ" : "CHARGEMENT DU MONDE"}
+          </span>
         </div>
 
         <div className="exploration-frame">
-          <GameViewport onReady={handleSceneReady} />
+          <GameViewport onReady={handleSceneReady} onError={handleSceneError} />
+          {sceneError && (
+            <div className="scene-error" role="alert">
+              <strong>Le monde n'a pas pu être chargé.</strong>
+              <span>Vérifiez votre connexion puis rechargez la page.</span>
+              <a href="/">Recharger NÉBULA</a>
+            </div>
+          )}
           <div className="world-legend">
             <span><i className="legend-player" /> Vous</span>
             <span><i className="legend-place" /> Lieux interactifs</span>
