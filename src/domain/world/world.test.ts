@@ -32,6 +32,8 @@ describe("world zones and encounters", () => {
     expect(isWorldState(state, zoneCatalog, enemyCatalog)).toBe(true);
     expect(isWorldState({ ...state, activeZoneId: "missing-zone" }, zoneCatalog, enemyCatalog)).toBe(false);
     expect(isWorldState({ ...state, encounterIndex: 99 }, zoneCatalog, enemyCatalog)).toBe(false);
+    expect(isWorldState({ ...state, encounterEnemyId: "sanctuary-vanguard" }, zoneCatalog, enemyCatalog)).toBe(true);
+    expect(isWorldState({ ...state, encounterEnemyId: "garden-colossus" }, zoneCatalog, enemyCatalog)).toBe(false);
     expect(isWorldState({ ...state, unlockedZoneIds: ["forgotten-sanctuary", "missing-zone"] }, zoneCatalog, enemyCatalog)).toBe(false);
     expect(isWorldState({ ...state, unlockedZoneIds: ["forgotten-sanctuary", "forgotten-sanctuary"] }, zoneCatalog, enemyCatalog)).toBe(false);
   });
@@ -49,11 +51,11 @@ describe("world zones and encounters", () => {
   it("advances encounters in order and loops inside the selected zone", () => {
     let state = selectZone(unlockAvailableZones(createWorldState(zoneCatalog), 5, zoneCatalog), "fractured-gardens", 5, zoneCatalog);
     state = advanceWorldEncounter(state, zoneCatalog);
-    expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("crystal-spore");
-    state = advanceWorldEncounter(state, zoneCatalog);
     expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("crystal-hunter");
     state = advanceWorldEncounter(state, zoneCatalog);
-    expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("verdant-reaper");
+    expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("garden-colossus");
+    state = advanceWorldEncounter(state, zoneCatalog);
+    expect(getCurrentEnemy(state, zoneCatalog, enemyCatalog).id).toBe("thorn-stalker");
   });
 
   it("retries with a different enemy of the same rarity in the active zone", () => {
@@ -64,6 +66,10 @@ describe("world zones and encounters", () => {
     const elite = { ...initial, encounterIndex: 2 };
     const alternateElite = selectRandomEnemyInSameTier(elite, zoneCatalog, enemyCatalog, () => 0);
     expect(getCurrentEnemy(alternateElite, zoneCatalog, enemyCatalog).id).toBe("sanctuary-vanguard");
+    expect(alternateElite.encounterIndex).toBe(elite.encounterIndex);
+    const boss = { ...initial, encounterIndex: 3 };
+    const alternateBoss = selectRandomEnemyInSameTier(boss, zoneCatalog, enemyCatalog, () => 0);
+    expect(getCurrentEnemy(alternateBoss, zoneCatalog, enemyCatalog).id).toBe("astral-archon");
     expect(() => selectRandomEnemyInSameTier(initial, zoneCatalog, enemyCatalog, () => 1)).toThrow("[0, 1)");
   });
 
@@ -72,7 +78,7 @@ describe("world zones and encounters", () => {
     for (const zone of zoneCatalog) {
       const zoneState = selectZone(unlocked, zone.id, 10, zoneCatalog);
       for (const rarity of ["normal", "elite", "boss"] as const) {
-        const ids = zone.enemyIds.filter(id => enemyCatalog.find(enemy => enemy.id === id)?.rarity === rarity);
+        const ids = [...zone.enemyIds, ...(zone.enemyVariantIds ?? [])].filter(id => enemyCatalog.find(enemy => enemy.id === id)?.rarity === rarity);
         expect(ids.length).toBeGreaterThanOrEqual(2);
         const currentIndex = zone.enemyIds.indexOf(ids[0]!);
         const currentState = { ...zoneState, encounterIndex: currentIndex };
