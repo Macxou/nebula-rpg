@@ -1,12 +1,10 @@
 import Phaser from "phaser";
 import { resolveAxisPosition } from "./movement";
+import { createBrumeterreTerrain, MAP_COLUMNS, MAP_ROWS, TILE_SIZE } from "./terrain";
 
 type Obstacle = { x: number; y: number; width: number; height: number };
 type PointOfInterest = { x: number; y: number; title: string; detail: string };
 
-const TILE_SIZE = 32;
-const MAP_COLUMNS = 57;
-const MAP_ROWS = 38;
 const WORLD = { width: TILE_SIZE * MAP_COLUMNS, height: TILE_SIZE * MAP_ROWS };
 const OBSTACLES: Obstacle[] = [
   { x: 260, y: 170, width: 270, height: 180 },
@@ -165,36 +163,11 @@ export class ExplorationScene extends Phaser.Scene {
     const ground = tilemap.createBlankLayer("ground", tileset, 0, 0);
     if (!ground) throw new Error("Unable to create the Brumeterre ground layer.");
 
-    for (let y = 0; y < MAP_ROWS; y += 1) {
-      for (let x = 0; x < MAP_COLUMNS; x += 1) {
-        const variation = (x * 17 + y * 31 + x * y * 7) % 13;
-        const tileIndex = variation === 0 ? 1 : variation === 1 ? 2 : variation === 2 ? 7 : 0;
-        ground.putTileAt(tileIndex, x, y);
-      }
-    }
+    const terrain = createBrumeterreTerrain();
+    terrain.forEach((row, y) => {
+      row.forEach((tileIndex, x) => ground.putTileAt(tileIndex, x, y));
+    });
 
-    const paintPath = (x: number, y: number) => {
-      const variation = (x * 11 + y * 19) % 4;
-      ground.putTileAt(variation === 0 ? 5 : 4, x, y);
-    };
-    const verticalPath = (x: number, fromY: number, toY: number) => {
-      for (let y = Math.min(fromY, toY); y <= Math.max(fromY, toY); y += 1) paintPath(x, y);
-    };
-    const horizontalPath = (y: number, fromX: number, toX: number) => {
-      for (let x = Math.min(fromX, toX); x <= Math.max(fromX, toX); x += 1) paintPath(x, y);
-    };
-
-    horizontalPath(18, 0, MAP_COLUMNS - 1);
-    verticalPath(28, 0, MAP_ROWS - 1);
-    verticalPath(12, 12, 18);
-    verticalPath(23, 10, 18);
-    verticalPath(39, 13, 18);
-    horizontalPath(26, 27, 28);
-    verticalPath(47, 18, 26);
-
-    for (let y = 16; y <= 20; y += 1) {
-      for (let x = 25; x <= 31; x += 1) ground.putTileAt(6, x, y);
-    }
     ground.setDepth(-20);
     this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
   }
