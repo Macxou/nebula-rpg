@@ -26,6 +26,7 @@ import {
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
+import { createRandomSeed } from "./infrastructure/random/randomSeed";
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
   weapon: "Arme", head: "Tête", chest: "Torse", hands: "Mains",
@@ -322,7 +323,7 @@ export default function App() {
   const arenaHost = useRef<HTMLDivElement>(null);
   const arenaGame = useRef<ReturnType<typeof createArena> | null>(null);
   const repository = useRef<SaveRepository<unknown> | null>(null);
-  const [worldState, setWorldState] = useState<WorldState>(() => createWorldState(zoneCatalog));
+  const [worldState, setWorldState] = useState<WorldState>(() => createWorldState(zoneCatalog, createRandomSeed()));
   const initialEnemy = getCurrentEnemy(worldState, zoneCatalog, enemyCatalog);
   const latestWorldState = useRef<WorldState>(worldState);
   const latestEnemy = useRef(initialEnemy);
@@ -678,7 +679,7 @@ export default function App() {
       const restoredWorld = (envelope?.schemaVersion === 6 && isWorldGameSaveState(envelope.state)) ||
         ((envelope?.schemaVersion === 7 || envelope?.schemaVersion === 8 || envelope?.schemaVersion === 9 || envelope?.schemaVersion === 10) && isGameSaveState(envelope.state))
         ? envelope.state.world
-        : createWorldState(zoneCatalog);
+        : latestWorldState.current;
       const unlockedWorld = unlockAvailableZones(restoredWorld, latestCharacter.current.level, zoneCatalog);
       latestWorldState.current = unlockedWorld;
       latestEnemy.current = getCurrentEnemy(unlockedWorld, zoneCatalog, enemyCatalog);
