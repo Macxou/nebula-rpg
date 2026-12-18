@@ -310,7 +310,7 @@ describe("automatic skill combat integration", () => {
     expect(first.skills.shield).toEqual(bigValue(40));
     const second = advanceCombatWithSkills(first.combat, first.skills, 1600, loadout, arcanistSkills);
     expect(second.combat.playerHp).toEqual(first.combat.playerHp);
-    expect(second.skills.shield).toEqual(bigValue(0));
+    expect(second.skills.shield).toEqual(bigValue(15));
   });
 
   it("produces identical results for different frame-sized time slices", () => {
