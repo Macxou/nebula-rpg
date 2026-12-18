@@ -15,7 +15,7 @@ import { classPassiveCatalog } from "./content/classes/classPassives";
 import { classCatalog, type ClassId } from "./content/classes/catalog";
 import { classResourceCatalog } from "./domain/character/classResources";
 import { combineSummonScalingModifiers, summonCatalog } from "./domain/summons/summons";
-import { getExperienceProgress, levelForExperience } from "./domain/progression/experience";
+import { getExperienceProgress } from "./domain/progression/experience";
 import { grantCombatExperienceRewards } from "./domain/progression/combatRewards";
 import { createLootState, compareOwnedEquipment, getRecycleValue, recycleOwnedItems, rollLoot, type LootState } from "./domain/loot/loot";
 
