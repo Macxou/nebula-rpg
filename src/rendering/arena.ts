@@ -19,6 +19,13 @@ const CLASS_COLORS: Record<ClassId, number> = {
   guardian: 0xf2bd66
 };
 
+export const ARENA_WIDTH = 360;
+export const ARENA_HEIGHT = 210;
+const PIXEL_DENSITY = typeof window === "undefined"
+  ? 1
+  : Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+const TEXT_RESOLUTION = PIXEL_DENSITY;
+
 function clampRatio(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 }
@@ -47,9 +54,12 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cameras.main.setZoom(PIXEL_DENSITY);
+    this.cameras.main.centerOn(ARENA_WIDTH / 2, ARENA_HEIGHT / 2);
     this.graphics = this.add.graphics().setDepth(1);
     this.enemyLabel = this.add.text(270, 20, "", {
       fontFamily: "Arial, sans-serif",
+      resolution: TEXT_RESOLUTION,
       fontSize: "10px",
       color: "#f6dce9",
       backgroundColor: "#21152a",
@@ -57,11 +67,13 @@ export class ArenaScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(3);
     this.attackLabel = this.add.text(180, 192, "", {
       fontFamily: "Arial, sans-serif",
+      resolution: TEXT_RESOLUTION,
       fontSize: "9px",
       color: "#bfc9e8"
     }).setOrigin(0.5).setDepth(3);
     this.summonCountLabels = Array.from({ length: 4 }, () => this.add.text(0, 0, "", {
       fontFamily: "Arial, sans-serif",
+      resolution: TEXT_RESOLUTION,
       fontSize: "8px",
       color: "#ffffff",
       backgroundColor: "#11182a",
@@ -69,6 +81,7 @@ export class ArenaScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(4).setVisible(false));
     this.overflowLabel = this.add.text(180, 150, "", {
       fontFamily: "Arial, sans-serif",
+      resolution: TEXT_RESOLUTION,
       fontSize: "8px",
       color: "#d9d4f5",
       backgroundColor: "#0d1324",
@@ -84,8 +97,8 @@ export class ArenaScene extends Phaser.Scene {
   private drawArena(time: number): void {
     const graphics = this.graphics;
     if (!graphics) return;
-    const width = this.scale.width;
-    const height = this.scale.height;
+    const width = ARENA_WIDTH;
+    const height = ARENA_HEIGHT;
     const centerX = width / 2;
     const floorY = height / 2 + 20;
     const heroX = centerX - 78;
@@ -164,7 +177,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private drawBackdrop(g: Phaser.GameObjects.Graphics, x: number, y: number, time: number): void {
     g.fillStyle(0x080d1a, 0.28);
-    g.fillRect(0, 0, this.scale.width, this.scale.height);
+    g.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
     const stars = [
       [-154, -73, 1.4], [-112, -103, 1], [-58, -83, 1.2], [12, -96, 1.1],
       [68, -72, 1.5], [128, -105, 1], [160, -56, 1.2], [-178, -24, 1],
@@ -409,8 +422,8 @@ export function createArena(parent: HTMLElement): Phaser.Game {
   return new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    width: 360,
-    height: 210,
+    width: ARENA_WIDTH * PIXEL_DENSITY,
+    height: ARENA_HEIGHT * PIXEL_DENSITY,
     transparent: true,
     backgroundColor: "#090e1b",
     scene: [ArenaScene],

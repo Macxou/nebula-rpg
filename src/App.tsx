@@ -21,11 +21,36 @@ import { createLootState, getRecycleValue, recycleOwnedItems, rollLoot, type Loo
 
 import {
   equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
-  type EquipmentSlot, type EquipmentState, type EquipmentStat
+  type EquipmentSlot, type EquipmentState, type EquipmentStat, type ItemRarity
 } from "./domain/equipment/equipment";
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
 import { applyEquipmentStatsToCombat } from "./application/equipment/applyEquipmentStatsToCombat";
 import { createIndexedDbSaveRepository, type SaveRepository } from "./infrastructure/persistence/indexedDbSaveRepository";
+
+const SLOT_LABELS: Record<EquipmentSlot, string> = {
+  weapon: "Arme", head: "Tête", chest: "Torse", hands: "Mains",
+  legs: "Jambes", feet: "Pieds", amulet: "Amulette", ring: "Anneau"
+};
+const RARITY_LABELS: Record<ItemRarity, string> = {
+  common: "COMMUN", uncommon: "INHABITUEL", rare: "RARE", epic: "ÉPIQUE", legendary: "LÉGENDAIRE"
+};
+const ENEMY_RARITY_LABELS: Record<string, string> = {
+  normal: "NORMAL", elite: "ÉLITE", boss: "BOSS"
+};
+function formatDecimal(value: number, fractionDigits = 2): string {
+  return new Intl.NumberFormat("fr-FR", {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits
+  }).format(value);
+}
+function pluralize(count: number, singular: string, plural: string): string {
+  return count + " " + (count === 1 ? singular : plural);
+}
+function enemyNameById(sourceId: string): string {
+  return enemyCatalog.find(enemy => enemy.id === sourceId)?.name
+    ?? zoneCatalog.find(zone => zone.id === sourceId)?.name
+    ?? "Source inconnue";
+}
 
 const EQUIPMENT_STAT_LABELS: Record<EquipmentStat, string> = {
   attackDamage: "ATTAQUE",
@@ -883,7 +908,7 @@ export default function App() {
     const compatible = !definition?.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
     return (
       <div className={`equipment-slot hero-slot ${slot} ${instanceId && !compatible ? "inactive" : ""}`} key={slot}>
-        <span className="slot-name">{slot.toUpperCase()}</span>
+        <span className="slot-name">{SLOT_LABELS[slot]}</span>
         <span className={`item-name ${definition?.rarity ?? "empty"}`}>{definition?.name ?? "Emplacement vide"}</span>
         {instanceId && <span className="slot-status">{compatible ? "ÉQUIPÉ" : "INACTIF"}</span>}
         {instanceId && <button className="small-action" onClick={() => onUnequip(slot)}>Retirer</button>}
@@ -953,8 +978,18 @@ export default function App() {
   return (
     <main className="shell">
       <header className="topbar">
-        <div><span className="eyebrow">CHRONIQUES DE L’ASTRE</span><h1>NÉBULA</h1></div>
-        <div className="topbar-meta"><span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span><span className={`connection-state ${isOnline ? "online" : "offline"}`} role="status">{isOnline ? "RÉSEAU ACTIF" : "SANS RÉSEAU"}</span><div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div><button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button></div>
+        <div className="topbar-brand">
+          <span className="eyebrow">CHRONIQUES DE L’ASTRE</span>
+          <h1>NÉBULA</h1>
+          <div className="topbar-status">
+            <span className={`save-state ${saveStatus}`}>{saveLabel[saveStatus]}</span>
+            <span className={`connection-state ${isOnline ? "online" : "offline"}`} role="status">{isOnline ? "EN LIGNE" : "HORS LIGNE"}</span>
+          </div>
+        </div>
+        <div className="topbar-actions">
+          <div className="level"><span>NIVEAU</span><strong>{character.level}</strong></div>
+          <button className="settings-button" aria-label="Paramètres et sauvegarde" onClick={() => setScreen("settings")}>⚙</button>
+        </div>
       </header>
       <section className="hero-card">
         <div className="hero-copy"><span className="eyebrow">HÉROS · CLASSE ACTIVE</span><h2>Éclat astral</h2><p>{activeClassDefinition?.name ?? "Classe"} · {activeSpecializationName}</p></div>
@@ -981,12 +1016,12 @@ export default function App() {
         <section className="combat-card">
           <div className="section-heading"><div><span className="eyebrow">ZONE · NIVEAU REQUIS {activeZone.requiredLevel}</span><h2>{activeZone.name}</h2></div><span className="live"><i /> AUTO</span></div>
           <div className="arena" ref={arenaHost} />
-          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · {activeEnemy.rarity.toUpperCase()} · NIVEAU {activeEnemy.level}</span><strong>{combat.defeated ? activeEnemy.name + " vaincu" : skillCombat.playerDefeated ? "Héros vaincu" : activeEnemy.name}</strong>{activeBossPhase && <small className="boss-phase">{activeBossPhase.name}</small>}</div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
+          <div className="enemy-row"><div><span className="eyebrow">ENNEMI · {(ENEMY_RARITY_LABELS[activeEnemy.rarity] ?? "ENNEMI")} · NIVEAU {activeEnemy.level}</span><strong>{combat.defeated ? activeEnemy.name + " vaincu" : skillCombat.playerDefeated ? "Héros vaincu" : activeEnemy.name}</strong>{activeBossPhase && <small className="boss-phase">{activeBossPhase.name}</small>}</div><strong className="hp-number">{formatBigValue(combat.enemyHp)} <small>/ {formatBigValue(combat.enemyMaxHp)}</small></strong></div>
           <div className="meter enemy"><i style={{ width: hpPercent + "%" }} /></div>
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
-          <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{combat.attacksPerSecond.toFixed(2)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{(skillCombat.summons ?? []).length} GROUPES</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {group.statsPerUnit.attacksPerSecond.toFixed(2)} APS</strong><small>{group.aggroPriority > 0 ? "GARDE · " : ""}{formatBigValue(group.currentHealth)} / {formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
+          <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{formatDecimal(combat.attacksPerSecond)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
+          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{pluralize((skillCombat.summons ?? []).length, "groupe", "groupes")}</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? "Invocation inconnue"} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {formatDecimal(group.statsPerUnit.attacksPerSecond)} APS</strong><small>{group.aggroPriority > 0 ? "GARDE · " : ""}{formatBigValue(group.currentHealth)} / {formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
           {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
@@ -1031,9 +1066,11 @@ export default function App() {
             <span><small>ATTAQUE</small><strong>+{formatBigValue(equipmentBonuses.attackDamage)}</strong></span>
             <span><small>VIE</small><strong>+{formatBigValue(equipmentBonuses.maxHealth)}</strong></span>
             <span><small>VITESSE</small><strong>+{formatBigValue(equipmentBonuses.attackSpeed)}</strong></span>
-            <span><small>QUANTITÉ D'INVOCATIONS</small><strong>×{summonBonuses.countMultiplier} · +{summonBonuses.additionalCount}</strong></span>
-            <span><small>STATISTIQUES DES INVOCATIONS</small><strong>PV ×{formatBigValue(summonBonuses.healthMultiplier)} · DÉG ×{formatBigValue(summonBonuses.damageMultiplier)} · DÉF ×{formatBigValue(summonBonuses.defenseMultiplier)} · APS ×{summonBonuses.attackSpeedMultiplier.toFixed(2)}</strong></span>
           </div>
+          <dl className="summon-bonus-list">
+            <div><dt>Quantité d’invocations</dt><dd>×{summonBonuses.countMultiplier} · +{summonBonuses.additionalCount}</dd></div>
+            <div><dt>Statistiques des invocations</dt><dd>PV ×{formatBigValue(summonBonuses.healthMultiplier)} · DÉG ×{formatBigValue(summonBonuses.damageMultiplier)} · DÉF ×{formatBigValue(summonBonuses.defenseMultiplier)} · APS ×{formatDecimal(summonBonuses.attackSpeedMultiplier)}</dd></div>
+          </dl>
           <div className="inventory-list">
             <span className="eyebrow">OBJETS POSSÉDÉS</span>
             {inventory.items.map(item => {
@@ -1053,7 +1090,7 @@ export default function App() {
               return <div className="inventory-item equipment-item-row" key={item.instanceId}>
                 <div className="equipment-item-copy">
                   <strong className={definition.rarity}>{definition.name}</strong>
-                  <small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small>
+                  <small>{SLOT_LABELS[definition.slot]} · {RARITY_LABELS[definition.rarity]}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small>
                   {!equipped && compatible && <small className="equipment-comparison">
                     {currentSlotItemId ? "Remplace l'objet équipé · " : "Emplacement libre · "}
                     {comparisons.length ? comparisons.map(entry => entry.label + " " + (entry.delta.mantissa > 0 ? "+" : "") + formatBigValue(entry.delta)).join(" · ") : "Aucun changement sur les statistiques principales"}
@@ -1095,7 +1132,7 @@ export default function App() {
               return <div className="inventory-item" key={item.instanceId}>
                 <label className="recycle-select">
                   <input type="checkbox" checked={selected} disabled={equipped} onChange={event => setSelectedRecycleIds(current => event.target.checked ? [...current, item.instanceId] : current.filter(id => id !== item.instanceId))} />
-                  <span><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></span>
+                  <span><strong className={definition.rarity}>{definition.name}</strong><small>{SLOT_LABELS[definition.slot]} · {RARITY_LABELS[definition.rarity]} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></span>
                 </label>
                 {equipped ? <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span> : null}
               </div>;
@@ -1110,7 +1147,7 @@ export default function App() {
               const definition = equipmentCatalog.find(item => item.id === drop.definitionId);
               const owned = inventory.items.find(item => item.instanceId === drop.instanceId);
               return <div className="inventory-item" key={drop.instanceId}>
-                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? drop.definitionId}</strong><small>{drop.sourceId.toUpperCase()} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
+                <div><strong className={definition?.rarity ?? "common"}>{definition?.name ?? "Objet inconnu"}</strong><small>{enemyNameById(drop.sourceId)} · #{drop.obtainedAtSequence}{owned?.affixes?.length ? " · " + owned.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
                 <span className="equipped-label">{drop.recycled ? "RECYCLÉ · +" + formatBigValue(drop.recycleCreditsAwarded ?? getRecycleValue(definition?.rarity ?? "common")) : owned ? "INVENTAIRE" : "CONSERVÉ"}</span>
               </div>;
             })}
@@ -1120,7 +1157,7 @@ export default function App() {
             {[...(loot.recycledItems ?? [])].reverse().map(item => {
               const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
               return <div className="inventory-item" key={item.instanceId}>
-                <div><strong className={item.rarity}>{definition?.name ?? item.definitionId}</strong><small>{item.sourceId.toUpperCase()} · {item.rarity.toUpperCase()}</small></div>
+                <div><strong className={item.rarity}>{definition?.name ?? "Objet inconnu"}</strong><small>{enemyNameById(item.sourceId)} · {RARITY_LABELS[item.rarity]}</small></div>
                 <span className="equipped-label">+{formatBigValue(item.creditsAwarded)} CRÉDITS</span>
               </div>;
             })}
@@ -1180,7 +1217,7 @@ export default function App() {
           <div className="passive-section">
             <div className="passive-heading">
               <div><span className="eyebrow">ARBRES DE TALENTS DES CLASSES ACTIVES</span><strong>Passifs du build</strong></div>
-              <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
+              <span>{pluralize(passivePointsAvailable, "point disponible", "points disponibles")}</span>
             </div>
             {([
               { id: "offense", label: "Dégâts et maîtrise" },
@@ -1205,7 +1242,7 @@ export default function App() {
                     return <button key={passive.id} className={`passive-card ${selected ? "active" : ""} ${disabled ? "locked" : ""}`}
                       disabled={disabled} onClick={() => onPassiveToggle(passive.id, !selected)}>
                       <span><strong>{passive.name}</strong><small>{passive.description}</small></span>
-                      <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : passive.pointCost + " POINT"}</em>
+                      <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : pluralize(passive.pointCost, "point", "points")}</em>
                     </button>;
                   })}
                 </div>
@@ -1264,11 +1301,18 @@ export default function App() {
           <div className="save-transfer-warning"><strong>À retenir</strong><span>Le cache hors ligne de l’application et la sauvegarde de progression sont deux données distinctes. Effacer les données du site peut supprimer la progression locale ; gardez un export externe.</span></div>
         </section>
       )}
-      <nav className="bottom-nav">
-        <button className={screen === "combat" ? "selected" : ""} onClick={() => setScreen("combat")}><b>✧</b>Combat</button>
-        <button className={screen === "inventory" ? "selected" : ""} onClick={() => setScreen("inventory")}><b>♙</b>Héros</button>
-        <button className={screen === "skills" ? "selected" : ""} onClick={() => setScreen("skills")}><b>✧</b>Compétences</button>
-        <button className={screen === "loot" ? "selected" : ""} onClick={() => setScreen("loot")}><b>◈</b>Butin</button><button className={screen === "world" ? "selected" : ""} onClick={() => setScreen("world")}><b>⌘</b>Monde</button>
+      <nav className="bottom-nav" aria-label="Navigation principale">
+        {([
+          ["combat", "⚔︎", "Combat"],
+          ["inventory", "♙", "Héros"],
+          ["skills", "✦", "Talents"],
+          ["loot", "◈", "Butin"],
+          ["world", "◎", "Monde"]
+        ] as const).map(([target, icon, label]) => (
+          <button key={target} className={screen === target ? "selected" : ""} aria-current={screen === target ? "page" : undefined} onClick={() => setScreen(target)}>
+            <b aria-hidden="true">{icon}</b>{label}
+          </button>
+        ))}
       </nav>
     </main>
   );
