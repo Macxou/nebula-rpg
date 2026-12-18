@@ -46,7 +46,7 @@ export interface LootReward {
   drops: LootDrop[];
 }
 const RECYCLE_CREDITS_BY_RARITY: Record<ItemRarity, number> = {
-  common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200
+  common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200, mythic: 500, transcendent: 1250
 };
 export function getRecycleValue(rarity: ItemRarity): BigValue {
   return bigValue(RECYCLE_CREDITS_BY_RARITY[rarity]);
@@ -55,7 +55,7 @@ export function createLootState(): LootState {
   return {
     credits: bigValue(0), drops: [], nextDropSequence: 1,
     autoRecycleEnabled: false, autoRecycleCommon: false, autoRecycleUncommon: false,
-    autoDismantleInferiorEnabled: false, dismantleRarities: ["common", "uncommon", "rare", "epic", "legendary"],
+    autoDismantleInferiorEnabled: false, dismantleRarities: ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"],
     recycledItems: []
   };
 }
@@ -190,7 +190,7 @@ function seededBigIntInclusive(seed: number, minimum: bigint, maximum: bigint): 
   }
 }
 
-const AFFIX_COUNT_BY_RARITY = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
+const AFFIX_COUNT_BY_RARITY = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, transcendent: 6 } as const;
 
 export function affixCountForRarity(rarity: EquipmentDefinition["rarity"]): number {
   return AFFIX_COUNT_BY_RARITY[rarity];
@@ -281,7 +281,7 @@ export function rollLoot(
          (definition.rarity === "uncommon" && state.autoRecycleUncommon === true));
       const candidateInventory = addOwnedItem(inventory, { instanceId, definitionId: drop.definitionId, affixes }, catalog);
       const shouldAutoDismantleInferior = state.autoDismantleInferiorEnabled === true &&
-        (state.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"]).includes(definition.rarity) &&
+        (state.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"]).includes(definition.rarity) &&
         compareOwnedEquipment(instanceId, candidateInventory, catalog, activeClassIds) === "inferior";
       const shouldRecycleDrop = shouldAutoRecycle || shouldAutoDismantleInferior;
       const recycleCredits = shouldRecycleDrop ? getRecycleValue(definition.rarity) : undefined;

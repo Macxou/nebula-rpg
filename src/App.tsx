@@ -35,7 +35,7 @@ const SLOT_LABELS: Record<EquipmentSlot, string> = {
   legs: "Jambes", feet: "Pieds", amulet: "Amulette", ring: "Anneau I", ring2: "Anneau II", artifact: "Artefact", relic: "Relique"
 };
 const RARITY_LABELS: Record<ItemRarity, string> = {
-  common: "COMMUN", uncommon: "INHABITUEL", rare: "RARE", epic: "ÉPIQUE", legendary: "LÉGENDAIRE"
+  common: "COMMUN", uncommon: "INHABITUEL", rare: "RARE", epic: "ÉPIQUE", legendary: "LÉGENDAIRE", mythic: "MYTHIQUE", transcendent: "TRANSCENDANT"
 };
 const ENEMY_RARITY_LABELS: Record<string, string> = {
   normal: "NORMAL", elite: "ÉLITE", boss: "BOSS"
@@ -257,7 +257,7 @@ export default function App() {
   }
 
   function onToggleDismantleRarity(rarity: ItemRarity, enabled: boolean) {
-    const current = latestLoot.current.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"];
+    const current = latestLoot.current.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"];
     const nextLoot = { ...latestLoot.current, dismantleRarities: enabled ? [...new Set([...current, rarity])] : current.filter(value => value !== rarity) };
     latestLoot.current = nextLoot;
     setLoot(nextLoot);
@@ -779,13 +779,13 @@ export default function App() {
             <label className="recycle-toggle"><input type="checkbox" checked={loot.autoRecycleUncommon ?? false} disabled={!loot.autoRecycleEnabled} onChange={event => onToggleAutoRecycle("autoRecycleUncommon", event.target.checked)} /><span><strong>Objets inhabituels · 12 crédits</strong><small>Recyclage automatique à l'obtention.</small></span></label>
             <div className="passive-heading dismantle-heading"><div><span className="eyebrow">DÉMANTÈLEMENT INTELLIGENT</span><strong>Équipements inférieurs</strong></div><span className={loot.autoDismantleInferiorEnabled ? "recycle-active" : ""}>{loot.autoDismantleInferiorEnabled ? "ACTIF" : "INACTIF"}</span></div>
             <label className="recycle-toggle"><input type="checkbox" checked={loot.autoDismantleInferiorEnabled ?? false} onChange={event => onToggleAutoRecycle("autoDismantleInferiorEnabled", event.target.checked)} /><span><strong>Démanteler automatiquement les objets inférieurs</strong><small>Compare chaque nouvel objet à celui équipé dans le même emplacement, affixes et bonus d'invocation compris.</small></span></label>
-            <div className="dismantle-rarity-filters"><strong>Raretés autorisées</strong>{(["common", "uncommon", "rare", "epic", "legendary"] as ItemRarity[]).map(rarity => <label key={rarity}><input type="checkbox" checked={(loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"]).includes(rarity)} onChange={event => onToggleDismantleRarity(rarity, event.target.checked)} /><span>{RARITY_LABELS[rarity]}</span></label>)}</div>
+            <div className="dismantle-rarity-filters"><strong>Raretés autorisées</strong>{(["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"] as ItemRarity[]).map(rarity => <label key={rarity}><input type="checkbox" checked={(loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"]).includes(rarity)} onChange={event => onToggleDismantleRarity(rarity, event.target.checked)} /><span>{RARITY_LABELS[rarity]}</span></label>)}</div>
             <p className="recycle-protection">Toutes les raretés sont éligibles par défaut. Les objets équipés sont toujours protégés. Les comparaisons mixtes ou sans équipement de référence sont conservées.</p>
           </div>
           <div className="dismantle-preview">
             <div><span className="eyebrow">ANALYSE DE L'INVENTAIRE</span><strong>{inventory.items.filter(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior").length} équipement(s) strictement inférieur(s)</strong></div>
             <p>Les objets présentant des compromis de statistiques sont exclus de la sélection automatique.</p>
-            <button className="small-action" disabled={!inventory.items.some(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior")} onClick={() => setSelectedRecycleIds(inventory.items.filter(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior" && (loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary"]).includes(equipmentCatalog.find(definition => definition.id === item.definitionId)!.rarity)).map(item => item.instanceId))}>Sélectionner les équipements inférieurs</button>
+            <button className="small-action" disabled={!inventory.items.some(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior")} onClick={() => setSelectedRecycleIds(inventory.items.filter(item => compareOwnedEquipment(item.instanceId, inventory, equipmentCatalog, activeClassIds) === "inferior" && (loot.dismantleRarities ?? ["common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"]).includes(equipmentCatalog.find(definition => definition.id === item.definitionId)!.rarity)).map(item => item.instanceId))}>Sélectionner les équipements inférieurs</button>
           </div>
           <div className="inventory-list">
             <div className="passive-heading">
