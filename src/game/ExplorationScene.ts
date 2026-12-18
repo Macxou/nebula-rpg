@@ -25,7 +25,7 @@ const GUIDE: PointOfInterest = { x: 930, y: 510, title: "Émissaire", detail: "B
 const INTERACTABLES = [...PLACES, GUIDE];
 
 export class ExplorationScene extends Phaser.Scene {
-  private player!: Phaser.GameObjects.Container;
+  private player!: Phaser.GameObjects.Sprite;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private obstacles: Obstacle[] = [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }];
   private destination: Phaser.Math.Vector2 | null = null;
@@ -35,6 +35,12 @@ export class ExplorationScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
   private lastInteractionAt = 0;
+
+  preload() {
+    this.load.image("brumeterre-map", "/assets/world/brumeterre-map.svg");
+    this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
+    this.load.image("village-emissary", "/assets/world/village-emissary.svg");
+  }
 
   constructor() {
     super("ExplorationScene");
@@ -106,6 +112,13 @@ export class ExplorationScene extends Phaser.Scene {
       this.destination = null;
     }
 
+    if (movement.lengthSq() > 0.01) {
+      this.player.setFrame(movement.y < -0.15 ? 2 : movement.y > 0.15 ? 0 : 1);
+      this.player.setFlipX(movement.x < -0.15);
+    } else {
+      this.player.setFrame(0);
+    }
+
     const speed = 190;
     const dx = movement.x * speed * dt;
     const dy = movement.y * speed * dt;
@@ -125,107 +138,30 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private drawWorld() {
-    const g = this.add.graphics();
-    g.fillGradientStyle(0x263e38, 0x263e38, 0x182e2b, 0x182e2b, 1);
-    g.fillRect(0, 0, WORLD.width, WORLD.height);
-
-    // Soft forest floor and a stone road crossing the settlement.
-    g.fillStyle(0x315044, 0.52);
-    for (let i = 0; i < 95; i += 1) {
-      const x = (i * 197 + 73) % WORLD.width;
-      const y = (i * 113 + 41) % WORLD.height;
-      g.fillCircle(x, y, 16 + (i % 5) * 5);
-    }
-    g.lineStyle(100, 0x9b9272, 0.9);
-    g.beginPath(); g.moveTo(0, 590); g.lineTo(1800, 590); g.strokePath();
-    g.lineStyle(84, 0xb5a782, 0.32);
-    g.beginPath(); g.moveTo(0, 590); g.lineTo(1800, 590); g.strokePath();
-    g.lineStyle(78, 0x9b9272, 0.9);
-    g.beginPath(); g.moveTo(930, 0); g.lineTo(930, 1200); g.strokePath();
-    g.lineStyle(62, 0xb5a782, 0.3);
-    g.beginPath(); g.moveTo(930, 0); g.lineTo(930, 1200); g.strokePath();
-
-    // Small clearings and garden plots.
-    g.fillStyle(0x6a7950, 0.85);
-    g.fillRoundedRect(80, 90, 125, 80, 12);
-    g.fillRoundedRect(1510, 110, 180, 115, 12);
-    g.fillStyle(0x8c9a62, 0.55);
-    g.fillRoundedRect(100, 110, 85, 40, 7);
-    g.fillRoundedRect(1530, 130, 130, 70, 7);
-
-    OBSTACLES.forEach((rect, index) => {
-      g.fillStyle(0x172923, 0.35);
-      g.fillRoundedRect(rect.x + 10, rect.y + 14, rect.width, rect.height, 18);
-      g.fillStyle(index % 2 === 0 ? 0x5b5949 : 0x4c5a50, 1);
-      g.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, 15);
-      g.lineStyle(5, 0xb7a77b, 0.9);
-      g.strokeRoundedRect(rect.x + 5, rect.y + 5, rect.width - 10, rect.height - 10, 11);
-      g.fillStyle(0x273b34, 1);
-      g.fillRoundedRect(rect.x + 18, rect.y + 18, rect.width - 36, rect.height - 36, 8);
-    });
-
-    // Trees around the village perimeter.
-    for (let i = 0; i < 72; i += 1) {
-      const x = (i * 251 + 35) % WORLD.width;
-      const y = (i * 173 + 22) % WORLD.height;
-      if (this.obstacles.some((o) => x > o.x - 25 && x < o.x + o.width + 25 && y > o.y - 25 && y < o.y + o.height + 25)) continue;
-      if (Math.abs(y - 590) < 70 || Math.abs(x - 930) < 60) continue;
-      this.drawTree(g, x, y, 0.72 + (i % 4) * 0.12);
-    }
-
-    g.lineStyle(3, 0xd1c49b, 0.18);
-    g.strokeRect(12, 12, WORLD.width - 24, WORLD.height - 24);
-    g.destroy();
-  }
-
-  private drawTree(g: Phaser.GameObjects.Graphics, x: number, y: number, scale: number) {
-    g.fillStyle(0x111f1b, 0.38); g.fillEllipse(x + 5, y + 13, 48 * scale, 20 * scale);
-    g.fillStyle(0x654b35, 1); g.fillRect(x - 4 * scale, y - 2 * scale, 8 * scale, 25 * scale);
-    g.fillStyle(0x1b382e, 1); g.fillCircle(x, y - 9 * scale, 25 * scale);
-    g.fillStyle(0x315c42, 1); g.fillCircle(x - 8 * scale, y - 17 * scale, 17 * scale);
-    g.fillStyle(0x52754b, 0.9); g.fillCircle(x + 8 * scale, y - 18 * scale, 12 * scale);
+    this.add.image(0, 0, "brumeterre-map").setOrigin(0).setDepth(-10);
   }
 
   private createPlaces() {
-    const g = this.add.graphics();
-    PLACES.forEach((place, index) => {
-      g.fillStyle(0x111a18, 0.42); g.fillEllipse(place.x, place.y + 12, 74, 22);
-      g.fillStyle(index === 4 ? 0x6b4937 : 0x6e5c46, 1);
-      g.fillRoundedRect(place.x - 31, place.y - 28, 62, 48, 7);
-      g.fillStyle(index === 4 ? 0x9c6a43 : 0xa78a60, 1);
-      g.fillTriangle(place.x - 39, place.y - 25, place.x, place.y - 57, place.x + 39, place.y - 25);
-      g.fillStyle(0x263d3b, 1); g.fillRect(place.x - 7, place.y - 4, 14, 24);
-      g.fillStyle(0xd8c28c, 1); g.fillCircle(place.x, place.y - 41, 4);
-    });
-    g.destroy();
-
     PLACES.forEach((place) => {
-      this.add.text(place.x, place.y + 37, place.title, {
-        fontFamily: "Arial, sans-serif", fontSize: "13px", color: "#f2e7c7",
-        stroke: "#17231e", strokeThickness: 4,
-      }).setOrigin(0.5).setDepth(place.y + 40);
+      this.add.text(place.x, place.y + 42, place.title, {
+        fontFamily: "Arial, sans-serif", fontSize: "13px", color: "#f5e8c5",
+        stroke: "#263b2c", strokeThickness: 5,
+      }).setOrigin(0.5).setDepth(place.y + 45);
     });
 
-    // A guide NPC near the central fountain.
-    const npc = this.add.container(930, 510);
-    npc.add([
-      this.add.ellipse(0, 15, 27, 9, 0x101b18, 0.4),
-      this.add.circle(0, 0, 12, 0xd0a76e),
-      this.add.rectangle(0, 16, 19, 22, 0x527d87),
-      this.add.circle(0, -4, 5, 0xe9c89b),
-    ]);
-    npc.setDepth(530);
-    this.add.text(930, 540, "Émissaire", { fontSize: "12px", color: "#f1dfb8", stroke: "#17231e", strokeThickness: 4 }).setOrigin(0.5);
-
+    this.add.sprite(GUIDE.x, GUIDE.y, "village-emissary")
+      .setOrigin(0.5, 0.88)
+      .setDepth(GUIDE.y + 1);
+    this.add.text(GUIDE.x, GUIDE.y + 37, "Émissaire", {
+      fontFamily: "Arial, sans-serif", fontSize: "12px", color: "#f5e8c5",
+      stroke: "#263b2c", strokeThickness: 5,
+    }).setOrigin(0.5).setDepth(GUIDE.y + 40);
   }
 
   private createPlayer() {
-    const shadow = this.add.ellipse(0, 16, 30, 12, 0x07110e, 0.55);
-    const cloak = this.add.ellipse(0, 6, 24, 28, 0x3c8b83, 1);
-    const body = this.add.rectangle(0, 9, 13, 23, 0x263e52, 1);
-    const head = this.add.circle(0, -9, 8, 0xe3bd91, 1);
-    const hood = this.add.arc(0, -12, 11, 190, 350, false, 0x8dbaa8, 1).setStrokeStyle(3, 0x8dbaa8);
-    this.player = this.add.container(930, 665, [shadow, cloak, body, head, hood]).setDepth(665);
+    this.player = this.add.sprite(930, 665, "adventurer", 0)
+      .setOrigin(0.5, 0.88)
+      .setDepth(665);
   }
 
   private moveAxis(dx: number, dy: number) {

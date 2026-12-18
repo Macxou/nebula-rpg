@@ -32,8 +32,8 @@ export function GameViewport({ onReady, onError }: GameViewportProps) {
           height: "100%",
         },
         render: {
-          antialias: true,
-          pixelArt: false,
+          antialias: false,
+          pixelArt: true,
           roundPixels: true,
         },
         input: { activePointers: 3 },
