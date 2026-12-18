@@ -144,12 +144,15 @@ describe("loot rewards", () => {
   });
 
   it("automatically dismantles inferior drops across every configured rarity", () => {
-    let inventory = createEquipmentState();
-    inventory = addOwnedItem(inventory, { instanceId: "equipped-weapon", definitionId: "rift-scepter" }, equipmentCatalog);
-    inventory = equipItem(inventory, "equipped-weapon", ["arcanist"], equipmentCatalog);
+    const testCatalog = [
+      { id: "strong-weapon", name: "Arme supérieure", slot: "weapon" as const, rarity: "common" as const, statModifiers: { attackDamage: bigValue(100), maxHealth: bigValue(100) } },
+      { id: "weak-weapon", name: "Arme inférieure", slot: "weapon" as const, rarity: "common" as const, statModifiers: { attackDamage: bigValue(10), maxHealth: bigValue(10) } }
+    ];
+    let inventory = addOwnedItem(createEquipmentState(), { instanceId: "equipped-weapon", definitionId: "strong-weapon" }, testCatalog);
+    inventory = equipItem(inventory, "equipped-weapon", ["arcanist"], testCatalog);
     const state = { ...createLootState(), autoDismantleInferiorEnabled: true };
-    const table = { id: "inferior-weapon", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "arcanist-astral-focus", weight: 1 }] };
-    const result = rollLoot(state, inventory, table, "enemy", 42, equipmentCatalog, [], ["arcanist"]);
+    const table = { id: "inferior-weapon", creditsMin: 0, creditsMax: 0, entries: [{ definitionId: "weak-weapon", weight: 1 }] };
+    const result = rollLoot(state, inventory, table, "enemy", 42, testCatalog, [], ["arcanist"]);
     expect(result.inventory.items).toHaveLength(1);
     expect(result.state.drops[0]?.recycled).toBe(true);
     expect(result.state.credits).toEqual(getRecycleValue("common"));
