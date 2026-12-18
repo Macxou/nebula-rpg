@@ -15,7 +15,7 @@ export const TERRAIN_TILE = {
 
 /** Builds the deterministic, data-only terrain layout for Brumeterre. */
 export function createBrumeterreTerrain(): number[][] {
-  const tiles = Array.from({ length: MAP_ROWS }, (_, y) =>
+  const tiles: number[][] = Array.from({ length: MAP_ROWS }, (_, y) =>
     Array.from({ length: MAP_COLUMNS }, (_, x) => {
       const variation = (x * 17 + y * 31 + x * y * 7) % 13;
       return variation === 0
