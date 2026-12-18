@@ -4,11 +4,11 @@ import { createCombatState, type CombatState } from "./domain/combat/combat";
 
 import { createWorldState, getCurrentEnemy, unlockAvailableZones, selectZone, advanceWorldEncounter, selectRandomEnemyInSameTier, type WorldState } from "./domain/world/world";
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
-import { advanceCombatWithSkills, createSkillCombatState, ensureSkillCombatResources, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
+import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { classSkillCatalog, getSkillsForBuild } from "./content/classes/classSkills";
 import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
-import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableClasses, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
+import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
 import { getBuildClassModifiers } from "./domain/character/classSynergies";
 import { classPassiveCatalog } from "./content/classes/classPassives";
