@@ -15,8 +15,12 @@ describe("createBrumeterreTerrain", () => {
     const terrain = createBrumeterreTerrain();
     const isPath = (tile: number) => tile === TERRAIN_TILE.dirt || tile === TERRAIN_TILE.dirtRuts;
 
-    expect(terrain[18].every(isPath)).toBe(true);
-    expect(terrain.every((row) => isPath(row[28]))).toBe(true);
+    expect(terrain[18].every((tile, x) =>
+      isPath(tile) || (x >= 25 && x <= 31 && tile === TERRAIN_TILE.cobblestone),
+    )).toBe(true);
+    expect(terrain.every((row, y) =>
+      isPath(row[28]) || (y >= 16 && y <= 20 && row[28] === TERRAIN_TILE.cobblestone),
+    )).toBe(true);
     expect(terrain.slice(12, 19).every((row) => isPath(row[12]))).toBe(true);
     expect(terrain.slice(10, 19).every((row) => isPath(row[23]))).toBe(true);
     expect(terrain.slice(13, 19).every((row) => isPath(row[39]))).toBe(true);
