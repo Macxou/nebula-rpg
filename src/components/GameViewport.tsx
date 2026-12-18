@@ -14,20 +14,17 @@ export function GameViewport({ onReady }: GameViewportProps) {
     let disposed = false;
     let game: import("phaser").Game | undefined;
 
-    // Phaser inspects browser globals at module initialization, so it must
-    // only be imported after the component has mounted in the browser.
     void Promise.all([
       import("phaser"),
-      import("../game/NebulaScene"),
-    ]).then(([phaserModule, { NebulaScene }]) => {
+      import("../game/ExplorationScene"),
+    ]).then(([phaserModule, { ExplorationScene }]) => {
       if (disposed || !hostRef.current) return;
-
       const Phaser = phaserModule.default;
       game = new Phaser.Game({
         type: Phaser.CANVAS,
         parent: host,
-        backgroundColor: "#101b2c",
-        scene: [NebulaScene],
+        backgroundColor: "#182e2b",
+        scene: [ExplorationScene],
         scale: {
           mode: Phaser.Scale.RESIZE,
           width: "100%",
@@ -36,8 +33,9 @@ export function GameViewport({ onReady }: GameViewportProps) {
         render: {
           antialias: true,
           pixelArt: false,
-          roundPixels: false,
+          roundPixels: true,
         },
+        input: { activePointers: 3 },
         audio: { noAudio: true },
       });
 
@@ -45,7 +43,7 @@ export function GameViewport({ onReady }: GameViewportProps) {
         if (!disposed) onReady?.();
       });
     }).catch((error: unknown) => {
-      console.error("Unable to initialize the NÉBULA game scene.", error);
+      console.error("Unable to initialize the NÉBULA exploration scene.", error);
     });
 
     return () => {
@@ -54,5 +52,5 @@ export function GameViewport({ onReady }: GameViewportProps) {
     };
   }, [onReady]);
 
-  return <div className="game-viewport" ref={hostRef} aria-label="Champ de bataille de NÉBULA" />;
+  return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
 }

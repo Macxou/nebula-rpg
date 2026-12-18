@@ -1,160 +1,45 @@
 import { useCallback, useState } from "react";
 import { GameViewport } from "./components/GameViewport";
-import { useGameSession } from "./hooks/useGameSession";
-import { formatBigValue, toNumber } from "./domain/shared/bigValue";
-import { getPlayerStats } from "./domain/character/character";
-import { enemyCatalog, getCurrentEnemy, getZone } from "./domain/world/world";
-
-function eventDescription(type: string, enemyName: string, damage: string) {
-  switch (type) {
-    case "player-hit": return `Frappe arcanique : ${damage} dégâts.`;
-    case "enemy-hit": return `${enemyName} vous inflige ${damage} dégâts.`;
-    case "enemy-defeated": return `${enemyName} est vaincu.`;
-    case "player-defeated": return "Vous êtes vaincu. Votre progression est conservée.";
-    default: return "Événement de combat.";
-  }
-}
-
-function eventTime(atMs: number) {
-  const seconds = Math.floor(atMs / 1000);
-  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 export default function App() {
-  const { game, recentEvents, revive, saveStatus } = useGameSession();
   const [sceneReady, setSceneReady] = useState(false);
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
-  const enemy = getCurrentEnemy(game.world);
-  const zone = getZone(game.world.activeZoneId);
-  const playerStats = getPlayerStats(game.character.level);
-  const enemyHealth = toNumber(game.combat.enemyHp);
-  const enemyMaxHealth = toNumber(game.combat.enemyMaxHp);
-  const playerHealth = formatBigValue(game.combat.playerHp);
-  const playerMaxHealth = formatBigValue(game.combat.playerMaxHp);
-  const healthPercent = enemyMaxHealth > 0 ? Math.max(0, Math.min(100, (enemyHealth / enemyMaxHealth) * 100)) : 0;
-  const playerDefeated = game.combat.playerDefeated;
-
   return (
-    <main className="game-shell">
+    <main className="game-shell exploration-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="NÉBULA, accueil">
-          <span className="brand-mark">N</span>
-          <span>NÉBULA</span>
+          <span className="brand-mark">N</span><span>NÉBULA</span>
         </a>
-        <div className="topbar-meta">
-          <span className="online-indicator" />
-          <span>COMBAT AUTOMATIQUE</span>
-        </div>
-        <div className="resource-pill" aria-label={`Crédits : ${formatBigValue(game.credits)}`}>
-          <span className="resource-gem">◆</span>
-          <strong>{formatBigValue(game.credits)}</strong>
-          <span>CRÉDITS</span>
-        </div>
+        <div className="topbar-meta"><span className="online-indicator" /><span>EXPLORATION</span></div>
+        <div className="resource-pill"><span className="resource-gem">✦</span><strong>BRUMETERRE</strong><span>VILLAGE</span></div>
       </header>
 
-      <div className="game-layout">
-        <aside className="side-nav" aria-label="Navigation principale">
-          <button className="nav-item active" type="button" aria-current="page">
-            <span className="nav-icon">⌂</span><span>Sanctuaire</span>
-          </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">♙</span><span>Personnage</span>
-          </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">◇</span><span>Inventaire</span>
-          </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">✧</span><span>Atelier</span>
-          </button>
-        </aside>
-
-        <section className="main-content" aria-labelledby="zone-title">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">RÉGION · FRONTIÈRE OUBLIÉE</p>
-              <h1 id="zone-title">{zone.name}</h1>
-              <p className="zone-subtitle">{zone.description}</p>
-            </div>
-            <div className="tier-badge"><span>MONDE</span><strong>{game.world.worldTier}</strong><small>PALIER</small></div>
+      <section className="exploration-page" aria-labelledby="world-title">
+        <div className="exploration-heading">
+          <div>
+            <p className="eyebrow">NÉBULA · PREMIÈRE RÉGION</p>
+            <h1 id="world-title">Le village de Brumeterre</h1>
+            <p>Un refuge à la lisière des Marches sauvages.</p>
           </div>
+          <span className={sceneReady ? "scene-status ready" : "scene-status"}><i />{sceneReady ? "MONDE CHARGÉ" : "CHARGEMENT DU MONDE"}</span>
+        </div>
 
-          <section className="battle-card" aria-label="Combat en cours">
-            <div className="battle-topline">
-              <span><i className="live-dot" /> RENCONTRE {playerDefeated ? "INTERROMPUE" : "AUTOMATIQUE"}</span>
-              <span>ENNEMIS VAINCUS · {game.totalEnemiesDefeated}</span>
-            </div>
-            <GameViewport onReady={handleSceneReady} />
-            <div className="scene-caption">
-              <span className={sceneReady ? "scene-status ready" : "scene-status"}>
-                <i /> {sceneReady ? "SCÈNE CHARGÉE" : "CHARGEMENT DE LA SCÈNE"}
-              </span>
-              <span>{zone.name.toLocaleUpperCase("fr-FR")} · NIVEAU {enemy.level}</span>
-            </div>
-            <div className="enemy-panel">
-              <div className="enemy-heading">
-                <div>
-                  <span className="enemy-type">CRÉATURE · {enemy.rarity.toLocaleUpperCase("fr-FR")}</span>
-                  <h2>{enemy.name}</h2>
-                </div>
-                <span className="enemy-level">NIV. {enemy.level}</span>
-              </div>
-              <div className="health-track" role="progressbar" aria-label="Points de vie de l'ennemi" aria-valuenow={Math.round(enemyHealth)} aria-valuemin={0} aria-valuemax={Math.round(enemyMaxHealth)}>
-                <span style={{ width: `${healthPercent}%` }} />
-              </div>
-              <div className="health-label"><span>VITALITÉ</span><strong>{formatBigValue(game.combat.enemyHp)} / {formatBigValue(game.combat.enemyMaxHp)}</strong></div>
-            </div>
-          </section>
-
-          <div className="combat-actions">
-            {playerDefeated ? (
-              <div className="victory-panel" role="status">
-                <span className="victory-icon">✦</span>
-                <div><strong>Personnage vaincu</strong><span>La progression acquise est conservée.</span></div>
-                <button className="secondary-button" type="button" onClick={revive}>Reprendre</button>
-              </div>
-            ) : (
-              <>
-                <div className="action-copy">
-                  <span className="action-label">SYSTÈME ACTIF</span>
-                  <strong>Combat automatique</strong>
-                  <span>Le moteur simule les attaques et les récompenses.</span>
-                </div>
-                <div className="combat-auto-indicator"><i /> EN COURS</div>
-              </>
-            )}
+        <div className="exploration-frame">
+          <GameViewport onReady={handleSceneReady} />
+          <div className="world-legend">
+            <span><i className="legend-player" /> Vous</span>
+            <span><i className="legend-place" /> Lieux interactifs</span>
+            <span><i className="legend-path" /> Chemins</span>
           </div>
-        </section>
+        </div>
 
-        <aside className="right-panel">
-          <section className="character-card">
-            <p className="panel-kicker">VOYAGEUR</p>
-            <div className="portrait"><span>✦</span><div className="portrait-orbit" /></div>
-            <h2>{game.character.activeClassId === "arcanist" ? "Arcaniste" : game.character.activeClassId}</h2>
-            <p className="character-level">NIVEAU {game.character.level} · NOVICE</p>
-            <div className="stat-row"><span>Vitalité</span><strong>{playerHealth} / {playerMaxHealth}</strong></div>
-            <div className="stat-track"><span className="vitality" style={{ width: `${Math.max(0, Math.min(100, (toNumber(game.combat.playerHp) / Math.max(1, toNumber(game.combat.playerMaxHp))) * 100))}%` }} /></div>
-            <div className="stat-row"><span>Puissance</span><strong>{formatBigValue(playerStats.attackDamage)}</strong></div>
-            <div className="stat-row"><span>Expérience</span><strong>{formatBigValue(game.character.experience)}</strong></div>
-            <div className="stat-row"><span>Crédits</span><strong>{formatBigValue(game.credits)}</strong></div>
-          </section>
-          <section className="activity-card">
-            <p className="panel-kicker">JOURNAL DE COMBAT</p>
-            {recentEvents.length === 0 && <p className="empty-log">Le combat automatique va commencer.</p>}
-            {recentEvents.map((event, index) => {
-              const eventEnemy = enemyCatalog.find((item) => item.id === event.enemyId);
-              const name = eventEnemy?.name ?? event.enemyId;
-              return (
-                <div className={event.type === "enemy-defeated" ? "log-entry reward-entry" : "log-entry"} key={`${event.enemyId}-${event.type}-${event.atMs}-${index}`}>
-                  <span className="log-time">{eventTime(event.atMs)}</span>
-                  <span>{eventDescription(event.type, name, formatBigValue(event.damage))}</span>
-                </div>
-              );
-            })}
-          </section>
-          <div className="build-tag"><span /> BUILD 0.3 · {saveStatus === "loading" ? "CHARGEMENT" : saveStatus === "active" ? "SAUVEGARDE ACTIVE" : "SAUVEGARDE INDISPONIBLE"}</div>
-        </aside>
-      </div>
+        <div className="exploration-help">
+          <div><strong>PC</strong><span>WASD / flèches pour marcher · clic pour définir une destination · E pour interagir</span></div>
+          <div><strong>iPhone</strong><span>Joystick tactile en bas à gauche · touchez un lieu proche pour interagir</span></div>
+        </div>
+      </section>
+      <footer className="exploration-footer"><span>PROTOTYPE D'EXPLORATION · V0.1</span><span>Progression et sauvegarde de position à intégrer dans la prochaine tranche.</span></footer>
     </main>
   );
 }
