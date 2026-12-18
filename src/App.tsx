@@ -35,7 +35,7 @@ const SLOT_LABELS: Record<EquipmentSlot, string> = {
   legs: "Jambes", feet: "Pieds", amulet: "Amulette", ring: "Anneau I", ring2: "Anneau II", artifact: "Artefact", relic: "Relique"
 };
 const RARITY_LABELS: Record<ItemRarity, string> = {
-  common: "COMMUN", uncommon: "INHABITUEL", rare: "RARE", epic: "ÉPIQUE", legendary: "LÉGENDAIRE"
+  common: "COMMUN", uncommon: "INHABITUEL", rare: "RARE", epic: "ÉPIQUE", legendary: "LÉGENDAIRE", mythic: "MYTHIQUE", transcendent: "TRANSCENDANT"
 };
 const ENEMY_RARITY_LABELS: Record<string, string> = {
   normal: "NORMAL", elite: "ÉLITE", boss: "BOSS"
