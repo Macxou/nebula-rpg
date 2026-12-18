@@ -798,14 +798,21 @@ export default function App() {
             {inventory.items.length === 0 ? <p className="empty-loot">Aucun objet en inventaire.</p> : inventory.items.map(item => {
               const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
               if (!definition) return null;
-              const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
+              const equippedSlot = (Object.entries(inventory.equippedBySlot) as [EquipmentSlot, string | undefined][])
+                .find(([, equippedId]) => equippedId === item.instanceId)?.[0];
+              const equipped = equippedSlot !== undefined;
               const selected = selectedRecycleIds.includes(item.instanceId);
               return <div className="inventory-item" key={item.instanceId}>
                 <label className="recycle-select">
                   <input type="checkbox" checked={selected} disabled={equipped} onChange={event => setSelectedRecycleIds(current => event.target.checked ? [...current, item.instanceId] : current.filter(id => id !== item.instanceId))} />
                   <span><strong className={definition.rarity}>{definition.name}</strong><small>{SLOT_LABELS[definition.slot]} · {RARITY_LABELS[definition.rarity]} · {formatBigValue(getRecycleValue(definition.rarity))} CRÉDITS</small></span>
                 </label>
-                {equipped ? <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span> : null}
+                {equipped && equippedSlot
+                  ? <div className="equipped-protection-actions">
+                      <span className="equipped-label">ÉQUIPÉ · PROTÉGÉ</span>
+                      <button className="small-action" onClick={() => onUnequip(equippedSlot)}>Déséquiper</button>
+                    </div>
+                  : null}
               </div>;
             })}
             <button className="small-action recycle-action recycle-bulk-action" disabled={selectedRecycleIds.length === 0} onClick={() => onRecycleItems(selectedRecycleIds)}>

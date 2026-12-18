@@ -322,3 +322,5 @@ h1{text-shadow:0 0 24px rgba(169,138,255,.2)}
 .world-tier-actions{display:flex;align-items:center;gap:7px}
 .world-tier-actions button{min-width:36px;min-height:36px;font-size:18px}
 .world-tier-actions button:disabled{opacity:.35}
+
+.inventory-item .equipped-protection-actions{display:flex;flex-direction:row;align-items:center;gap:7px;flex-shrink:0}.inventory-item .equipped-protection-actions .equipped-label{white-space:nowrap}
