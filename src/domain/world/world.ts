@@ -131,7 +131,11 @@ export function isWorldState(
     (record.encounterEnemyId === undefined ||
       (typeof record.encounterEnemyId === "string" &&
        (zone.enemyVariantIds ?? []).includes(record.encounterEnemyId) &&
-       enemies.some(enemy => enemy.id === record.encounterEnemyId)));
+       enemies.some(enemy => enemy.id === record.encounterEnemyId))) &&
+    (record.randomState === undefined ||
+      (Number.isInteger(record.randomState) &&
+       (record.randomState as number) >= 0 &&
+       (record.randomState as number) <= 0xffff_ffff));
 }
 
 export function unlockAvailableZones(
