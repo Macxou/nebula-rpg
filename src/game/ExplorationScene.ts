@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { resolveAxisPosition } from "./movement";
 
 type Obstacle = { x: number; y: number; width: number; height: number };
 type PointOfInterest = { x: number; y: number; title: string; detail: string };
@@ -228,14 +229,9 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private moveAxis(dx: number, dy: number) {
-    const nextX = Phaser.Math.Clamp(this.player.x + dx, 28, WORLD.width - 28);
-    const nextY = Phaser.Math.Clamp(this.player.y + dy, 28, WORLD.height - 28);
-    const bounds = { x: nextX - 10, y: nextY - 8, width: 20, height: 20 };
-    const blocked = this.obstacles.some((o) =>
-      bounds.x < o.x + o.width && bounds.x + bounds.width > o.x &&
-      bounds.y < o.y + o.height && bounds.y + bounds.height > o.y
-    );
-    if (!blocked) this.player.setPosition(nextX, nextY);
+    const nextX = resolveAxisPosition({ x: this.player.x, y: this.player.y }, dx, "x", this.obstacles, WORLD, { width: 20, height: 20 });
+    const nextY = resolveAxisPosition({ x: nextX, y: this.player.y }, dy, "y", this.obstacles, WORLD, { width: 20, height: 20 });
+    this.player.setPosition(nextX, nextY);
   }
 
   private handlePointerDown(pointer: Phaser.Input.Pointer) {
