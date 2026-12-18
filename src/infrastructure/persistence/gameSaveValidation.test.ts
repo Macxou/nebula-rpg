@@ -99,4 +99,15 @@ describe("save validation compatibility", () => {
     expect(isGameSaveState({ ...current, loot: { ...validLoot, dismantleRarities: ["mythic", "unknown"] } })).toBe(false);
   });
 
+  it("accepts legacy items without upgrade levels and validates reinforced item levels", () => {
+    const current = historicalStates()[9][1];
+    const oldItem = { instanceId: "legacy-ring", definitionId: "prismatic-ring" };
+    const validItem = { ...oldItem, upgradeLevel: 12 };
+    const inventory = { ...current.inventory, items: [oldItem] };
+    expect(isGameSaveState({ ...current, inventory })).toBe(true);
+    expect(isGameSaveState({ ...current, inventory: { ...inventory, items: [validItem] } })).toBe(true);
+    expect(isGameSaveState({ ...current, inventory: { ...inventory, items: [{ ...oldItem, upgradeLevel: -1 }] } })).toBe(false);
+    expect(isGameSaveState({ ...current, inventory: { ...inventory, items: [{ ...oldItem, upgradeLevel: Number.MAX_SAFE_INTEGER }] } })).toBe(false);
+  });
+
 });

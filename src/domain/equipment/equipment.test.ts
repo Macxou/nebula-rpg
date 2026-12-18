@@ -3,7 +3,7 @@ import { bigValue } from "../combat/bigValue";
 import { equipmentCatalog } from "../../content/items/catalog";
 import {
   addOwnedItem, calculateCharacterStats, createEquipmentState, EQUIPMENT_SLOTS, equipItem,
-  getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, unequipItem
+  getEquipmentBonuses, getEquipmentSummonModifiers, getEquipmentUpgradeCost, removeOwnedItem, unequipItem, upgradeOwnedItem
 } from "./equipment";
 
 describe("inventory and equipment", () => {
@@ -152,4 +152,48 @@ describe("inventory and equipment", () => {
     state = unequipItem(state, "head");
     expect(removeOwnedItem(state, "hood-1").items).toHaveLength(0);
   });
+  it("reinforces owned equipment without losing affixes and scales its combat bonuses", () => {
+    const initial = addOwnedItem(createEquipmentState(), {
+      instanceId: "reinforced-ring",
+      definitionId: "prismatic-ring",
+      affixes: [{ id: "power", name: "Puissance", stat: "attackDamage", value: bigValue(2) }]
+    }, equipmentCatalog);
+    const first = upgradeOwnedItem(initial, "reinforced-ring", equipmentCatalog);
+    expect(first.cost).toEqual(bigValue(20));
+    expect(first.nextLevel).toBe(1);
+    expect(first.state.items[0]?.upgradeLevel).toBe(1);
+    expect(first.state.items[0]?.affixes).toEqual(initial.items[0]?.affixes);
+    expect(initial.items[0]?.upgradeLevel).toBeUndefined();
+    const equipped = equipItem(first.state, "reinforced-ring", ["arcanist"], equipmentCatalog);
+    expect(getEquipmentBonuses(equipped, equipmentCatalog).attackDamage).toEqual(bigValue("6.3"));
+    expect(getEquipmentUpgradeCost("uncommon", 1)).toEqual(bigValue(80));
+  });
+
+  it("keeps discrete summon counts integer while reinforcing continuous summon modifiers", () => {
+    let inventory = addOwnedItem(createEquipmentState(), {
+      instanceId: "reinforced-controller",
+      definitionId: "technomancer-drone-controller",
+      affixes: [
+        { id: "count", name: "Essaim", stat: "summonAdditionalCount", value: bigValue(2) },
+        { id: "damage", name: "Force", stat: "summonDamageMultiplier", value: bigValue(1.2) }
+      ]
+    }, equipmentCatalog);
+    inventory = equipItem(inventory, "reinforced-controller", ["technomancer"], equipmentCatalog);
+    const reinforced = upgradeOwnedItem(inventory, "reinforced-controller", equipmentCatalog).state;
+    const before = getEquipmentSummonModifiers(inventory, equipmentCatalog);
+    const after = getEquipmentSummonModifiers(reinforced, equipmentCatalog);
+    expect(after.additionalCount).toBe(before.additionalCount);
+    expect(after.countMultiplier).toBe(before.countMultiplier);
+    expect(after.damageMultiplier).not.toEqual(before.damageMultiplier);
+  });
+
+  it("uses rarity-scaled reinforcement costs and rejects invalid upgrade levels", () => {
+    expect(getEquipmentUpgradeCost("mythic", 0)).toEqual(bigValue(750));
+    expect(getEquipmentUpgradeCost("transcendent", 0)).toEqual(bigValue(1800));
+    expect(() => getEquipmentUpgradeCost("common", -1)).toThrow("non-negative safe integer");
+    expect(() => addOwnedItem(createEquipmentState(), {
+      instanceId: "invalid-level", definitionId: "wanderer-hood", upgradeLevel: -1
+    }, equipmentCatalog)).toThrow("non-negative safe integer");
+  });
+
 });

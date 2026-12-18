@@ -1,5 +1,5 @@
 import {
-  BIG_ZERO, addBigValues, compareBigValues, multiplyBigValues, type BigValue
+  BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, type BigValue
 } from "../combat/bigValue";
 import type { ClassId } from "../../content/classes/catalog";
 import { DEFAULT_SUMMON_SCALING, type SummonScalingModifiers } from "../summons/summons";
@@ -41,6 +41,7 @@ export interface AffixDefinition {
 export interface OwnedItem {
   instanceId: string;
   definitionId: string;
+  upgradeLevel?: number;
   affixes?: RolledItemAffix[];
 }
 export interface EquipmentState {
@@ -58,12 +59,67 @@ export function createEquipmentState(): EquipmentState {
   return { items: [], equippedBySlot: {} };
 }
 
+const UPGRADE_BASE_COST_BY_RARITY: Record<ItemRarity, number> = {
+  common: 10, uncommon: 20, rare: 50, epic: 120,
+  legendary: 300, mythic: 750, transcendent: 1800
+};
+
+export function getEquipmentUpgradeCost(rarity: ItemRarity, currentLevel: number): BigValue {
+  if (!Number.isSafeInteger(currentLevel) || currentLevel < 0 || currentLevel >= Number.MAX_SAFE_INTEGER - 1) {
+    throw new RangeError("Equipment upgrade level must be a non-negative safe integer below the maximum");
+  }
+  const nextLevel = bigValue(currentLevel + 1);
+  return multiplyBigValues(bigValue(UPGRADE_BASE_COST_BY_RARITY[rarity]), multiplyBigValues(nextLevel, nextLevel));
+}
+
+export interface EquipmentUpgradeResult {
+  state: EquipmentState;
+  cost: BigValue;
+  nextLevel: number;
+}
+
+export function upgradeOwnedItem(
+  state: EquipmentState,
+  instanceId: string,
+  catalog: readonly EquipmentDefinition[]
+): EquipmentUpgradeResult {
+  const owned = state.items.find(item => item.instanceId === instanceId);
+  if (!owned) throw new Error("Item is not owned: " + instanceId);
+  const definition = catalog.find(item => item.id === owned.definitionId);
+  if (!definition) throw new Error("Unknown item definition: " + owned.definitionId);
+  const currentLevel = owned.upgradeLevel ?? 0;
+  const cost = getEquipmentUpgradeCost(definition.rarity, currentLevel);
+  const nextLevel = currentLevel + 1;
+  return {
+    state: {
+      ...state,
+      items: state.items.map(item => item.instanceId === instanceId ? { ...item, upgradeLevel: nextLevel } : item)
+    },
+    cost,
+    nextLevel
+  };
+}
+
+function getEquipmentUpgradeMultiplier(level: number): BigValue {
+  if (!Number.isSafeInteger(level) || level < 0 || level >= Number.MAX_SAFE_INTEGER) {
+    throw new RangeError("Equipment upgrade level is invalid");
+  }
+  return bigValue(1 + level * 0.05);
+}
+
+function scaleUpgradeStat(stat: EquipmentStat, value: BigValue, multiplier: BigValue): BigValue {
+  return stat === "summonAdditionalCount" || stat === "summonCountMultiplier"
+    ? value
+    : multiplyBigValues(value, multiplier);
+}
+
 export function addOwnedItem(
   state: EquipmentState,
   item: OwnedItem,
   catalog: readonly EquipmentDefinition[]
 ): EquipmentState {
   if (!item.instanceId.trim()) throw new Error("Item instance ID is required");
+  if (item.upgradeLevel !== undefined && (!Number.isSafeInteger(item.upgradeLevel) || item.upgradeLevel < 0 || item.upgradeLevel >= Number.MAX_SAFE_INTEGER)) throw new RangeError("Item upgrade level must be a non-negative safe integer below the maximum");
   if (state.items.some(existing => existing.instanceId === item.instanceId)) {
     throw new Error("Item instance already exists: " + item.instanceId);
   }
@@ -142,13 +198,15 @@ export function getEquipmentBonuses(
     if (!definition) throw new Error("Unknown equipped item definition: " + owned.definitionId);
     if (activeClassIds && definition.classRestrictions?.length &&
         !definition.classRestrictions.some(classId => activeClassIds.includes(classId))) continue;
-    attackDamage = addBigValues(attackDamage, definition.statModifiers.attackDamage ?? BIG_ZERO);
-    maxHealth = addBigValues(maxHealth, definition.statModifiers.maxHealth ?? BIG_ZERO);
-    attackSpeed = addBigValues(attackSpeed, definition.statModifiers.attackSpeed ?? BIG_ZERO);
+    const upgradeMultiplier = getEquipmentUpgradeMultiplier(owned.upgradeLevel ?? 0);
+    attackDamage = addBigValues(attackDamage, multiplyBigValues(definition.statModifiers.attackDamage ?? BIG_ZERO, upgradeMultiplier));
+    maxHealth = addBigValues(maxHealth, multiplyBigValues(definition.statModifiers.maxHealth ?? BIG_ZERO, upgradeMultiplier));
+    attackSpeed = addBigValues(attackSpeed, multiplyBigValues(definition.statModifiers.attackSpeed ?? BIG_ZERO, upgradeMultiplier));
     for (const affix of owned.affixes ?? []) {
-      if (affix.stat === "attackDamage") attackDamage = addBigValues(attackDamage, affix.value);
-      else if (affix.stat === "maxHealth") maxHealth = addBigValues(maxHealth, affix.value);
-      else if (affix.stat === "attackSpeed") attackSpeed = addBigValues(attackSpeed, affix.value);
+      const scaledValue = scaleUpgradeStat(affix.stat, affix.value, upgradeMultiplier);
+      if (affix.stat === "attackDamage") attackDamage = addBigValues(attackDamage, scaledValue);
+      else if (affix.stat === "maxHealth") maxHealth = addBigValues(maxHealth, scaledValue);
+      else if (affix.stat === "attackSpeed") attackSpeed = addBigValues(attackSpeed, scaledValue);
     }
   }
 
@@ -230,10 +288,13 @@ export function getEquipmentSummonModifiers(
     if (!definition) throw new Error("Unknown equipped item definition: " + owned.definitionId);
     if (activeClassIds && definition.classRestrictions?.length &&
         !definition.classRestrictions.some(classId => activeClassIds.includes(classId))) continue;
+    const upgradeMultiplier = getEquipmentUpgradeMultiplier(owned.upgradeLevel ?? 0);
     for (const [stat, value] of Object.entries(definition.statModifiers) as [EquipmentStat, BigValue][]) {
-      if (value) apply(stat, value);
+      if (value) apply(stat, scaleUpgradeStat(stat, value, upgradeMultiplier));
     }
-    for (const affix of owned.affixes ?? []) apply(affix.stat, affix.value, affix.exactIntegerValue);
+    for (const affix of owned.affixes ?? []) {
+      apply(affix.stat, scaleUpgradeStat(affix.stat, affix.value, upgradeMultiplier), affix.exactIntegerValue);
+    }
   }
   return result;
 }
