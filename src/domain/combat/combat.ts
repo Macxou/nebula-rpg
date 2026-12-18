@@ -66,12 +66,14 @@ export function advanceCombat(combatState: CombatState, elapsedMs: number): Comb
 
   while (state.elapsedMs < endMs && !state.enemyDefeated && !state.playerDefeated) {
     const nextEventAtMs = Math.min(state.nextPlayerAttackAtMs, state.nextEnemyAttackAtMs);
+    const playerDue = state.nextPlayerAttackAtMs === nextEventAtMs;
+    const enemyDue = state.nextEnemyAttackAtMs === nextEventAtMs;
     const targetTime = Math.min(nextEventAtMs, endMs);
     const timePassed = targetTime - state.elapsedMs;
     state = { ...state, elapsedMs: targetTime, playerHp: regeneratePlayer(state, timePassed) };
     if (nextEventAtMs > endMs) break;
 
-    if (state.nextPlayerAttackAtMs <= state.nextEnemyAttackAtMs) {
+    if (playerDue) {
       state = {
         ...state,
         enemyHp: applyDamage(state.enemyHp, state.playerDamage),
@@ -84,7 +86,7 @@ export function advanceCombat(combatState: CombatState, elapsedMs: number): Comb
       }
     }
 
-    if (!state.enemyDefeated && state.nextEnemyAttackAtMs <= state.nextPlayerAttackAtMs) {
+    if (!state.enemyDefeated && enemyDue) {
       state = {
         ...state,
         playerHp: applyDamage(state.playerHp, state.enemyDamage),

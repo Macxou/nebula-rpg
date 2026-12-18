@@ -16,6 +16,7 @@ describe("event-driven combat", () => {
     const combat = createCombatState(createCharacterState(), enemyCatalog[0]);
     const result = advanceCombat(combat, 2_000);
     expect(result.events.map(event => event.type)).toEqual(["player-hit", "player-hit", "enemy-hit"]);
+    expect(result.events.map(event => event.atMs)).toEqual([800, 1600, 2000]);
     expect(result.state.playerHp).toEqual(bigValue(142));
   });
   it("resolves a simultaneous player kill before the enemy counterattack", () => {
