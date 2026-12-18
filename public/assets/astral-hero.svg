@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360">
+<defs>
+ <linearGradient id="cloak" x2="1" y2="1"><stop stop-color="#6479a1"/><stop offset=".45" stop-color="#2c4169"/><stop offset="1" stop-color="#14253d"/></linearGradient>
+ <linearGradient id="armor" x2="0" y2="1"><stop stop-color="#d4d0b8"/><stop offset=".5" stop-color="#7c8e91"/><stop offset="1" stop-color="#344a5d"/></linearGradient>
+ <linearGradient id="blade" x2="0" y2="1"><stop stop-color="#effff3"/><stop offset=".35" stop-color="#89f3dd"/><stop offset="1" stop-color="#318fa5"/></linearGradient>
+ <radialGradient id="aura"><stop stop-color="#79e5d4" stop-opacity=".35"/><stop offset="1" stop-color="#79e5d4" stop-opacity="0"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<ellipse cx="120" cy="330" rx="66" ry="18" fill="#020914" opacity=".55"/>
+<ellipse cx="120" cy="230" rx="115" ry="130" fill="url(#aura)"/>
+<!-- back cloak -->
+<path d="M76 104Q45 125 48 200L18 316Q120 356 222 316L190 196Q196 125 164 104Z" fill="url(#cloak)" stroke="#9bb8c0" stroke-opacity=".5" stroke-width="4"/>
+<path d="M80 130Q60 190 64 270L42 310 94 322 120 168Z" fill="#172b4a" opacity=".85"/>
+<path d="M160 130Q182 190 176 270L198 310 146 322 120 168Z" fill="#30456b"/>
+<path d="M72 210Q120 244 168 210L184 302Q120 338 56 302Z" fill="#182c4c" opacity=".7"/>
+<!-- hood and head -->
+<path d="M68 104Q68 25 120 18Q174 25 172 104L155 150H85Z" fill="#263d5e" stroke="#829ba8" stroke-width="5"/>
+<path d="M81 93Q120 52 159 93L151 126Q120 151 89 126Z" fill="#111f34"/>
+<path d="M91 96Q120 80 149 96L142 122Q120 137 98 122Z" fill="#d5c9ad"/>
+<path d="M93 105Q120 92 147 105L140 116H100Z" fill="#182a43"/>
+<path d="M128 105h13" stroke="#7ce7d7" stroke-width="5" stroke-linecap="round" filter="url(#glow)"/>
+<!-- chest armor -->
+<path d="M80 137L120 119 160 137 174 220 120 248 66 220Z" fill="url(#armor)" stroke="#c0c9bd" stroke-width="4"/>
+<path d="M120 128L151 147 143 207 120 224 97 207 89 147Z" fill="#334d63"/>
+<path d="M120 143l15 25-15 33-15-33z" fill="#75d9cb" opacity=".8" filter="url(#glow)"/>
+<path d="M78 151L54 178 64 216 85 203 93 164Z" fill="#52677a" stroke="#a9b5ae" stroke-width="3"/>
+<path d="M162 151l24 27-10 38-21-13-8-39z" fill="#52677a" stroke="#a9b5ae" stroke-width="3"/>
+<!-- belt and legs -->
+<path d="M66 216L174 216 166 241 74 241Z" fill="#b5a77f"/>
+<circle cx="120" cy="229" r="10" fill="#75dfcf" filter="url(#glow)"/>
+<path d="M76 240L120 248 112 316 73 322 62 281Z" fill="#263b5c" stroke="#8a9eaa" stroke-width="3"/>
+<path d="M120 248L164 240 178 281 167 322 128 316Z" fill="#30476a" stroke="#8a9eaa" stroke-width="3"/>
+<path d="M69 304l45 2-4 25-57 8zM128 306l44-3 17 31-57-8z" fill="#172b42"/>
+<!-- right arm and arcane blade -->
+<path d="M164 154L190 170 184 228 162 223 151 183Z" fill="#344c66" stroke="#a7b6b0" stroke-width="3"/>
+<path d="M180 218l16 5 5 28-18 2z" fill="#b5b39f"/>
+<path d="M195 242L222 90 232 84 219 250Z" fill="url(#blade)" stroke="#d4fff1" stroke-width="2" filter="url(#glow)"/>
+<path d="M196 247l25-5 4 10-28 8z" fill="#b9c9b9"/>
+<path d="M199 259l-4 26" stroke="#d4b77f" stroke-width="8" stroke-linecap="round"/>
+<!-- cloak trim -->
+<path d="M55 293Q120 332 185 293" fill="none" stroke="#8bd8ce" stroke-width="3" opacity=".65"/>
+<path d="M72 160l-9 85M168 160l9 85" stroke="#90d5d0" stroke-opacity=".38" stroke-width="3"/>
+</svg>
