@@ -1,5 +1,6 @@
 name: CI
 on:
+  # Validate direct pushes to develop as well as pull requests targeting release branches.
   push:
     branches: [main, develop]
   pull_request:
