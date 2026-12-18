@@ -28,6 +28,7 @@ export function GameViewport({ onReady }: GameViewportProps) {
         pixelArt: false,
         roundPixels: false,
       },
+      fps: { target: 30, forceSetTimeOut: true },
       audio: { noAudio: true },
     });
 

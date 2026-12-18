@@ -3,7 +3,7 @@ import { GameViewport } from "./components/GameViewport";
 import { attack, createEncounter } from "./game/combat";
 import type { EncounterState } from "./game/combat";
 
-export default function App() {
+export default function App({ seed = 1 }: { seed?: number }) {
   const [encounter, setEncounter] = useState<EncounterState>(createEncounter);
   const [sceneReady, setSceneReady] = useState(false);
 

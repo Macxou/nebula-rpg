@@ -140,3 +140,23 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.world-controls{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 15px;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:rgb(15 26 38 / 75%)}
+.world-control-group{display:flex;flex-direction:column;gap:8px;min-width:0}
+.control-label{color:#7e999e;font-size:8px;font-weight:700;letter-spacing:.14em}
+.choice-row{display:flex;flex-wrap:wrap;gap:6px}
+.choice-button,.tier-button{display:flex;align-items:center;gap:6px;min-height:31px;padding:5px 9px;border:1px solid #344956;border-radius:4px;background:#132331;color:#aabbbd;font-size:9px;cursor:pointer}
+.choice-button small{color:#c6a978;font-size:8px}
+.choice-button.selected,.tier-button.selected{border-color:#75cfc1;background:#1a3b40;color:#d4f1e9}
+.tier-button{min-width:31px;justify-content:center}
+.auto-status{display:flex;align-items:center;gap:8px;color:#8fd8c7;font-size:9px;font-weight:700;letter-spacing:.12em}
+.progress-card{margin-top:14px;padding:14px 17px;border:1px solid var(--line);border-radius:6px;background:rgb(15 26 38 / 78%)}
+.progress-heading,.progress-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.progress-heading{margin-bottom:9px;color:#8fa8a8;font-size:8px;font-weight:700;letter-spacing:.13em}
+.progress-heading strong{color:#d8c493;font-size:9px;letter-spacing:0}
+.xp-track{height:5px;overflow:hidden;border-radius:10px;background:#253440}
+.xp-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7a69bc,#78d7ca);transition:width 180ms ease}
+.progress-foot{margin-top:7px;color:#708591;font-size:8px}
+.warning-entry{color:#e1a4a9}
+@media(max-width:1050px){.world-controls{flex-wrap:wrap}}
+@media(max-width:700px){.world-controls{flex-direction:column;gap:12px;padding:11px}.world-control-group{width:100%}.choice-row{gap:5px}.choice-button{font-size:8px}.progress-card{padding:12px}.auto-status{justify-content:center;min-height:35px}}

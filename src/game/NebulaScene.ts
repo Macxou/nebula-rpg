@@ -9,6 +9,7 @@ export class NebulaScene extends Phaser.Scene {
   }
 
   create() {
+    this.reduceMotion = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.world = this.add.container(0, 0);
     this.drawWorld();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.drawWorld, this);
