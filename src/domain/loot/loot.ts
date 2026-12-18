@@ -1,5 +1,5 @@
 import { BIG_ZERO, addBigValues, bigValue, compareBigValues, multiplyBigValues, subtractBigValues, type BigValue } from "../combat/bigValue";
-import { addOwnedItem, countAffixValueToIntegerString, equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type ItemRarity, type RolledItemAffix } from "../equipment/equipment";
+import { addOwnedItem, countAffixValueToIntegerString, getEquipmentBonuses, getEquipmentSummonModifiers, removeOwnedItem, type AffixDefinition, type EquipmentDefinition, type EquipmentState, type ItemRarity, type RolledItemAffix } from "../equipment/equipment";
 import type { ClassId } from "../../content/classes/catalog";
 
 export interface LootDrop {
