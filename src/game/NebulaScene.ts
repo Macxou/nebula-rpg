@@ -20,6 +20,7 @@ export class NebulaScene extends Phaser.Scene {
   private drawWorld() {
     if (!this.world) return;
 
+    this.tweens.killAll();
     this.world.removeAll(true);
     const width = this.scale.width;
     const height = this.scale.height;
