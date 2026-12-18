@@ -28,7 +28,7 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .skill-slot-select:focus{border-color:#9c7bea;box-shadow:0 0 0 2px #9c7bea22}
 .skill-slot-select option{background:#17182c;color:#eee9ff}
 .skill-slot-description{font-size:11px;color:#85819f}
-.bottom-nav{grid-template-columns:repeat(5,1fr)}
+.bottom-nav{grid-template-columns:repeat(6,1fr)}
 
 .zone-list{display:flex;flex-direction:column;gap:11px;margin-top:14px}
 .zone-card{padding:13px;border:1px solid #373250;border-radius:12px;background:#111426}
@@ -324,3 +324,16 @@ h1{text-shadow:0 0 24px rgba(169,138,255,.2)}
 .world-tier-actions button:disabled{opacity:.35}
 
 .inventory-item .equipped-protection-actions{display:flex;flex-direction:row;align-items:center;gap:7px;flex-shrink:0}.inventory-item .equipped-protection-actions .equipped-label{white-space:nowrap}
+
+.workshop-balance{display:flex;flex-direction:column;gap:5px;margin:14px 0;padding:13px;border:1px solid #5b4b82;border-radius:11px;background:linear-gradient(135deg,#211c38,#13172a)}
+.workshop-balance strong{font:600 19px Orbitron,sans-serif;color:#e8e2ff}
+.workshop-item-list{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.workshop-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #373250;border-radius:10px;background:#111426}
+.workshop-item-copy,.workshop-item-action{display:flex;flex-direction:column;gap:6px;min-width:0}
+.workshop-item-copy{flex:1}
+.workshop-item-copy strong{font-size:12px}
+.workshop-item-copy small,.workshop-item-action small{font-size:11px;line-height:1.45;color:#918eae}
+.workshop-item-action{align-items:flex-end;text-align:right}
+.workshop-item-action button{min-height:34px}
+.workshop-insufficient{color:#e6a3b4!important}
+@media(max-width:380px){.workshop-item{align-items:flex-start;flex-direction:column}.workshop-item-action{width:100%;align-items:stretch;text-align:left}.workshop-item-action button{width:100%}}

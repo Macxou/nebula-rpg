@@ -85,6 +85,7 @@ export function isEquipmentGameSaveState(value: unknown): value is EquipmentGame
     Array.isArray(value["inventory"].items) &&
     value["inventory"].items.every(item => isRecord(item) &&
       typeof item.instanceId === "string" && typeof item.definitionId === "string" &&
+      (item.upgradeLevel === undefined || (Number.isSafeInteger(item.upgradeLevel) && (item.upgradeLevel as number) >= 0 && (item.upgradeLevel as number) < Number.MAX_SAFE_INTEGER)) &&
       (item.affixes === undefined || (Array.isArray(item.affixes) && item.affixes.every(affix =>
         isRecord(affix) && typeof affix.id === "string" && typeof affix.name === "string" &&
         ["attackDamage", "maxHealth", "attackSpeed", "summonAdditionalCount", "summonCountMultiplier", "summonHealthMultiplier", "summonDamageMultiplier", "summonDefenseMultiplier", "summonAttackSpeedMultiplier"].includes(String(affix.stat)) && isBigValue(affix.value) &&

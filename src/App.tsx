@@ -6,7 +6,7 @@ import { createWorldState, getCurrentEnemy, getMaximumWorldTier, unlockAvailable
 import { enemyCatalog, zoneCatalog } from "./content/world/zones";
 import { advanceCombatWithSkills, createSkillCombatState, DEFAULT_COMBAT_SPECIALIZATION_MODIFIERS, type SkillCombatState, type CombatSpecializationModifiers } from "./domain/skills/skillCombat";
 import { classSkillCatalog, getSkillsForBuild } from "./content/classes/classSkills";
-import { addBigValues, bigValue, bigValueRatioToNumber, formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
+import { addBigValues, bigValue, bigValueRatioToNumber, compareBigValues, formatBigValue, subtractBigValues } from "./domain/combat/bigValue";
 import { simulateOfflineProgress, type OfflineProgressReport } from "./application/progression/offlineProgression";
 import { createCharacterState, getMaxActiveClasses, setBuildClasses, setBuildSkillSlots, selectSpecialization, unlockAvailableSpecializations, type CharacterState } from "./domain/character/character";
 import { combineCombatModifiers, getAvailablePassivePoints, getBuildPassiveModifiers, getBuildProcDefinitions, getBuildSummonModifiers, setBuildPassives } from "./domain/character/passives";
@@ -20,7 +20,7 @@ import { grantCombatExperienceRewards } from "./domain/progression/combatRewards
 import { createLootState, compareOwnedEquipment, getRecycleValue, recycleOwnedItems, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
-  equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
+  equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, getEquipmentUpgradeCost, upgradeOwnedItem, unequipItem,
   type EquipmentSlot, type EquipmentState, type EquipmentStat, type ItemRarity
 } from "./domain/equipment/equipment";
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
@@ -68,7 +68,7 @@ const EQUIPMENT_STAT_LABELS: Record<EquipmentStat, string> = {
 };
 
 type SaveStatus = "loading" | "saved" | "saving" | "unavailable" | "error";
-type Screen = "combat" | "inventory" | "loot" | "skills" | "world" | "settings";
+type Screen = "combat" | "inventory" | "loot" | "skills" | "world" | "workshop" | "settings";
 const OFFLINE_BATCH_MS = 60 * 60 * 1000;
 
 export default function App() {
@@ -93,6 +93,7 @@ export default function App() {
   const [inventory, setInventory] = useState<EquipmentState>(() => createStarterEquipmentState());
   const [loot, setLoot] = useState<LootState>(() => createLootState());
   const [selectedRecycleIds, setSelectedRecycleIds] = useState<string[]>([]);
+  const [workshopMessage, setWorkshopMessage] = useState("");
   const [skillCombat, setSkillCombat] = useState<SkillCombatState>(() => createSkillCombatState(initialEnemy.attacksPerSecond));
   const [offlineRemainingMs, setOfflineRemainingMs] = useState(0);
   const [offlineReport, setOfflineReport] = useState<OfflineProgressReport | null>(null);
@@ -234,6 +235,22 @@ export default function App() {
 
   function onUnequip(slot: EquipmentSlot) {
     updateEquipment(unequipItem(latestInventory.current, slot));
+  }
+
+  function onUpgradeItem(instanceId: string) {
+    const result = upgradeOwnedItem(latestInventory.current, instanceId, equipmentCatalog);
+    if (compareBigValues(latestLoot.current.credits, result.cost) < 0) {
+      setWorkshopMessage("Crédits insuffisants pour ce renforcement.");
+      return;
+    }
+    const nextLoot = {
+      ...latestLoot.current,
+      credits: subtractBigValues(latestLoot.current.credits, result.cost)
+    };
+    latestLoot.current = nextLoot;
+    setLoot(nextLoot);
+    updateEquipment(result.state);
+    setWorkshopMessage("Renforcement terminé : niveau " + result.nextLevel + ". Aucun risque ni perte d'affixes.");
   }
 
   function onRecycleItems(instanceIds: readonly string[]) {
@@ -974,6 +991,37 @@ export default function App() {
             })}
           </div>
         </section>
+      ) : screen === "workshop" ? (
+        <section className="inventory-card workshop-screen">
+          <div className="section-heading"><div><span className="eyebrow">ATELIER · RENFORCEMENT</span><h2>Arsenal amélioré</h2></div><span className="inventory-count">{inventory.items.length} OBJETS</span></div>
+          <div className="workshop-balance"><span className="eyebrow">CRÉDITS DISPONIBLES</span><strong>{formatBigValue(loot.credits)}</strong></div>
+          <p className="skill-config-intro">Chaque niveau ajoute 5 % de la valeur de base aux statistiques continues de l'objet. Les coûts augmentent quadratiquement selon la rareté. Le renforcement est garanti : aucun échec, aucune destruction et aucun affixe perdu. Les bonus de nombre d'invocations restent entiers.</p>
+          <div className="workshop-item-list">
+            {inventory.items.map(item => {
+              const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
+              if (!definition) return null;
+              const level = item.upgradeLevel ?? 0;
+              const maxed = level >= Number.MAX_SAFE_INTEGER - 1;
+              const cost = maxed ? null : getEquipmentUpgradeCost(definition.rarity, level);
+              const affordable = cost !== null && compareBigValues(loot.credits, cost) >= 0;
+              const equipped = Object.values(inventory.equippedBySlot).includes(item.instanceId);
+              return <article className="workshop-item" key={item.instanceId}>
+                <div className="workshop-item-copy">
+                  <strong className={definition.rarity}>{definition.name}</strong>
+                  <small>{SLOT_LABELS[definition.slot]} · {RARITY_LABELS[definition.rarity]} · Niveau {level}{equipped ? " · ÉQUIPÉ" : ""}</small>
+                  {item.affixes?.length ? <small>{item.affixes.length} affixe(s) conservé(s)</small> : null}
+                </div>
+                <div className="workshop-item-action">
+                  <small>{maxed ? "Niveau technique maximal" : "Prochain coût : " + formatBigValue(cost!) + " crédits"}</small>
+                  <button className="small-action" disabled={!isLoaded || !affordable} onClick={() => onUpgradeItem(item.instanceId)}>{maxed ? "Maximum" : "Renforcer → " + (level + 1)}</button>
+                  {!maxed && !affordable ? <small className="workshop-insufficient">Crédits insuffisants</small> : null}
+                </div>
+              </article>;
+            })}
+            {inventory.items.length === 0 ? <p className="empty-loot">Aucun équipement à renforcer. Récupérez du butin en combat.</p> : null}
+          </div>
+          <p className="save-transfer-message" role="status" aria-live="polite">{workshopMessage || "Sélectionnez un objet pour afficher son coût et renforcer ses statistiques."}</p>
+        </section>
       ) : (
         <section className="inventory-card settings-screen">
           <div className="section-heading"><div><span className="eyebrow">DONNÉES LOCALES</span><h2>Sauvegarde</h2></div><span className="inventory-count">VERSION 10</span></div>
@@ -993,7 +1041,8 @@ export default function App() {
           ["inventory", "♙", "Héros"],
           ["skills", "✦", "Talents"],
           ["loot", "◈", "Butin"],
-          ["world", "◎", "Monde"]
+          ["world", "◎", "Monde"],
+          ["workshop", "⚒", "Atelier"]
         ] as const).map(([target, icon, label]) => (
           <button key={target} className={screen === target ? "selected" : ""} aria-current={screen === target ? "page" : undefined} onClick={() => setScreen(target)}>
             <b aria-hidden="true">{icon}</b>{label}
