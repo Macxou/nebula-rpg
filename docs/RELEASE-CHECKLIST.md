@@ -2,52 +2,51 @@
 
 ## Contrôles automatisés
 
-- [ ] CI GitHub Actions : tests et build réussis sur le commit candidat.
-- [ ] Audit npm : aucune vulnérabilité connue dans l'arbre de dépendances.
-- [ ] PR fusionnées dans `develop`, sans branches de travail non fusionnées supprimées.
-- [ ] Build Vite produit `dist/index.html`, les bundles, le manifeste PWA, les icônes et `dist/sw.js`.
+- [ ] CI GitHub Actions réussie sur la PR et sur le commit fusionné dans `develop`.
+- [ ] Tests : `npm test`.
+- [ ] Build TypeScript/Vite et vérification de l'artefact : `npm run build`.
+- [ ] Validation Wrangler : `npx wrangler deploy --dry-run`.
+- [ ] Audit npm examiné ; toute vulnérabilité doit être évaluée et documentée.
+- [ ] PR fusionnées dans `develop` et branches de travail supprimées lorsqu'elles sont éligibles.
 
-## Cloudflare Workers Builds
+## Cloudflare Workers
 
 Le dépôt utilise Workers Assets via `wrangler.jsonc` :
 - nom du Worker : `nebula-rpg`
 - répertoire statique : `./dist`
 - navigation SPA : `single-page-application`
 
-Les paramètres Git/CI de Workers Builds sont stockés dans Cloudflare, pas dans `wrangler.jsonc`. Dans le tableau de bord Cloudflare, vérifier pour le Worker `nebula-rpg` :
+**Branche de production : `develop`.** La configuration Git/CI de Workers Builds est gérée dans Cloudflare et doit rester alignée sur cette branche.
 
 | Paramètre | Valeur attendue |
 |---|---|
 | Dépôt | `Macxou/nebula-rpg` |
-| Branche de production | `main` |
+| Branche de production | `develop` |
 | Répertoire racine | `/` |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
-| Preview command | `npx wrangler preview` |
 | Version Node | `22` |
 
-Ne pas configurer un second build dans Wrangler si le Build command du tableau de bord exécute déjà `npm run build`. Workers Builds distingue la commande de build CI de la configuration de déploiement Wrangler.
+Ne pas configurer un second build dans Wrangler si la commande de build Cloudflare exécute déjà `npm run build`. Distinguer la commande de build CI de la configuration de déploiement Wrangler.
 
-## Validation réelle sur iPhone
+## Smoke tests après déploiement
 
-À effectuer après un déploiement de production réussi :
+1. Vérifier dans Cloudflare que le déploiement de `develop` est terminé avec succès.
+2. Ouvrir l'URL de production et vérifier que l'application se charge.
+3. Vérifier le chargement du service worker et du manifeste PWA.
+4. Vérifier les écrans Combat, Héros/Équipement, Compétences, Butin et Monde.
+5. Créer ou modifier une sauvegarde, recharger l'application et vérifier sa persistance.
+6. Exporter une sauvegarde JSON puis tester son import sur un contexte de test.
+7. Vérifier le lancement hors ligne après une première ouverture en ligne.
+8. Sur une installation contenant une ancienne sauvegarde, vérifier la migration sans supprimer les données existantes.
 
-1. Ouvrir l'URL de production dans Safari et ajouter NÉBULA à l'écran d'accueil.
-2. Relancer l'application depuis l'icône et vérifier le mode standalone.
-3. Vérifier le chargement du combat, des écrans Héros, Compétences, Butin, Monde et Sauvegarde.
-4. Vérifier qu'une sauvegarde locale est créée, puis exporter un fichier JSON.
-5. Tester l'import du fichier exporté et confirmer que la progression est restaurée.
-6. Fermer complètement l'application, activer le mode avion et vérifier le lancement hors ligne.
-7. Réactiver le réseau et vérifier que la mise à jour du service worker n'efface pas la progression.
-8. Sur une installation contenant une ancienne sauvegarde, vérifier la migration avant toute suppression des données Safari.
+## Critères de livraison
 
-## Critères de publication
+Une évolution est livrée lorsque :
+- les contrôles CI sont réussis ;
+- la PR est fusionnée dans `develop` ;
+- le déploiement Cloudflare de `develop` est réussi ;
+- les smoke tests pertinents sont réussis ;
+- aucune régression de sauvegarde n'est constatée.
 
-La fusion vers `main) est autorisée seulement lorsque :
-- les contrôles GitHub sont réussis ;
-- Workers Builds a produit un déploiement de production réussi ;
-- le smoke test HTTP de l'application et du service worker est réussi ;
-- les contrôles iPhone ci-dessus ont été effectués ;
-- aucune sauvegarde utilisateur n'est perdue pendant les migrations.
-
-Les valeurs d'équilibrage restent ajustables après la première publication. Les valeurs provisoires doivent être identifiées comme telles dans les données de contenu.
+Les contrôles iPhone/Safari complets restent nécessaires pour une publication majeure. Les valeurs d'équilibrage restent ajustables après livraison ; les valeurs provisoires doivent être identifiées comme telles dans les données de contenu.
