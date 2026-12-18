@@ -20,7 +20,7 @@ import { grantCombatExperienceRewards } from "./domain/progression/combatRewards
 import { createLootState, rollLoot, type LootState } from "./domain/loot/loot";
 
 import {
-  equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
+  dismantleItem, equipItem, getEquipmentBonuses, getEquipmentSummonModifiers, unequipItem,
   type EquipmentSlot, type EquipmentState, type EquipmentStat
 } from "./domain/equipment/equipment";
 import { affixCatalog, createStarterEquipmentState, equipmentCatalog, lootTableCatalog } from "./content/items/catalog";
@@ -425,6 +425,19 @@ export default function App() {
   function onEquip(instanceId: string) {
     updateEquipment(equipItem(inventory, instanceId, activeClassIds, equipmentCatalog));
   }
+  function onDismantle(instanceId: string) {
+    const item = inventory.items.find(entry => entry.instanceId === instanceId);
+    if (!item || Object.values(inventory.equippedBySlot).includes(instanceId)) return;
+    const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
+    if (!definition) return;
+    const reward = dismantleItem(inventory, instanceId, equipmentCatalog);
+    const nextLoot = { ...latestLoot.current, credits: addBigValues(latestLoot.current.credits, reward.creditsAwarded) };
+    latestLoot.current = nextLoot;
+    setLoot(nextLoot);
+    updateEquipment(reward.inventory);
+    setSaveTransferMessage(item ? definition.name + " démantelé : +" + formatBigValue(reward.creditsAwarded) + " crédits." : "");
+  }
+
 
   function onUnequip(slot: EquipmentSlot) {
     updateEquipment(unequipItem(inventory, slot));
@@ -982,7 +995,7 @@ export default function App() {
               const compatible = !definition.classRestrictions?.length || definition.classRestrictions.some(classId => activeClassIds.includes(classId));
               return <div className="inventory-item" key={item.instanceId}>
                 <div><strong className={definition.rarity}>{definition.name}</strong><small>{definition.slot.toUpperCase()} · {definition.rarity.toUpperCase()}{item.affixes?.length ? " · " + item.affixes.map(affix => "+" + (affix.exactIntegerValue ?? formatBigValue(affix.value)) + " " + EQUIPMENT_STAT_LABELS[affix.stat]).join(" · ") : ""}</small></div>
-                {equipped ? <span className="equipped-label">{compatible ? "ÉQUIPÉ" : "ÉQUIPÉ · INACTIF"}</span> : <button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button>}
+                {equipped ? <span className="equipped-label">{compatible ? "ÉQUIPÉ" : "ÉQUIPÉ · INACTIF"}</span> : <div className="inventory-item-actions"><button className="small-action" disabled={!compatible} onClick={() => onEquip(item.instanceId)}>{compatible ? "Équiper" : "Classe incompatible"}</button><button className="small-action dismantle-action" onClick={() => onDismantle(item.instanceId)}>Démanteler</button></div>}
               </div>;
             })}
           </div>
