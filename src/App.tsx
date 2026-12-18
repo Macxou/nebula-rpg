@@ -308,6 +308,7 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const saveImportInput = useRef<HTMLInputElement>(null);
   const [saveTransferMessage, setSaveTransferMessage] = useState("");
+  const [dismantleMessage, setDismantleMessage] = useState("");
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
 
@@ -426,17 +427,17 @@ export default function App() {
     updateEquipment(equipItem(inventory, instanceId, activeClassIds, equipmentCatalog));
   }
   function onDismantle(instanceId: string) {
-    const item = inventory.items.find(entry => entry.instanceId === instanceId);
-    if (!item || Object.values(inventory.equippedBySlot).includes(instanceId)) return;
+    const currentInventory = latestInventory.current;
+    const item = currentInventory.items.find(entry => entry.instanceId === instanceId);
+    if (!item || Object.values(currentInventory.equippedBySlot).includes(instanceId)) return;
     const definition = equipmentCatalog.find(entry => entry.id === item.definitionId);
-    if (!definition) return;
-    if (!window.confirm("Démanteler " + definition.name + " contre " + ({ common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200 }[definition.rarity]) + " crédits ? Cette action est irréversible.")) return;
-    const reward = dismantleItem(inventory, instanceId, equipmentCatalog);
+    if (!definition || !window.confirm("Démanteler " + definition.name + " ? Cette action est irréversible.")) return;
+    const reward = dismantleItem(currentInventory, instanceId, equipmentCatalog);
     const nextLoot = { ...latestLoot.current, credits: addBigValues(latestLoot.current.credits, reward.creditsAwarded) };
     latestLoot.current = nextLoot;
     setLoot(nextLoot);
     updateEquipment(reward.inventory);
-    setSaveTransferMessage(item ? definition.name + " démantelé : +" + formatBigValue(reward.creditsAwarded) + " crédits." : "");
+    setDismantleMessage(definition.name + " démantelé : +" + formatBigValue(reward.creditsAwarded) + " crédits.");
   }
 
 
@@ -945,6 +946,7 @@ export default function App() {
       ) : screen === "inventory" ? (
         <section className="inventory-card">
           <div className="section-heading"><div><span className="eyebrow">ÉQUIPEMENT DU HÉROS</span><h2>Arsenal astral</h2></div><span className="inventory-count">{inventory.items.length} OBJETS</span></div>
+          {dismantleMessage && <p className="dismantle-feedback" role="status">{dismantleMessage}</p>}
           <div className="hero-equipment-layout">
             <div className="hero-slot-column">
               {(["weapon", "head", "hands", "ring"] as EquipmentSlot[]).map(renderEquipmentSlot)}
