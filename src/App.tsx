@@ -1021,7 +1021,7 @@ export default function App() {
           <div className="player-row"><span>PV du héros</span><strong>{formatBigValue(combat.playerHp)} / {formatBigValue(combat.playerMaxHp)}</strong></div>
           <div className="meter player"><i style={{ width: playerPercent + "%" }} /></div>
           <div className="combat-stats"><span><small>DÉGÂTS</small><strong>{formatBigValue(combat.playerDamage)}</strong></span><span><small>VITESSE</small><strong>{formatDecimal(combat.attacksPerSecond)} APS</strong></span><span><small>FRAPPES</small><strong>{combat.attackCount}</strong></span></div>
-          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{pluralize((skillCombat.summons ?? []).length, "groupe", "groupes")}</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? group.definitionId} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {formatDecimal(group.statsPerUnit.attacksPerSecond)} APS</strong><small>{group.aggroPriority > 0 ? "GARDE · " : ""}{formatBigValue(group.currentHealth)} / {formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
+          {(skillCombat.summons ?? []).length > 0 && <div className="combat-stats summon-stats"><span><small>INVOCATIONS</small><strong>{pluralize((skillCombat.summons ?? []).length, "groupe", "groupes")}</strong></span>{(skillCombat.summons ?? []).map(group => <span key={group.instanceId}><small>{summonCatalog.find(item => item.id === group.definitionId)?.name ?? "Invocation inconnue"} × {group.count}</small><strong>{formatBigValue(group.aggregateDamagePerAttack)} DÉGÂTS · {formatDecimal(group.statsPerUnit.attacksPerSecond)} APS</strong><small>{group.aggroPriority > 0 ? "GARDE · " : ""}{formatBigValue(group.currentHealth)} / {formatBigValue(group.statsPerUnit.health)} PV · {formatBigValue(group.statsPerUnit.defense)} DÉF / unité</small></span>)}</div>}
           {skillCombat.playerDefeated && <button className="next" onClick={() => startEncounter(worldState)}>Recommencer <span>↗</span></button>}
         </section>
       ) : screen === "inventory" ? (
@@ -1217,7 +1217,7 @@ export default function App() {
           <div className="passive-section">
             <div className="passive-heading">
               <div><span className="eyebrow">ARBRES DE TALENTS DES CLASSES ACTIVES</span><strong>Passifs du build</strong></div>
-              <span>{passivePointsAvailable} POINTS DISPONIBLES</span>
+              <span>{pluralize(passivePointsAvailable, "point disponible", "points disponibles")}</span>
             </div>
             {([
               { id: "offense", label: "Dégâts et maîtrise" },
@@ -1242,7 +1242,7 @@ export default function App() {
                     return <button key={passive.id} className={`passive-card ${selected ? "active" : ""} ${disabled ? "locked" : ""}`}
                       disabled={disabled} onClick={() => onPassiveToggle(passive.id, !selected)}>
                       <span><strong>{passive.name}</strong><small>{passive.description}</small></span>
-                      <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : passive.pointCost + " POINT"}</em>
+                      <em>{selected ? "ACTIF" : !prerequisitesMet ? "PRÉREQUIS" : pluralize(passive.pointCost, "point", "points")}</em>
                     </button>;
                   })}
                 </div>
