@@ -125,6 +125,35 @@ export function removeOwnedItem(state: EquipmentState, instanceId: string): Equi
   return { ...state, items };
 }
 
+export interface DismantleItemReward {
+  inventory: EquipmentState;
+  creditsAwarded: BigValue;
+}
+
+const DISMANTLE_CREDITS_BY_RARITY: Record<ItemRarity, number> = {
+  common: 5,
+  uncommon: 12,
+  rare: 30,
+  epic: 75,
+  legendary: 200
+};
+
+/** Removes one unequipped item and converts it into credits. */
+export function dismantleItem(
+  state: EquipmentState,
+  instanceId: string,
+  catalog: readonly EquipmentDefinition[]
+): DismantleItemReward {
+  const owned = state.items.find(item => item.instanceId === instanceId);
+  if (!owned) throw new Error("Item is not owned: " + instanceId);
+  const definition = catalog.find(item => item.id === owned.definitionId);
+  if (!definition) throw new Error("Unknown item definition: " + owned.definitionId);
+  return {
+    inventory: removeOwnedItem(state, instanceId),
+    creditsAwarded: { mantissa: DISMANTLE_CREDITS_BY_RARITY[definition.rarity], exponent: 0 }
+  };
+}
+
 export function getEquipmentBonuses(
   state: EquipmentState,
   catalog: readonly EquipmentDefinition[],
