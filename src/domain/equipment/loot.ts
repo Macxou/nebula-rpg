@@ -28,7 +28,7 @@ export interface LootGenerationResult {
 const SLOT_NAMES: Record<EquipmentSlot, string> = {
   mainHand: "Arme", offHand: "Main secondaire", head: "Casque", chest: "Plastron",
   gloves: "Gants", legs: "Jambières", boots: "Bottes", amulet: "Amulette",
-  ring: "Anneau", artifact: "Artefact", relic: "Relique"
+  ring1: "Anneau", ring2: "Anneau", artifact: "Artefact", relic: "Relique"
 };
 const RARITY_NAMES: Record<ItemRarity, string> = {
   common: "Commun", uncommon: "Inhabituel", rare: "Rare", epic: "Épique",
