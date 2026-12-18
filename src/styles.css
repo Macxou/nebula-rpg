@@ -180,3 +180,14 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
   .level strong{padding:7px 8px}
   .bottom-nav button{font-size:11px;letter-spacing:-.45px}
 }
+
+.dismantle-heading{margin-top:14px;padding-top:12px;border-top:1px solid #39334f}
+.dismantle-rarity-filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dismantle-rarity-filters>strong{flex-basis:100%;font-size:11px;color:#c9c1e3}
+.dismantle-rarity-filters label{display:flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid #403a59;border-radius:8px;color:#c9c1e3;font-size:11px}
+.dismantle-rarity-filters input{width:13px;height:13px;accent-color:#9b7ce0}
+.dismantle-preview{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #5b4b78;border-radius:10px;background:rgba(38,30,58,.65)}
+.dismantle-preview>div{display:flex;flex-direction:column;gap:5px}
+.dismantle-preview>div strong{font-size:12px;color:#e5dcff}
+.dismantle-preview p{margin:0;color:#a7a2c2;font-size:11px;line-height:1.5}
+.dismantle-preview button{width:100%;padding:10px}
