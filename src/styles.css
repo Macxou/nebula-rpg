@@ -136,3 +136,8 @@ h1{font:700 25px Orbitron,sans-serif;letter-spacing:4px;margin:5px 0 0;backgroun
 .recycle-select small{font-size:8px;line-height:1.45;color:#a7a2c2}
 .recycle-bulk-action{width:100%;margin-top:10px;padding:10px}
 .recycle-bulk-action:disabled{opacity:.4;cursor:not-allowed}
+
+.equipment-item-row{align-items:center;gap:10px}
+.equipment-item-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.equipment-item-copy>small{overflow-wrap:anywhere}
+.equipment-comparison{color:#8ed8ca!important;font-size:8px;line-height:1.45}
