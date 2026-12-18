@@ -34,11 +34,15 @@ Ne pas configurer un second build dans Wrangler si la commande de build Cloudfla
 1. Vérifier dans Cloudflare que le déploiement de `develop` est terminé avec succès.
 2. Ouvrir l'URL de production et vérifier que l'application se charge.
 3. Vérifier le chargement du service worker et du manifeste PWA.
-4. Vérifier les écrans Combat, Héros/Équipement, Compétences, Butin et Monde.
-5. Créer ou modifier une sauvegarde, recharger l'application et vérifier sa persistance.
-6. Exporter une sauvegarde JSON puis tester son import sur un contexte de test.
-7. Vérifier le lancement hors ligne après une première ouverture en ligne.
-8. Sur une installation contenant une ancienne sauvegarde, vérifier la migration sans supprimer les données existantes.
+4. Vérifier les écrans Combat, Héros/Équipement, Compétences, Butin, Monde et Atelier.
+5. Vérifier les 12 emplacements, les 7 raretés et l'équipement des deux anneaux.
+6. Débloquer un palier supérieur, le sélectionner, puis revenir au palier précédent.
+7. Renforcer un objet équipé : vérifier le coût, la déduction des crédits, le recalcul des statistiques et la conservation des affixes.
+8. Recharger l'application et vérifier la persistance du niveau de renforcement et du palier du monde.
+9. Créer ou modifier une sauvegarde, recharger l'application et vérifier sa persistance.
+10. Exporter une sauvegarde JSON puis tester son import sur un contexte de test.
+11. Vérifier le lancement hors ligne après une première ouverture en ligne.
+12. Sur une installation contenant une ancienne sauvegarde, vérifier la migration sans supprimer les données existantes.
 
 ## Critères de livraison
 

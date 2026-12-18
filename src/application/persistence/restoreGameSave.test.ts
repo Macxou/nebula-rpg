@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createCharacterState } from "../../domain/character/character";
+import { createCharacterState, grantSharedExperience } from "../../domain/character/character";
+import { experienceRequiredForLevel } from "../../domain/progression/experience";
 import { createCombatState } from "../../domain/combat/combat";
 import { bigValue } from "../../domain/combat/bigValue";
 import { createEquipmentState } from "../../domain/equipment/equipment";
@@ -107,4 +108,24 @@ describe("restoreGameSave", () => {
     expect(snapshot.character).toBe(initial.character);
     expect(snapshot.offlineElapsedMs).toBe(0);
   });
+  it("restores world difficulty and equipment reinforcement from the current save schema", () => {
+    const current = historicalStates()[9][1];
+    const character = grantSharedExperience(createCharacterState(), experienceRequiredForLevel(11));
+    const inventory = {
+      ...createEquipmentState(),
+      items: [{ instanceId: "reinforced-ring", definitionId: "prismatic-ring", upgradeLevel: 7 }],
+      equippedBySlot: { ring: "reinforced-ring" }
+    };
+    const state = {
+      ...current,
+      character,
+      inventory,
+      world: { ...createWorldState(zoneCatalog), worldTier: 2 }
+    };
+    const snapshot = restoreGameSave({ schemaVersion: 10, savedAt: 1_000, state }, defaults(), 2_000);
+    expect(snapshot.character.level).toBe(11);
+    expect(snapshot.inventory.items[0]?.upgradeLevel).toBe(7);
+    expect(snapshot.world.worldTier).toBe(2);
+  });
+
 });

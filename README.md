@@ -23,7 +23,7 @@ RPG idle science-fantasy conçu en priorité pour mobile, avec combat automatiqu
 - Sauvegarde locale IndexedDB avec migrations de schéma.
 - Export/import JSON des sauvegardes, avec validation et prise en charge des anciens schémas.
 - Progression hors ligne calculée à la reprise.
-- Interface mobile avec écrans Combat, Héros/Équipement, Compétences, Butin et Monde.
+- Interface mobile avec écrans Combat, Héros/Équipement, Compétences, Butin, Monde et Atelier.
 - Scène de combat isométrique rendue avec Phaser.
 - Application web installable (PWA) et cache de l'application pour le lancement hors ligne.
 
