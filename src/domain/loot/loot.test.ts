@@ -164,6 +164,8 @@ describe("loot rewards", () => {
     expect(getRecycleValue("rare")).toEqual(bigValue(30));
     expect(getRecycleValue("epic")).toEqual(bigValue(75));
     expect(getRecycleValue("legendary")).toEqual(bigValue(200));
+    expect(getRecycleValue("mythic")).toEqual(bigValue(500));
+    expect(getRecycleValue("transcendent")).toEqual(bigValue(1250));
   });
 
 
@@ -187,6 +189,14 @@ describe("loot rewards", () => {
     expect(equipped.items).toHaveLength(1);
     expect(loot.state.credits).toEqual(bigValue(0));
     expect(loot.state.recycledItems).toHaveLength(0);
+  });
+
+  it("adds five and six affixes to mythic and transcendent items", () => {
+    expect(rollItemAffixes(123, "mythic", affixCatalog)).toHaveLength(5);
+    expect(rollItemAffixes(123, "transcendent", affixCatalog)).toHaveLength(6);
+    expect(createLootState().dismantleRarities).toEqual([
+      "common", "uncommon", "rare", "epic", "legendary", "mythic", "transcendent"
+    ]);
   });
 
 });
