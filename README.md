@@ -34,25 +34,30 @@ La première ouverture doit être effectuée en ligne afin de télécharger l'ap
 
 ## Développement
 
-Prérequis : Node.js 22 ou supérieur.
+Prérequis : Node.js 22 ou supérieur et npm 10.
 
-- `npm install`
-- `npm run dev`
-- `npm test`
-- `npm run build`
+```bash
+npm ci
+npm run dev
+npm test
+npm run build
+npx wrangler deploy --dry-run
+```
 
 Le moteur métier est en TypeScript et reste indépendant de React et Phaser autant que possible. React gère l'interface, Phaser le rendu de l'arène, IndexedDB la sauvegarde locale. Le déploiement statique est configuré pour Cloudflare Workers Assets via `wrangler.jsonc`.
 
 ## Workflow Git
 
-- `main` : production.
-- `develop` : intégration.
-- `feature/*` et `fix/*` : une évolution cohérente par branche et Pull Request.
+- `develop` : branche d'intégration et branche de production.
+- Toutes les branches de travail sont créées depuis `develop`.
+- Toutes les Pull Requests ciblent `develop`.
+- Les PR sont fusionnées en Squash après validation des tests, du build, du dry-run et de la revue.
+- Cloudflare Workers déploie la production depuis `develop`.
 
-Voir [docs/GIT-FLOW.md](docs/GIT-FLOW.md) et [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) pour les critères de publication.
+Voir [docs/DEVELOPMENT-WORKFLOW.md](docs/DEVELOPMENT-WORKFLOW.md) pour le processus complet, les tests et les critères de livraison. Voir [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) pour la vérification de production.
 
 ## État de livraison
 
 La boucle de jeu, les systèmes de progression, les trois classes, les invocations, l'équipement, le butin, la sauvegarde locale, la progression hors ligne et le rendu de combat sont présents dans `develop`.
 
-La publication de la première version reste conditionnée à une validation finale de bout en bout sur iPhone/Safari, au contrôle du déploiement Cloudflare de `main), à la vérification des migrations de sauvegarde sur une installation existante et à une passe d'équilibrage. Les valeurs de gameplay restent ajustables.
+La publication d'une version doit être précédée d'une validation de bout en bout sur iPhone/Safari, d'une vérification du déploiement Cloudflare de `develop`, du contrôle des migrations de sauvegarde sur une installation existante et d'une passe d'équilibrage. Les valeurs de gameplay restent ajustables.
