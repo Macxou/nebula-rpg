@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="48%" r="52%">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/>
+      <stop offset=".55" stop-color="#ff9b55" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#ff9b55" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="30%" y1="8%" x2="72%" y2="100%">
+      <stop offset="0" stop-color="#fff3bd"/>
+      <stop offset=".35" stop-color="#ffbd72"/>
+      <stop offset=".72" stop-color="#f17b4e"/>
+      <stop offset="1" stop-color="#a84656"/>
+    </linearGradient>
+    <linearGradient id="core" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0" stop-color="#fff9d8"/>
+      <stop offset="1" stop-color="#ffd47d"/>
+    </linearGradient>
+    <filter id="soft-glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <circle cx="64" cy="65" r="56" fill="url(#halo)"/>
+  <ellipse cx="64" cy="111" rx="27" ry="6" fill="#ffad6b" opacity=".18"/>
+  <path d="M64 13c4 17 20 22 24 40 7 28-8 49-24 51-18 2-34-15-31-37 2-15 14-24 17-39 5 9 6 14 8 20 5-12 5-23 6-35Z" fill="#ff9a5c" opacity=".65" filter="url(#soft-glow)"/>
+  <path d="M64 17c3 15 15 20 19 35 6 22-4 42-19 46-16 4-29-10-28-29 1-13 11-22 14-34 4 7 6 12 7 18 5-11 6-23 7-36Z" fill="url(#flame)" stroke="#ffd99b" stroke-opacity=".8" stroke-width="2"/>
+  <path d="M64 46c2 11 12 16 13 29 1 11-5 20-13 21-9 1-16-7-15-17 1-8 7-13 9-21 2 4 4 7 4 11 2-7 2-14 2-23Z" fill="url(#core)" opacity=".92"/>
+  <path d="M48 72c4-5 9-5 13-1M67 71c4-4 9-4 13 1" fill="none" stroke="#7b3943" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="55" cy="78" r="2.8" fill="#452d3a"/>
+  <circle cx="73" cy="78" r="2.8" fill="#452d3a"/>
+  <path d="M59 88q5 4 10 0" fill="none" stroke="#9e4d4d" stroke-width="2" stroke-linecap="round"/>
+  <path d="M34 48l-8-7m68 12 8-7M38 98l-8 5m61-5 8 5" stroke="#ffdb9d" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <circle cx="31" cy="64" r="3" fill="#fff0b8"/>
+  <circle cx="98" cy="83" r="2.5" fill="#fff0b8"/>
+  <circle cx="86" cy="29" r="2" fill="#fff0b8"/>
+</svg>
