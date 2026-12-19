@@ -88,6 +88,7 @@ export default function App() {
       try {
         const encounter = startTurnBasedEncounter(current);
         setBattle(encounter);
+        setSceneReady(false);
         setSelectedTargetId(encounter.enemies[0]?.id ?? "");
         setCombatEvents([]);
         setMessage(`Une rencontre commence : ${encounter.enemies[0]?.name ?? "créature inconnue"}.`);
@@ -148,7 +149,7 @@ export default function App() {
           <button className={activePage === "exploration" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "exploration" ? "page" : undefined} onClick={() => setActivePage("exploration")}>
             <span className="nav-icon">⌂</span><span>Exploration</span>
           </button>
-          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => setActivePage("inventory")}>
+          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => setActivePage("inventory")} disabled={!!battle}>
             <span className="nav-icon">◇</span><span>Inventaire · {game.inventory.length}</span>
           </button>
         </aside>
@@ -230,6 +231,12 @@ export default function App() {
                 </div>
               )}
 
+              {!battle && game.combat.playerDefeated && (
+                <div className="defeat-actions" role="status">
+                  <p>Vous avez été vaincu. Votre progression est conservée.</p>
+                  <button type="button" className="primary-action" onClick={handleRevive}>Se relever</button>
+                </div>
+              )}
               <div className="exploration-message" role="status">{message}</div>
               <div className="exploration-help">
                 <div><strong>PC</strong><span>WASD / flèches pour marcher · clic pour définir une destination · E pour interagir</span></div>
