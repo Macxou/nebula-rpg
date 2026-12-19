@@ -7,6 +7,7 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { createCombatState, reviveCombat } from "../../domain/combat/combat";
+import { createExplorationState, transitionExplorationArea, updateExplorationPosition, type ExplorationAreaId, type ExplorationPosition, type ExplorationState } from "../../domain/world/exploration";
 import { createTurnBasedCombat, resolvePlayerTurn, type TurnBasedCombatState, type CombatUnit, type PlayerCombatAction, type TurnBasedCombatEvent } from "../../domain/combat/turnBasedCombat";
 import { createStarterSummonCombatUnit } from "../../domain/summons/summons";
 import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
@@ -22,6 +23,7 @@ export interface GameState {
   nextItemId: number;
   equipment: EquipmentLoadout;
   materials: SalvageInventory;
+  exploration: ExplorationState;
 }
 
 export function createInitialGameState(seed = 1): GameState {
@@ -35,7 +37,8 @@ export function createInitialGameState(seed = 1): GameState {
     inventory: [],
     nextItemId: 1,
     equipment: {},
-    materials: createEmptySalvageInventory()
+    materials: createEmptySalvageInventory(),
+    exploration: createExplorationState()
   };
 }
 
@@ -216,4 +219,20 @@ export function reviveGame(state: GameState): GameState {
 }
 export function maximumWorldTier(state: GameState): number {
   return getMaximumWorldTier(state.character.level);
+}
+
+/** Changes the active exploration map and places the player at its authored entry point. */
+export function transitionGameExplorationArea(state: GameState, areaId: ExplorationAreaId): GameState {
+  const combatZoneId = areaId === "wild-marches" ? "wild-marches" : "forgotten-sanctuary";
+  const world = selectZone(state.world, combatZoneId, state.character);
+  const next = { ...state, world, exploration: transitionExplorationArea(state.exploration, areaId) };
+  return {
+    ...next,
+    combat: createEquippedCombat(next, state.character, getCurrentEnemy(world), state.combat.playerHp)
+  };
+}
+
+/** Stores the latest world position without changing combat or progression state. */
+export function updateGameExplorationPosition(state: GameState, position: ExplorationPosition): GameState {
+  return { ...state, exploration: updateExplorationPosition(state.exploration, position) };
 }

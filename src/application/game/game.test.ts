@@ -16,10 +16,40 @@ import {
   startTurnBasedEncounter,
   syncTurnBasedCombatState,
   rewardTurnBasedVictory,
-  resolveGameTurn
+  resolveGameTurn,
+  transitionGameExplorationArea,
+  updateGameExplorationPosition
 } from "./game";
 
 describe("application game progression", () => {
+  it("transitions between the village and the wilderness with deterministic entry points", () => {
+    const initial = createInitialGameState(42);
+    const wild = transitionGameExplorationArea(initial, "wild-marches");
+
+    expect(wild.exploration.areaId).toBe("wild-marches");
+    expect(wild.exploration.position).toEqual({ x: 120, y: 610 });
+    expect(wild.world.activeZoneId).toBe("wild-marches");
+    expect(getCurrentEnemy(wild.world).id).toBe("marches-stalker");
+    expect(transitionGameExplorationArea(wild, "brumeterre").exploration)
+      .toEqual(expect.objectContaining({ areaId: "brumeterre", position: { x: 930, y: 665 } }));
+    expect(initial.exploration.areaId).toBe("brumeterre");
+    expect(initial.world.activeZoneId).toBe("forgotten-sanctuary");
+  });
+
+  it("updates and validates the persisted exploration position", () => {
+    const initial = createInitialGameState(42);
+    const moved = updateGameExplorationPosition(initial, { x: 123.7, y: 456.2 });
+
+    expect(moved.exploration.position).toEqual({ x: 124, y: 456 });
+    const movedBack = transitionGameExplorationArea(
+      transitionGameExplorationArea(moved, "wild-marches"),
+      "brumeterre"
+    );
+    expect(movedBack.exploration.position).toEqual({ x: 124, y: 456 });
+    expect(() => updateGameExplorationPosition(initial, { x: Number.NaN, y: 0 })).toThrow("finite");
+  });
+
+
   it("starts a turn-based encounter with the current enemy and starter invocation", () => {
     const initial = createInitialGameState(42);
     const encounter = startTurnBasedEncounter(initial);

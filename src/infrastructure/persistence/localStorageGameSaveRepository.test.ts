@@ -32,7 +32,7 @@ describe("LocalStorageGameSaveRepository", () => {
 
     expect(repository.load()).toEqual({
       kind: "loaded",
-      save: { version: 3, savedAt: 1_800_000_000_000, game }
+      save: { version: 4, savedAt: 1_800_000_000_000, game }
     });
   });
 
@@ -64,7 +64,7 @@ describe("LocalStorageGameSaveRepository", () => {
     const item = { id: "item-1", name: "Arme rare", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: { mantissa: 12, exponent: 0 }, healthBonus: { mantissa: 8, exponent: 0 } };
     const equipped = { ...game, inventory: [item], nextItemId: 2, equipment: { mainHand: item.id }, materials: { scrap: 3, arcaneDust: 1, primalCore: 0 } };
     repository.save(equipped, 200);
-    expect(repository.load()).toEqual({ kind: "loaded", save: { version: 3, savedAt: 200, game: equipped } });
+    expect(repository.load()).toEqual({ kind: "loaded", save: { version: 4, savedAt: 200, game: equipped } });
   });
 
   it("reports an empty storage without creating a save", () => {
@@ -83,7 +83,7 @@ describe("LocalStorageGameSaveRepository", () => {
     const loaded = new LocalStorageGameSaveRepository(storage).load();
     expect(loaded.kind).toBe("loaded");
     if (loaded.kind === "loaded") {
-      expect(loaded.save.version).toBe(3);
+      expect(loaded.save.version).toBe(4);
       expect(loaded.save.game.inventory).toEqual([]);
       expect(loaded.save.game.nextItemId).toBe(1);
       expect(loaded.save.game.equipment).toEqual({});
@@ -98,8 +98,42 @@ describe("LocalStorageGameSaveRepository", () => {
     storage.seed(GAME_SAVE_STORAGE_KEY,JSON.stringify({version:2,savedAt:456,game:legacyGame}));
     const loaded=new LocalStorageGameSaveRepository(storage).load();
     expect(loaded.kind).toBe("loaded");
-    if(loaded.kind==="loaded"){expect(loaded.save.version).toBe(3);expect(loaded.save.game.equipment).toEqual({});expect(loaded.save.game.materials.scrap).toBe(0);}
+    if(loaded.kind==="loaded"){expect(loaded.save.version).toBe(4);expect(loaded.save.game.equipment).toEqual({});expect(loaded.save.game.materials.scrap).toBe(0);}
   });
+  it("migrates version 3 saves by adding the initial exploration state", () => {
+    const storage = new MemoryStorage();
+    const legacyGame = createInitialGameState(42) as unknown as Record<string, unknown>;
+    delete legacyGame.exploration;
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 3, savedAt: 789, game: legacyGame }));
+    const loaded = new LocalStorageGameSaveRepository(storage).load();
+
+    expect(loaded.kind).toBe("loaded");
+    if (loaded.kind === "loaded") {
+      expect(loaded.save.version).toBe(4);
+      expect(loaded.save.game.world.unlockedZoneIds).toContain("wild-marches");
+      expect(loaded.save.game.exploration).toEqual({
+        areaId: "brumeterre",
+        position: { x: 930, y: 665 },
+        positions: { brumeterre: { x: 930, y: 665 }, "wild-marches": { x: 120, y: 610 } }
+      });
+    }
+  });
+
+  it("rejects exploration positions outside the authored map bounds", () => {
+    const storage = new MemoryStorage();
+    const game = createInitialGameState(42);
+    const invalidGames = [
+      { ...game, exploration: { ...game.exploration, position: { x: -1, y: 100 } } },
+      { ...game, exploration: { ...game.exploration, position: { x: 100, y: 1_217 } } },
+      { ...game, exploration: { ...game.exploration, positions: { ...game.exploration.positions, "wild-marches": { x: 1_825, y: 100 } } } }
+    ];
+
+    for (const invalidGame of invalidGames) {
+      storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 4, savedAt: 100, game: invalidGame }));
+      expect(new LocalStorageGameSaveRepository(storage).load().kind).toBe("invalid");
+    }
+  });
+
   it("rejects malformed JSON and unsupported versions without overwriting them", () => {
     const storage = new MemoryStorage();
     storage.seed(GAME_SAVE_STORAGE_KEY, "{broken");

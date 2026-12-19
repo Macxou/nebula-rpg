@@ -90,10 +90,17 @@ export function useGameSession() {
     return next;
   }, []);
 
+  const updateGameTransient = useCallback((updater: GameStateUpdater) => {
+    const next = updater(gameRef.current);
+    gameRef.current = next;
+    setGame(next);
+    return next;
+  }, []);
+
   const revive = useCallback(() => updateGame(reviveGame), [updateGame]);
   const equip = useCallback((id: string) => updateGame((current) => equipGameItem(current, id)), [updateGame]);
   const unequip = useCallback((slot: Parameters<typeof unequipGameItem>[1]) => updateGame((current) => unequipGameItem(current, slot)), [updateGame]);
   const dismantle = useCallback((id: string) => updateGame((current) => dismantleGameItem(current, id)), [updateGame]);
 
-  return { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready };
+  return { game, updateGame, updateGameTransient, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready };
 }

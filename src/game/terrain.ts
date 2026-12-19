@@ -53,3 +53,27 @@ export function createBrumeterreTerrain(): number[][] {
 
   return tiles;
 }
+
+
+/** Deterministic outdoor terrain for the first explorable wilderness area. */
+export function createWildMarchesTerrain(): number[][] {
+  const tiles = createBrumeterreTerrain().map(row => row.map(tile =>
+    tile === TERRAIN_TILE.cobblestone ? TERRAIN_TILE.dirt : tile === TERRAIN_TILE.grassLight ? TERRAIN_TILE.darkGrass : tile
+  ));
+  const paint = (x: number, y: number) => {
+    if (y >= 0 && y < MAP_ROWS && x >= 0 && x < MAP_COLUMNS) {
+      tiles[y][x] = (x + y) % 5 === 0 ? TERRAIN_TILE.dirtRuts : TERRAIN_TILE.dirt;
+    }
+  };
+  // Main trail runs from the western entrance to the eastern woodland clearing.
+  for (let x = 0; x < MAP_COLUMNS; x += 1) {
+    for (let y = 17; y <= 19; y += 1) paint(x, y);
+  }
+  for (let y = 17; y < MAP_ROWS; y += 1) {
+    for (let x = 9; x <= 11; x += 1) paint(x, y);
+  }
+  for (let y = 17; y <= 30; y += 1) {
+    for (let x = 37; x <= 39; x += 1) paint(x, y);
+  }
+  return tiles;
+}

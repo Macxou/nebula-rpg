@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { findPath, resolveAxisPosition, type Position } from "./movement";
-import { createBrumeterreTerrain, MAP_COLUMNS, MAP_ROWS, TILE_SIZE } from "./terrain";
+import { createBrumeterreTerrain, createWildMarchesTerrain, MAP_COLUMNS, MAP_ROWS, TILE_SIZE } from "./terrain";
+import type { ExplorationAreaId } from "../domain/world/exploration";
 
 type Obstacle = { x: number; y: number; width: number; height: number };
 type PointOfInterest = { id: string; x: number; y: number; title: string; detail: string };
@@ -50,11 +51,25 @@ const PLACES: PointOfInterest[] = [
 ];
 const GUIDE: PointOfInterest = { id: "emissary", x: 930, y: 510, title: "Émissaire", detail: "Bienvenue à Brumeterre. La Porte des Marches est libre ; les premières créatures vous attendent au-delà." };
 const INTERACTABLES = [...PLACES, GUIDE];
+const WILD_PLACES: PointOfInterest[] = [
+  { id: "return-gate", x: 110, y: 610, title: "Retour à Brumeterre", detail: "Le sentier ramène au refuge." },
+  { id: "wild-encounter-west", x: 620, y: 575, title: "Traces dans les hautes herbes", detail: "Une créature rôde près du sentier." },
+  { id: "wild-encounter-east", x: 1240, y: 590, title: "Clairière des Marches", detail: "Une présence hostile se rapproche." },
+  { id: "wild-encounter-north", x: 1510, y: 300, title: "Vestiges envahis", detail: "Un prédateur défend les ruines." },
+];
+const WILD_OBSTACLES: Obstacle[] = [
+  { x: 260, y: 250, width: 150, height: 110 }, { x: 720, y: 250, width: 180, height: 120 },
+  { x: 1120, y: 250, width: 180, height: 120 }, { x: 420, y: 760, width: 190, height: 130 },
+  { x: 900, y: 760, width: 180, height: 130 }, { x: 1460, y: 760, width: 170, height: 130 },
+  { x: 300, y: 520, width: 70, height: 90 }, { x: 980, y: 500, width: 80, height: 100 },
+];
 
 export class ExplorationScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-  private obstacles: Obstacle[] = [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }];
+  private obstacles: Obstacle[] = [];
+  private interactables: PointOfInterest[] = [];
+  private areaId: ExplorationAreaId = "brumeterre";
   private destination: Phaser.Math.Vector2 | null = null;
   private destinationPath: Phaser.Math.Vector2[] = [];
   private joystickPointerId: number | null = null;
@@ -76,6 +91,7 @@ export class ExplorationScene extends Phaser.Scene {
     });
     this.load.spritesheet("terrain-tiles", "/assets/world/terrain-tiles.svg", { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     this.load.image("brumeterre-props", "/assets/world/brumeterre-map.svg");
+    this.load.image("wild-marches-props", "/assets/world/wild-marches-props.svg");
     this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
     this.load.image("village-emissary", "/assets/world/village-emissary.svg");
   }
@@ -92,6 +108,11 @@ export class ExplorationScene extends Phaser.Scene {
         return;
       }
 
+      this.areaId = (this.registry.get("nebula.areaId") as ExplorationAreaId | undefined) ?? "brumeterre";
+      this.interactables = this.areaId === "brumeterre" ? INTERACTABLES : WILD_PLACES;
+      this.obstacles = this.areaId === "brumeterre"
+        ? [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }]
+        : [...WILD_OBSTACLES];
       this.drawWorld();
       this.createPlaces();
       this.createPlayer();
@@ -113,7 +134,7 @@ export class ExplorationScene extends Phaser.Scene {
       this.cameras.main.startFollow(this.player, true, 0.09, 0.09);
       this.cameras.main.setZoom(1);
 
-      this.statusText = this.add.text(18, 18, "BRUMETERRE  ·  VILLAGE DU REFUGE", {
+      this.statusText = this.add.text(18, 18, this.areaId === "brumeterre" ? "BRUMETERRE  ·  VILLAGE DU REFUGE" : "LES MARCHES SAUVAGES  ·  PREMIÈRE RÉGION", {
         fontFamily: "Georgia, serif", fontSize: "16px", color: "#f0e2bd",
         backgroundColor: "#14241ddd", padding: { x: 12, y: 9 },
       }).setScrollFactor(0).setDepth(100);
@@ -205,7 +226,9 @@ export class ExplorationScene extends Phaser.Scene {
     } else {
       this.interactButton.setVisible(false);
       if (!this.destination && movement.lengthSq() === 0) {
-        this.promptText.setText("Explorez le village. Approchez-vous d'un lieu pour interagir.");
+        this.promptText.setText(this.areaId === "brumeterre"
+          ? "Explorez le village. Approchez-vous d'un lieu pour interagir."
+          : "Explorez les Marches sauvages. Approchez-vous d'un repère pour interagir.");
       }
     }
 
@@ -238,16 +261,31 @@ export class ExplorationScene extends Phaser.Scene {
     const ground = tilemap.createBlankLayer("ground", tileset, 0, 0);
     if (!ground) throw new Error("Unable to create the Brumeterre ground layer.");
 
-    const terrain = createBrumeterreTerrain();
+    const terrain = this.areaId === "brumeterre" ? createBrumeterreTerrain() : createWildMarchesTerrain();
     terrain.forEach((row, y) => {
       row.forEach((tileIndex, x) => ground.putTileAt(tileIndex, x, y));
     });
 
     ground.setDepth(-20);
-    this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
+    this.add.image(
+      0,
+      0,
+      this.areaId === "brumeterre" ? "brumeterre-props" : "wild-marches-props"
+    ).setOrigin(0).setDepth(-10);
   }
 
   private createPlaces() {
+    if (this.areaId === "wild-marches") {
+      WILD_PLACES.forEach((place, index) => {
+        this.add.circle(place.x, place.y, 19, index === 0 ? 0xd8bd79 : 0xa9c77d, 0.9)
+          .setStrokeStyle(3, 0x203b2c).setDepth(place.y + 2);
+        this.add.text(place.x, place.y + 30, place.title, {
+          fontFamily: "Arial, sans-serif", fontSize: "13px", color: "#f5e8c5",
+          stroke: "#263b2c", strokeThickness: 5,
+        }).setOrigin(0.5).setDepth(place.y + 35);
+      });
+      return;
+    }
     PLACES.forEach((place) => {
       this.add.text(place.x, place.y + 42, place.title, {
         fontFamily: "Arial, sans-serif", fontSize: "13px", color: "#f5e8c5",
@@ -366,11 +404,11 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private findNearbyPlace() {
-    return INTERACTABLES.find((place) => Phaser.Math.Distance.Between(this.player.x, this.player.y, place.x, place.y) < 78) ?? null;
+    return this.interactables.find((place) => Phaser.Math.Distance.Between(this.player.x, this.player.y, place.x, place.y) < 78) ?? null;
   }
 
   private findPlaceAt(x: number, y: number) {
-    return INTERACTABLES.find((place) => Phaser.Math.Distance.Between(x, y, place.x, place.y) < 62) ?? null;
+    return this.interactables.find((place) => Phaser.Math.Distance.Between(x, y, place.x, place.y) < 62) ?? null;
   }
 
   private interact(place: PointOfInterest) {

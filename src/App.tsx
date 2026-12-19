@@ -7,7 +7,9 @@ import {
   resolveGameTurn,
   startTurnBasedEncounter,
   type GameCombatAction,
-  type GameState
+  type GameState,
+  transitionGameExplorationArea,
+  updateGameExplorationPosition
 } from "./application/game/game";
 import type {
   TurnBasedCombatEvent,
@@ -53,15 +55,14 @@ function eventTimeLabel(round: number): string {
 }
 
 export default function App() {
-  const { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
+  const { game, updateGame, updateGameTransient, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
   const [activePage, setActivePage] = useState<Page>("exploration");
   const [sceneReady, setSceneReady] = useState(false);
-  const [explorationPosition, setExplorationPosition] = useState<WorldPosition>({ x: 930, y: 665 });
   const [sceneError, setSceneError] = useState(false);
   const [battle, setBattle] = useState<TurnBasedCombatState | null>(null);
   const [selectedTargetId, setSelectedTargetId] = useState("");
   const [combatEvents, setCombatEvents] = useState<TurnBasedCombatEvent[]>([]);
-  const [message, setMessage] = useState("Explorez Brumeterre et approchez-vous de la Porte des Marches pour affronter une créature.");
+  const [message, setMessage] = useState("Explorez Brumeterre, puis franchissez la Porte des Marches pour découvrir la région sauvage.");
   const gameRef = useRef<GameState>(game);
 
   useEffect(() => {
@@ -74,8 +75,8 @@ export default function App() {
   }, []);
 
   const handlePositionChange = useCallback((position: WorldPosition) => {
-    setExplorationPosition(position);
-  }, []);
+    updateGameTransient((current) => updateGameExplorationPosition(current, position));
+  }, [updateGameTransient]);
 
   const handleSceneError = useCallback(() => {
     setSceneError(true);
@@ -83,8 +84,20 @@ export default function App() {
   }, []);
 
   const handleInteraction = useCallback((interaction: ExplorationInteraction) => {
+    const current = gameRef.current;
     if (interaction.id === "marches-gate") {
-      const current = gameRef.current;
+      updateGame((state) => transitionGameExplorationArea(state, "wild-marches"));
+      setSceneReady(false);
+      setMessage("Vous quittez Brumeterre et entrez dans les Marches sauvages.");
+      return;
+    }
+    if (interaction.id === "return-gate") {
+      updateGame((state) => transitionGameExplorationArea(state, "brumeterre"));
+      setSceneReady(false);
+      setMessage("Vous retrouvez le refuge de Brumeterre.");
+      return;
+    }
+    if (interaction.id.startsWith("wild-encounter-")) {
       if (current.combat.playerDefeated) {
         setMessage("Vous devez vous relever avant de reprendre l'exploration.");
         return;
@@ -102,7 +115,7 @@ export default function App() {
       return;
     }
     setMessage(`${interaction.title} — ${interaction.detail}`);
-  }, []);
+  }, [updateGame]);
 
   const resolveAction = useCallback((action: GameCombatAction) => {
     if (!battle || battle.status !== "player-turn") return;
@@ -138,7 +151,7 @@ export default function App() {
         <a className="brand" href="/" aria-label="NÉBULA, accueil">
           <span className="brand-mark">N</span><span>NÉBULA</span>
         </a>
-        <div className="topbar-meta"><span className="online-indicator" /><span>AVENTURE · BRUMETERRE</span></div>
+        <div className="topbar-meta"><span className="online-indicator" /><span>AVENTURE · {game.exploration.areaId === "brumeterre" ? "BRUMETERRE" : "MARCHES SAUVAGES"}</span></div>
         <div className="resource-pill" aria-label={`Crédits : ${formatBigValue(game.credits)}`}>
           <span className="resource-gem">◆</span><strong>{formatBigValue(game.credits)}</strong><span>CRÉDITS</span>
         </div>
@@ -161,8 +174,8 @@ export default function App() {
               <div className="exploration-heading">
                 <div>
                   <p className="eyebrow">NÉBULA · PREMIÈRE RÉGION</p>
-                  <h1 id="world-title">Le village de Brumeterre</h1>
-                  <p>Un refuge à la lisière des Marches sauvages.</p>
+                  <h1 id="world-title">{game.exploration.areaId === "brumeterre" ? "Le village de Brumeterre" : "Les Marches sauvages"}</h1>
+                  <p>{game.exploration.areaId === "brumeterre" ? "Un refuge à la lisière des terres sauvages." : "Une région ancienne, envahie par les hautes herbes et les vestiges."}</p>
                 </div>
                 <span className={sceneError ? "scene-status error" : sceneReady ? "scene-status ready" : "scene-status"}>
                   <i />{sceneError ? "ÉCHEC DU CHARGEMENT" : sceneReady ? "MONDE CHARGÉ" : "CHARGEMENT DU MONDE"}
@@ -218,7 +231,7 @@ export default function App() {
                 </section>
               ) : (
                 <div className="exploration-frame">
-                  <GameViewport onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} initialPosition={explorationPosition} onPositionChange={handlePositionChange} />
+                  <GameViewport key={game.exploration.areaId} areaId={game.exploration.areaId} onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} initialPosition={game.exploration.position} onPositionChange={handlePositionChange} />
                   {sceneError && (
                     <div className="scene-error" role="alert">
                       <strong>Le monde n'a pas pu être chargé.</strong>

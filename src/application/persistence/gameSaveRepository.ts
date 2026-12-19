@@ -1,7 +1,7 @@
 import type { GameState } from "../game/game";
 
 export interface PersistedGameSave {
-  version: 3;
+  version: 4;
   savedAt: number;
   game: GameState;
 }

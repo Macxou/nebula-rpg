@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 export interface WorldPosition { x: number; y: number }
+export type ExplorationAreaId = "brumeterre" | "wild-marches";
 
 export interface ExplorationInteraction {
   id: string;
@@ -13,10 +14,11 @@ interface GameViewportProps {
   onError?: () => void;
   onInteract?: (interaction: ExplorationInteraction) => void;
   initialPosition?: WorldPosition;
+  areaId?: ExplorationAreaId;
   onPositionChange?: (position: WorldPosition) => void;
 }
 
-export function GameViewport({ onReady, onError, onInteract, initialPosition, onPositionChange }: GameViewportProps) {
+export function GameViewport({ onReady, onError, onInteract, initialPosition, areaId = "brumeterre", onPositionChange }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const initialPositionRef = useRef<WorldPosition>(initialPosition ?? { x: 930, y: 665 });
 
@@ -53,6 +55,7 @@ export function GameViewport({ onReady, onError, onInteract, initialPosition, on
         callbacks: {
           preBoot: (instance) => {
             instance.registry.set("nebula.startPosition", initialPositionRef.current);
+            instance.registry.set("nebula.areaId", areaId);
           },
         },
       });
@@ -77,7 +80,7 @@ export function GameViewport({ onReady, onError, onInteract, initialPosition, on
       disposed = true;
       game?.destroy(true);
     };
-  }, [onReady, onError, onInteract, onPositionChange]);
+  }, [onReady, onError, onInteract, onPositionChange, areaId]);
 
-  return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
+  return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label={areaId === "brumeterre" ? "Village de Brumeterre : exploration libre" : "Marches sauvages : exploration libre"} />;
 }

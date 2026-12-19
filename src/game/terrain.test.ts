@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBrumeterreTerrain, MAP_COLUMNS, MAP_ROWS, TERRAIN_TILE } from "./terrain";
+import { createBrumeterreTerrain, createWildMarchesTerrain, MAP_COLUMNS, MAP_ROWS, TERRAIN_TILE } from "./terrain";
 
 describe("createBrumeterreTerrain", () => {
   it("creates a complete deterministic terrain grid", () => {
@@ -33,6 +33,21 @@ describe("createBrumeterreTerrain", () => {
       for (let x = 25; x <= 31; x += 1) {
         expect(terrain[y][x]).toBe(TERRAIN_TILE.cobblestone);
       }
+    }
+  });
+});
+
+describe("createWildMarchesTerrain", () => {
+  it("creates a complete deterministic wilderness grid with a connected entrance trail", () => {
+    const first = createWildMarchesTerrain();
+    expect(first).toHaveLength(MAP_ROWS);
+    expect(first.every(row => row.length === MAP_COLUMNS)).toBe(true);
+    expect(first).toEqual(createWildMarchesTerrain());
+    for (let x = 0; x < MAP_COLUMNS; x += 1) {
+      expect([TERRAIN_TILE.dirt, TERRAIN_TILE.dirtRuts]).toContain(first[18][x]);
+    }
+    for (let y = 17; y < MAP_ROWS; y += 1) {
+      expect([TERRAIN_TILE.dirt, TERRAIN_TILE.dirtRuts]).toContain(first[y][9]);
     }
   });
 });

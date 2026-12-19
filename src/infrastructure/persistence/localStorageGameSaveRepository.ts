@@ -1,9 +1,10 @@
 import type { GameState } from "../../application/game/game";
 import type { GameSaveLoadResult, GameSaveRepository, PersistedGameSave } from "../../application/persistence/gameSaveRepository";
 import { createEmptySalvageInventory } from "../../domain/equipment/equipment";
+import { createExplorationState, EXPLORATION_AREAS, isExplorationPosition } from "../../domain/world/exploration";
 
 export const GAME_SAVE_STORAGE_KEY = "nebula-rpg.game-save";
-export const GAME_SAVE_VERSION = 3 as const;
+export const GAME_SAVE_VERSION = 4 as const;
 type StoragePort = Pick<Storage, "getItem" | "setItem">;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -27,7 +28,7 @@ function isLootItem(value: unknown): boolean {
     && Number.isSafeInteger(value.itemLevel) && (value.itemLevel as number) >= 1
     && isBigValue(value.attackBonus) && isBigValue(value.healthBonus);
 }
-function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
+function isGameState(value: unknown, version: 1 | 2 | 3 | 4): value is GameState {
   if (!isRecord(value)) return false;
   const character = value.character;
   const world = value.world;
@@ -72,8 +73,19 @@ function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
     if (!inventory.some(item => item.id === id && item.slot === slot)) return false;
   }
   const materials = value.materials;
-  return isRecord(materials)
-    && ["scrap", "arcaneDust", "primalCore"].every(key => Number.isSafeInteger(materials[key]) && (materials[key] as number) >= 0);
+  if (!isRecord(materials)
+    || !["scrap", "arcaneDust", "primalCore"].every(key => Number.isSafeInteger(materials[key]) && (materials[key] as number) >= 0)) return false;
+  if (version === 3) return true;
+  const exploration = value.exploration;
+  if (!isRecord(exploration)
+    || !EXPLORATION_AREAS.includes(exploration.areaId as typeof EXPLORATION_AREAS[number])
+    || !isExplorationPosition(exploration.position)
+    || !isRecord(exploration.positions)) return false;
+  const positions = exploration.positions;
+  return EXPLORATION_AREAS.every(area => {
+    const position = positions[area];
+    return isExplorationPosition(position);
+  });
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {
@@ -89,7 +101,7 @@ export class LocalStorageGameSaveRepository implements GameSaveRepository {
     if (!isRecord(parsed)) {
       return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
-    if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== GAME_SAVE_VERSION) {
+    if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== GAME_SAVE_VERSION) {
       return { kind: "invalid", reason: "Cette version de sauvegarde n'est pas prise en charge." };
     }
     if (!Number.isSafeInteger(parsed.savedAt) || (parsed.savedAt as number) < 0) {
@@ -98,15 +110,33 @@ export class LocalStorageGameSaveRepository implements GameSaveRepository {
 
     if (parsed.version === 1 && isGameState(parsed.game, 1)) {
       const legacyGame = parsed.game as GameState;
-      const migrated: GameState = { ...legacyGame, inventory: [], nextItemId: 1, equipment: {}, materials: createEmptySalvageInventory() };
+      const migrated: GameState = {
+        ...legacyGame,
+        world: { ...legacyGame.world, unlockedZoneIds: [...new Set([...legacyGame.world.unlockedZoneIds, "wild-marches"])] },
+        inventory: [], nextItemId: 1, equipment: {}, materials: createEmptySalvageInventory(),
+        exploration: createExplorationState()
+      };
       return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
     }
     if (parsed.version === 2 && isGameState(parsed.game, 2)) {
       const legacyGame = parsed.game as GameState;
-      const migrated: GameState = { ...legacyGame, equipment: {}, materials: createEmptySalvageInventory() };
+      const migrated: GameState = {
+        ...legacyGame,
+        world: { ...legacyGame.world, unlockedZoneIds: [...new Set([...legacyGame.world.unlockedZoneIds, "wild-marches"])] },
+        equipment: {}, materials: createEmptySalvageInventory(), exploration: createExplorationState()
+      };
       return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
     }
-    if (parsed.version !== GAME_SAVE_VERSION || !isGameState(parsed.game, 3)) {
+    if (parsed.version === 3 && isGameState(parsed.game, 3)) {
+      const legacyGame = parsed.game as GameState;
+      const migrated: GameState = {
+        ...legacyGame,
+        world: { ...legacyGame.world, unlockedZoneIds: [...new Set([...legacyGame.world.unlockedZoneIds, "wild-marches"])] },
+        exploration: createExplorationState()
+      };
+      return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
+    }
+    if (parsed.version !== GAME_SAVE_VERSION || !isGameState(parsed.game, 4)) {
       return { kind: "invalid", reason: "Cette version ou structure de sauvegarde n'est pas prise en charge." };
     }
     return { kind: "loaded", save: parsed as unknown as PersistedGameSave };

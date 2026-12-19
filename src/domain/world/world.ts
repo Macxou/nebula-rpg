@@ -33,6 +33,9 @@ export const enemyCatalog: readonly EnemyDefinition[] = [
   { id: "fractured-sentinel", name: "Sentinelle fracturée", level: 3, rarity: "elite", health: bigValue(700), damage: bigValue(16), attacksPerSecond: 0.55, experienceReward: bigValue(75), creditsReward: bigValue(10) },
   { id: "sanctuary-vanguard", name: "Avant-garde du sanctuaire", level: 3, rarity: "elite", health: bigValue(760), damage: bigValue(15), attacksPerSecond: 0.6, experienceReward: bigValue(80), creditsReward: bigValue(10) },
   { id: "sanctuary-warden", name: "Gardien du sanctuaire", level: 4, rarity: "boss", health: bigValue(1300), damage: bigValue(22), attacksPerSecond: 0.3, experienceReward: bigValue(110), creditsReward: bigValue(20) },
+  { id: "marches-stalker", name: "Rôdeur des Marches", level: 1, rarity: "normal", health: bigValue(280), damage: bigValue(9), attacksPerSecond: 0.55, experienceReward: bigValue(28), creditsReward: bigValue(6) },
+  { id: "marches-spore", name: "Spore des hautes herbes", level: 2, rarity: "normal", health: bigValue(390), damage: bigValue(11), attacksPerSecond: 0.5, experienceReward: bigValue(40), creditsReward: bigValue(7) },
+  { id: "marches-sentinel", name: "Sentinelle des Marches", level: 3, rarity: "elite", health: bigValue(680), damage: bigValue(15), attacksPerSecond: 0.45, experienceReward: bigValue(72), creditsReward: bigValue(11) },
   { id: "thorn-stalker", name: "Traqueur d'épines", level: 5, rarity: "normal", health: bigValue(900), damage: bigValue(15), attacksPerSecond: 0.7, experienceReward: bigValue(110), creditsReward: bigValue(14) },
   { id: "crystal-spore", name: "Spore cristalline", level: 5, rarity: "normal", health: bigValue(1000), damage: bigValue(14), attacksPerSecond: 0.75, experienceReward: bigValue(115), creditsReward: bigValue(14) },
   { id: "crystal-hunter", name: "Chasseur cristallin", level: 6, rarity: "elite", health: bigValue(1250), damage: bigValue(18), attacksPerSecond: 0.75, experienceReward: bigValue(145), creditsReward: bigValue(18) },
@@ -47,13 +50,14 @@ export const enemyCatalog: readonly EnemyDefinition[] = [
 
 export const zoneCatalog: readonly ZoneDefinition[] = [
   { id: "forgotten-sanctuary", name: "Sanctuaire oublié", description: "Les premières traces d'une civilisation astrale.", requiredLevel: 1, enemyIds: ["sanctuary-scout", "astral-wraith", "fractured-sentinel", "sanctuary-vanguard", "sanctuary-warden"] },
+  { id: "wild-marches", name: "Marches sauvages", description: "Une région frontalière où rôdent des créatures inconnues.", requiredLevel: 1, enemyIds: ["marches-stalker", "marches-spore", "marches-sentinel"] },
   { id: "fractured-gardens", name: "Jardins fracturés", description: "Une végétation cristalline a dévoré les anciennes ruines.", requiredLevel: 5, enemyIds: ["thorn-stalker", "crystal-spore", "crystal-hunter", "verdant-reaper", "garden-colossus"] },
   { id: "void-forge", name: "Forge du Néant", description: "Une forge dimensionnelle maintient la faille ouverte.", requiredLevel: 10, enemyIds: ["void-forger", "void-harvester", "rift-guardian", "rift-executioner", "abyssal-engine"] }
 ];
 
 export function createWorldState(seed: number): WorldState {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new RangeError("World seed must be an unsigned 32-bit integer");
-  return { activeZoneId: zoneCatalog[0].id, unlockedZoneIds: [zoneCatalog[0].id], worldTier: 1, encounterIndex: 0, randomState: seed };
+  return { activeZoneId: zoneCatalog[0].id, unlockedZoneIds: [zoneCatalog[0].id, "wild-marches"], worldTier: 1, encounterIndex: 0, randomState: seed };
 }
 
 export function getMaximumWorldTier(characterLevel: number): number {
