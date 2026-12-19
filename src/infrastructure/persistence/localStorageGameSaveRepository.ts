@@ -77,15 +77,17 @@ function isGameState(value: unknown, version: 1 | 2 | 3 | 4): value is GameState
     || !["scrap", "arcaneDust", "primalCore"].every(key => Number.isSafeInteger(materials[key]) && (materials[key] as number) >= 0)) return false;
   if (version === 3) return true;
   const exploration = value.exploration;
-  return isRecord(exploration)
-    && EXPLORATION_AREAS.includes(exploration.areaId as typeof EXPLORATION_AREAS[number])
-    && isRecord(exploration.position)
-    && Number.isFinite(exploration.position.x)
-    && Number.isFinite(exploration.position.y)
-    && isRecord(exploration.positions)
-    && EXPLORATION_AREAS.every(area => isRecord(exploration.positions[area])
-      && Number.isFinite(exploration.positions[area].x)
-      && Number.isFinite(exploration.positions[area].y));
+  if (!isRecord(exploration)
+    || !EXPLORATION_AREAS.includes(exploration.areaId as typeof EXPLORATION_AREAS[number])
+    || !isRecord(exploration.position)
+    || !Number.isFinite(exploration.position.x)
+    || !Number.isFinite(exploration.position.y)
+    || !isRecord(exploration.positions)) return false;
+  const positions = exploration.positions;
+  return EXPLORATION_AREAS.every(area => {
+    const position = positions[area];
+    return isRecord(position) && Number.isFinite(position.x) && Number.isFinite(position.y);
+  });
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {
