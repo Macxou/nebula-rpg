@@ -1,11 +1,17 @@
 import { useEffect, useRef } from "react";
 
+export interface ExplorationInteraction {
+  title: string;
+  detail: string;
+}
+
 interface GameViewportProps {
   onReady?: () => void;
   onError?: () => void;
+  onInteract?: (interaction: ExplorationInteraction) => void;
 }
 
-export function GameViewport({ onReady, onError }: GameViewportProps) {
+export function GameViewport({ onReady, onError, onInteract }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,6 +52,9 @@ export function GameViewport({ onReady, onError }: GameViewportProps) {
       game.events.once("nebula-exploration-error", () => {
         if (!disposed) onError?.();
       });
+      game.events.on("nebula-poi-interact", (interaction: ExplorationInteraction) => {
+        if (!disposed) onInteract?.(interaction);
+      });
     }).catch((error: unknown) => {
       console.error("Unable to initialize the NÉBULA exploration scene.", error);
       if (!disposed) onError?.();
@@ -55,7 +64,7 @@ export function GameViewport({ onReady, onError }: GameViewportProps) {
       disposed = true;
       game?.destroy(true);
     };
-  }, [onReady, onError]);
+  }, [onReady, onError, onInteract]);
 
   return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
 }
