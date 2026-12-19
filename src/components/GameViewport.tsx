@@ -40,8 +40,11 @@ export function GameViewport({ onReady, onError }: GameViewportProps) {
         audio: { noAudio: true },
       });
 
-      game.events.once(Phaser.Core.Events.READY, () => {
+      game.events.once("nebula-exploration-ready", () => {
         if (!disposed) onReady?.();
+      });
+      game.events.once("nebula-exploration-error", () => {
+        if (!disposed) onError?.();
       });
     }).catch((error: unknown) => {
       console.error("Unable to initialize the NÉBULA exploration scene.", error);
