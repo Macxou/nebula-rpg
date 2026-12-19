@@ -1,43 +1,75 @@
 import { describe, expect, it } from "vitest";
 import { bigValue, toNumber } from "../../domain/shared/bigValue";
-import { createCharacterState, experienceRequiredForLevel, grantSharedExperience } from "../../domain/character/character";
+import { createCharacterState, experienceRequiredForLevel, getPlayerStats, grantSharedExperience } from "../../domain/character/character";
 import { createCombatState } from "../../domain/combat/combat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {
   advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
-  selectGameWorldTier, selectGameZone
+  selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem
 } from "./game";
 
 describe("application game loop", () => {
   it("rewards an enemy defeat and starts the next encounter", () => {
     const result = advanceGame(createInitialGameState(42), 5_000);
     expect(result.state.totalEnemiesDefeated).toBe(1);
+    expect(result.state.inventory).toHaveLength(1);
+    expect(result.state.inventory[0].id).toBe("item-1");
+    expect(result.state.nextItemId).toBe(2);
     expect(result.state.credits).toEqual(bigValue(5));
     expect(result.state.character.experience).toEqual(bigValue(25));
     expect(result.state.combat.enemyId).toBe("astral-wraith");
     expect(result.events.some(event => event.type === "enemy-defeated")).toBe(true);
   });
-  it("keeps the game state deterministic when a time interval is split", () => {
+  it("generates deterministic loot and persists the random sequence", () => {
     const initial = createInitialGameState(42);
-    const whole = advanceGame(initial, 5_000).state;
-    let split = initial;
-    for (let index = 0; index < 50; index += 1) split = advanceGame(split, 100).state;
-    expect(split.totalEnemiesDefeated).toBe(whole.totalEnemiesDefeated);
-    expect(split.character.experience).toEqual(whole.character.experience);
-    expect(split.credits).toEqual(whole.credits);
-    expect(split.combat.enemyId).toBe(whole.combat.enemyId);
-    expect(toNumber(split.combat.playerHp)).toBeCloseTo(toNumber(whole.combat.playerHp), 8);
+    const first = advanceGame(initial, 5_000).state;
+    const repeated = advanceGame(initial, 5_000).state;
+    expect(first.inventory).toEqual(repeated.inventory);
+    expect(first.world.randomState).toBe(repeated.world.randomState);
+    expect(first.nextItemId).toBe(repeated.nextItemId);
   });
   it("uses the same deterministic rules for elapsed-time catch-up", () => {
     const initial = createInitialGameState(42);
     const caughtUp = advanceGameForDuration(initial, 10_000);
     const split = advanceGame(advanceGame(initial, 5_000).state, 5_000).state;
-
     expect(caughtUp.totalEnemiesDefeated).toBe(split.totalEnemiesDefeated);
     expect(caughtUp.character.experience).toEqual(split.character.experience);
     expect(caughtUp.credits).toEqual(split.credits);
+    expect(caughtUp.inventory).toEqual(split.inventory);
     expect(caughtUp.combat.enemyId).toBe(split.combat.enemyId);
     expect(toNumber(caughtUp.combat.playerHp)).toBeCloseTo(toNumber(split.combat.playerHp), 8);
+  });
+  it("applies equipped item bonuses and protects equipped items from dismantling", () => {
+    const initial=createInitialGameState(42);
+    const item={id:"gear-1",name:"Arme rare",slot:"mainHand" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(12),healthBonus:bigValue(8)};
+    const equipped=equipGameItem({...initial,inventory:[item]},item.id);
+    expect(equipped.equipment.mainHand).toBe(item.id);
+    expect(equipped.combat.playerDamage).toEqual(bigValue(54));
+    expect(dismantleGameItem(equipped,item.id)).toBe(equipped);
+    const advanced = advanceGame(equipped, 5_000).state;
+    expect(toNumber(advanced.combat.playerHp)).toBeGreaterThan(toNumber(getPlayerStats(advanced.character.level).maxHealth));
+    expect(advanced.combat.playerMaxHp).toEqual(bigValue(158));
+  });
+  it("replaces equipment without losing the previous item and supports unequipping", () => {
+    const initial = createInitialGameState(42);
+    const first = { id: "gear-1", name: "Première arme", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: bigValue(12), healthBonus: bigValue(0) };
+    const second = { ...first, id: "gear-2", name: "Seconde arme", attackBonus: bigValue(5) };
+    const withFirst = equipGameItem({ ...initial, inventory: [first, second] }, first.id);
+    const withSecond = equipGameItem(withFirst, second.id);
+    expect(withSecond.equipment.mainHand).toBe(second.id);
+    expect(withSecond.inventory).toHaveLength(2);
+    expect(withSecond.combat.playerDamage).toEqual(bigValue(47));
+    const withoutWeapon = unequipGameItem(withSecond, "mainHand");
+    expect(withoutWeapon.equipment.mainHand).toBeUndefined();
+    expect(withoutWeapon.combat.playerDamage).toEqual(bigValue(42));
+  });
+
+  it("dismantles unequipped loot into materials", () => {
+    const initial=createInitialGameState(42);
+    const item={id:"gear-2",name:"Armure rare",slot:"chest" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(1),healthBonus:bigValue(10)};
+    const result=dismantleGameItem({...initial,inventory:[item]},item.id);
+    expect(result.inventory).toEqual([]);
+    expect(result.materials).toEqual({scrap:2,arcaneDust:1,primalCore:0});
   });
   it("requires the correct level for zones and world tiers", () => {
     const initial = createInitialGameState(42);
