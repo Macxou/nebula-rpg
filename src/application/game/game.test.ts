@@ -16,10 +16,13 @@ import {
   startTurnBasedEncounter,
   syncTurnBasedCombatState,
   rewardTurnBasedVictory,
-  resolveGameTurn
+  resolveGameTurn,
+  transitionGameExplorationArea,
+  updateGameExplorationPosition
 } from "./game";
 
-describe("application game progression", () => {\n  it("transitions between the village and the wilderness with deterministic entry points", () => {
+describe("application game progression", () => {
+  it("transitions between the village and the wilderness with deterministic entry points", () => {
     const initial = createInitialGameState(42);
     const wild = transitionGameExplorationArea(initial, "wild-marches");
 
