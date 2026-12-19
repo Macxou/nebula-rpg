@@ -78,7 +78,7 @@ export default function App() {
   }, []);
 
   const handleInteraction = useCallback((interaction: ExplorationInteraction) => {
-    if (interaction.title === "Porte des Marches") {
+    if (interaction.id === "marches-gate") {
       const current = gameRef.current;
       if (current.combat.playerDefeated) {
         setMessage("Vous devez vous relever avant de reprendre l'exploration.");
