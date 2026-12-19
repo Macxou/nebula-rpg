@@ -62,6 +62,7 @@ export class ExplorationScene extends Phaser.Scene {
   private joystickGraphics!: Phaser.GameObjects.Graphics;
   private statusText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
+  private interactButton!: Phaser.GameObjects.Text;
   private lastInteractionAt = 0;
   private facingFrame = 1;
   private loadFailed = false;
@@ -121,6 +122,10 @@ export class ExplorationScene extends Phaser.Scene {
         backgroundColor: "#14241dcc", padding: { x: 10, y: 8 }, wordWrap: { width: 360 },
       }).setScrollFactor(0).setDepth(100);
       this.joystickGraphics = this.add.graphics().setScrollFactor(0).setDepth(110);
+      this.interactButton = this.add.text(this.scale.width - 18, this.scale.height - 82, "INTERAGIR", {
+        fontFamily: "Arial, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#10251e",
+        backgroundColor: "#e5c77d", padding: { x: 16, y: 13 },
+      }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(120).setVisible(false);
 
       this.input.on("pointerdown", this.handlePointerDown, this);
       this.input.on("pointermove", this.handlePointerMove, this);
@@ -194,10 +199,14 @@ export class ExplorationScene extends Phaser.Scene {
 
     const nearby = this.findNearbyPlace();
     if (nearby) {
-      this.promptText.setText(`${nearby.title}  ·  Appuyez sur E pour interagir`);
+      this.promptText.setText(`${nearby.title}  ·  Appuyez sur E ou touchez INTERAGIR`);
+      this.interactButton.setPosition(this.scale.width - 18, this.scale.height - 82).setVisible(true);
       if (Phaser.Input.Keyboard.JustDown(this.keys.interact)) this.interact(nearby);
-    } else if (!this.destination && movement.lengthSq() === 0) {
-      this.promptText.setText("Explorez le village. Approchez-vous d'un lieu pour interagir.");
+    } else {
+      this.interactButton.setVisible(false);
+      if (!this.destination && movement.lengthSq() === 0) {
+        this.promptText.setText("Explorez le village. Approchez-vous d'un lieu pour interagir.");
+      }
     }
 
     this.drawJoystick();
@@ -298,6 +307,11 @@ export class ExplorationScene extends Phaser.Scene {
       this.destinationPath = [];
       this.joystickPointerId = pointer.id;
       this.updateJoystick(pointer);
+      return;
+    }
+    if (this.interactButton?.visible && this.interactButton.getBounds().contains(pointer.x, pointer.y)) {
+      const nearby = this.findNearbyPlace();
+      if (nearby) this.interact(nearby);
       return;
     }
     const clickedPlace = this.findPlaceAt(pointer.worldX, pointer.worldY);
