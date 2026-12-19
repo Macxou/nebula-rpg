@@ -289,6 +289,31 @@ export class ExplorationScene extends Phaser.Scene {
         ease: "Sine.easeInOut",
       });
     });
+
+    // Lantern light breathes gently; all tweens are scene-owned and stop on shutdown.
+    const lanterns = [[524, 530], [1269, 530], [934, 700]] as const;
+    lanterns.forEach(([x, y], index) => {
+      const glow = this.add.circle(x, y, 19, 0xf2bd68, 0.11).setDepth(y - 1);
+      const flame = this.add.circle(x, y - 7, 3, 0xffe6a1, 0.82).setDepth(y + 1);
+      this.tweens.add({
+        targets: glow,
+        alpha: { from: 0.07, to: 0.2 },
+        scale: { from: 0.82, to: 1.18 },
+        duration: 1250 + index * 170,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+      this.tweens.add({
+        targets: flame,
+        alpha: { from: 0.62, to: 1 },
+        scale: { from: 0.85, to: 1.15 },
+        duration: 720 + index * 90,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
   }
 
   private createPlaces() {
