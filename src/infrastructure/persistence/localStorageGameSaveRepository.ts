@@ -112,17 +112,30 @@ export class LocalStorageGameSaveRepository implements GameSaveRepository {
 
     if (parsed.version === 1 && isGameState(parsed.game, 1)) {
       const legacyGame = parsed.game as GameState;
-      const migrated: GameState = { ...legacyGame, inventory: [], nextItemId: 1, equipment: {}, materials: createEmptySalvageInventory(), exploration: createExplorationState() };
+      const migrated: GameState = {
+        ...legacyGame,
+        world: { ...legacyGame.world, unlockedZoneIds: [...new Set([...legacyGame.world.unlockedZoneIds, "wild-marches"])] },
+        inventory: [], nextItemId: 1, equipment: {}, materials: createEmptySalvageInventory(),
+        exploration: createExplorationState()
+      };
       return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
     }
     if (parsed.version === 2 && isGameState(parsed.game, 2)) {
       const legacyGame = parsed.game as GameState;
-      const migrated: GameState = { ...legacyGame, equipment: {}, materials: createEmptySalvageInventory(), exploration: createExplorationState() };
+      const migrated: GameState = {
+        ...legacyGame,
+        world: { ...legacyGame.world, unlockedZoneIds: [...new Set([...legacyGame.world.unlockedZoneIds, "wild-marches"])] },
+        equipment: {}, materials: createEmptySalvageInventory(), exploration: createExplorationState()
+      };
       return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
     }
     if (parsed.version === 3 && isGameState(parsed.game, 3)) {
       const legacyGame = parsed.game as GameState;
-      const migrated: GameState = { ...legacyGame, exploration: createExplorationState() };
+      const migrated: GameState = {
+        ...legacyGame,
+        world: { ...legacyGame.world, unlockedZoneIds: [...new Set([...legacyGame.world.unlockedZoneIds, "wild-marches"])] },
+        exploration: createExplorationState()
+      };
       return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
     }
     if (parsed.version !== GAME_SAVE_VERSION || !isGameState(parsed.game, 4)) {
