@@ -18,12 +18,14 @@ export interface CombatUnit {
 export interface TurnBasedCombatState {
   player: CombatUnit;
   summons: readonly CombatUnit[];
-  enemy: CombatUnit;
+  enemies: readonly CombatUnit[];
   round: number;
   status: "player-turn" | "victory" | "defeat";
 }
 
-export type PlayerCombatAction = "attack" | "defend";
+export type PlayerCombatAction =
+  | { type: "attack"; targetId: string }
+  | { type: "defend" };
 
 export interface TurnBasedCombatEvent {
   type: "player-attacked" | "summon-attacked" | "player-defended" | "enemy-attacked" | "victory" | "defeat";
@@ -42,6 +44,10 @@ function isPositive(value: BigValue): boolean {
   return compareBigValues(value, BIG_ZERO) > 0;
 }
 
+function isDefeated(unit: CombatUnit): boolean {
+  return compareBigValues(unit.health, BIG_ZERO) === 0;
+}
+
 function validateUnit(unit: CombatUnit, label: string): void {
   if (!unit.id.trim() || !unit.name.trim()) throw new TypeError(label + " must have an id and a name");
   if (!isPositive(unit.maxHealth) || !isPositive(unit.attackDamage)) {
@@ -55,22 +61,25 @@ function validateUnit(unit: CombatUnit, label: string): void {
 export function createTurnBasedCombat(
   player: CombatUnit,
   summons: readonly CombatUnit[],
-  enemy: CombatUnit
+  enemies: readonly CombatUnit[]
 ): TurnBasedCombatState {
   validateUnit(player, "Player");
-  validateUnit(enemy, "Enemy");
-  if (!isPositive(player.health) || !isPositive(enemy.health)) {
-    throw new RangeError("Player and enemy must be alive when combat starts");
-  }
-  summons.forEach((summon, index) => validateUnit(summon, "Summon " + index));
+  if (!isPositive(player.health)) throw new RangeError("Player must be alive when combat starts");
+  if (enemies.length === 0) throw new RangeError("Combat must start with at least one enemy");
 
-  const ids = [player.id, enemy.id, ...summons.map((summon) => summon.id)];
+  summons.forEach((summon, index) => validateUnit(summon, "Summon " + index));
+  enemies.forEach((enemy, index) => {
+    validateUnit(enemy, "Enemy " + index);
+    if (!isPositive(enemy.health)) throw new RangeError("Enemies must be alive when combat starts");
+  });
+
+  const ids = [player.id, ...summons.map((summon) => summon.id), ...enemies.map((enemy) => enemy.id)];
   if (new Set(ids).size !== ids.length) throw new Error("Combat unit ids must be unique");
 
   return {
     player: { ...player },
     summons: summons.map((summon) => ({ ...summon })),
-    enemy: { ...enemy },
+    enemies: enemies.map((enemy) => ({ ...enemy })),
     round: 1,
     status: "player-turn"
   };
@@ -83,56 +92,106 @@ function applyDamage(target: CombatUnit, damage: BigValue): CombatUnit {
   return { ...target, health: remaining };
 }
 
-function isDefeated(unit: CombatUnit): boolean {
-  return compareBigValues(unit.health, BIG_ZERO) === 0;
+function firstLivingEnemyIndex(enemies: readonly CombatUnit[]): number {
+  return enemies.findIndex((enemy) => !isDefeated(enemy));
 }
 
 /**
- * Resolves one complete turn. The player chooses an action; living summons then
- * attack in stable party order; the enemy retaliates only if it survives.
+ * Resolves one complete turn. The player selects an enemy; living summons
+ * automatically focus the first living enemy in encounter order. All surviving
+ * enemies retaliate in encounter order. Defend halves only the first retaliation.
  */
 export function resolvePlayerTurn(
   state: TurnBasedCombatState,
   action: PlayerCombatAction
 ): TurnBasedCombatResult {
   if (state.status !== "player-turn") throw new Error("Combat is not awaiting a player action");
-  if (action !== "attack" && action !== "defend") throw new Error("Unsupported combat action");
+  if (action.type !== "attack" && action.type !== "defend") throw new Error("Unsupported combat action");
 
   let player = state.player;
-  let enemy = state.enemy;
+  let enemies = state.enemies.map((enemy) => ({ ...enemy }));
   const events: TurnBasedCombatEvent[] = [];
   const round = state.round;
-  const guarded = action === "defend";
+  let guarded = action.type === "defend";
 
-  if (action === "attack") {
-    enemy = applyDamage(enemy, player.attackDamage);
-    events.push({ type: "player-attacked", sourceId: player.id, targetId: enemy.id, damage: player.attackDamage, round });
-  } else {
-    events.push({ type: "player-defended", sourceId: player.id, targetId: player.id, damage: BIG_ZERO, round });
-  }
-
-  const summons: CombatUnit[] = [];
-  for (const summon of state.summons) {
-    if (!isDefeated(summon) && !isDefeated(enemy)) {
-      enemy = applyDamage(enemy, summon.attackDamage);
-      events.push({ type: "summon-attacked", sourceId: summon.id, targetId: enemy.id, damage: summon.attackDamage, round });
+  if (action.type === "attack") {
+    const targetIndex = enemies.findIndex((enemy) => enemy.id === action.targetId);
+    if (targetIndex < 0 || isDefeated(enemies[targetIndex])) {
+      throw new Error("Attack target must be a living enemy in this encounter");
     }
-    summons.push({ ...summon });
+    const target = enemies[targetIndex];
+    enemies[targetIndex] = applyDamage(target, player.attackDamage);
+    events.push({
+      type: "player-attacked",
+      sourceId: player.id,
+      targetId: target.id,
+      damage: player.attackDamage,
+      round
+    });
+  } else {
+    events.push({
+      type: "player-defended",
+      sourceId: player.id,
+      targetId: player.id,
+      damage: BIG_ZERO,
+      round
+    });
   }
 
-  if (isDefeated(enemy)) {
-    events.push({ type: "victory", sourceId: enemy.id, targetId: enemy.id, damage: BIG_ZERO, round });
-    return { state: { ...state, player, summons, enemy, round: round + 1, status: "victory" }, events };
+  const summons = state.summons.map((summon) => ({ ...summon }));
+  for (const summon of summons) {
+    const targetIndex = firstLivingEnemyIndex(enemies);
+    if (targetIndex < 0) break;
+    if (isDefeated(summon)) continue;
+
+    const target = enemies[targetIndex];
+    enemies[targetIndex] = applyDamage(target, summon.attackDamage);
+    events.push({
+      type: "summon-attacked",
+      sourceId: summon.id,
+      targetId: target.id,
+      damage: summon.attackDamage,
+      round
+    });
   }
 
-  const incomingDamage = guarded ? multiplyBigValues(enemy.attackDamage, bigValue("0.5")) : enemy.attackDamage;
-  player = applyDamage(player, incomingDamage);
-  events.push({ type: "enemy-attacked", sourceId: enemy.id, targetId: player.id, damage: incomingDamage, round });
-
-  if (isDefeated(player)) {
-    events.push({ type: "defeat", sourceId: player.id, targetId: player.id, damage: BIG_ZERO, round });
-    return { state: { ...state, player, summons, enemy, round: round + 1, status: "defeat" }, events };
+  if (enemies.every(isDefeated)) {
+    events.push({
+      type: "victory",
+      sourceId: enemies[0].id,
+      targetId: enemies[0].id,
+      damage: BIG_ZERO,
+      round
+    });
+    return { state: { ...state, player, summons, enemies, round: round + 1, status: "victory" }, events };
   }
 
-  return { state: { ...state, player, summons, enemy, round: round + 1 }, events };
+  for (const enemy of enemies) {
+    if (isDefeated(enemy)) continue;
+    const incomingDamage = guarded
+      ? multiplyBigValues(enemy.attackDamage, bigValue("0.5"))
+      : enemy.attackDamage;
+    guarded = false;
+    player = applyDamage(player, incomingDamage);
+    events.push({
+      type: "enemy-attacked",
+      sourceId: enemy.id,
+      targetId: player.id,
+      damage: incomingDamage,
+      round
+    });
+
+    if (isDefeated(player)) {
+      events.push({
+        type: "defeat",
+        sourceId: player.id,
+        targetId: player.id,
+        damage: BIG_ZERO,
+        round
+      });
+      return { state: { ...state, player, summons, enemies, round: round + 1, status: "defeat" }, events };
+    }
+  }
+
+  return { state: { ...state, player, summons, enemies, round: round + 1 }, events };
 }
