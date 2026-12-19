@@ -28,9 +28,12 @@ describe("application game progression", () => {
 
     expect(wild.exploration.areaId).toBe("wild-marches");
     expect(wild.exploration.position).toEqual({ x: 120, y: 610 });
+    expect(wild.world.activeZoneId).toBe("wild-marches");
+    expect(getCurrentEnemy(wild.world).id).toBe("marches-stalker");
     expect(transitionGameExplorationArea(wild, "brumeterre").exploration)
       .toEqual(expect.objectContaining({ areaId: "brumeterre", position: { x: 930, y: 665 } }));
     expect(initial.exploration.areaId).toBe("brumeterre");
+    expect(initial.world.activeZoneId).toBe("forgotten-sanctuary");
   });
 
   it("updates and validates the persisted exploration position", () => {
