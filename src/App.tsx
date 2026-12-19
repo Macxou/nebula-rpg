@@ -54,7 +54,7 @@ function eventTimeLabel(round: number): string {
 }
 
 export default function App() {
-  const { game, updateGame, revive, equip, unequip, dismantle, saveStatus, ready } = useGameSession();
+  const { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
   const [activePage, setActivePage] = useState<Page>("exploration");
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneError, setSceneError] = useState(false);
@@ -144,6 +144,7 @@ export default function App() {
         </div>
       </header>
 
+      {saveMessage && <div className="save-warning" role="alert">{saveMessage} La sauvegarde existante n'est pas écrasée automatiquement.</div>}
       <div className="alpha-layout">
         <aside className="alpha-nav" aria-label="Navigation principale">
           <button className={activePage === "exploration" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "exploration" ? "page" : undefined} onClick={() => setActivePage("exploration")}>
