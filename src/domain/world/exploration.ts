@@ -9,6 +9,7 @@ export interface ExplorationPosition {
 export interface ExplorationState {
   areaId: ExplorationAreaId;
   position: ExplorationPosition;
+  positions: Record<ExplorationAreaId, ExplorationPosition>;
 }
 
 export const AREA_SPAWNS: Record<ExplorationAreaId, ExplorationPosition> = {
@@ -17,7 +18,14 @@ export const AREA_SPAWNS: Record<ExplorationAreaId, ExplorationPosition> = {
 };
 
 export function createExplorationState(): ExplorationState {
-  return { areaId: "brumeterre", position: { ...AREA_SPAWNS.brumeterre } };
+  return {
+    areaId: "brumeterre",
+    position: { ...AREA_SPAWNS.brumeterre },
+    positions: {
+      brumeterre: { ...AREA_SPAWNS.brumeterre },
+      "wild-marches": { ...AREA_SPAWNS["wild-marches"] }
+    }
+  };
 }
 
 export function transitionExplorationArea(
@@ -25,7 +33,8 @@ export function transitionExplorationArea(
   target: ExplorationAreaId
 ): ExplorationState {
   if (target === current.areaId) return current;
-  return { areaId: target, position: { ...AREA_SPAWNS[target] } };
+  const position = current.positions[target] ?? AREA_SPAWNS[target];
+  return { ...current, areaId: target, position: { ...position } };
 }
 
 export function updateExplorationPosition(
@@ -37,6 +46,10 @@ export function updateExplorationPosition(
   }
   return {
     ...current,
-    position: { x: Math.round(position.x), y: Math.round(position.y) }
+    position: { x: Math.round(position.x), y: Math.round(position.y) },
+    positions: {
+      ...current.positions,
+      [current.areaId]: { x: Math.round(position.x), y: Math.round(position.y) }
+    }
   };
 }
