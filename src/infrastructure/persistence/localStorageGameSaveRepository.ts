@@ -28,7 +28,7 @@ function isLootItem(value: unknown): boolean {
     && Number.isSafeInteger(value.itemLevel) && (value.itemLevel as number) >= 1
     && isBigValue(value.attackBonus) && isBigValue(value.healthBonus);
 }
-function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
+function isGameState(value: unknown, version: 1 | 2 | 3 | 4): value is GameState {
   if (!isRecord(value)) return false;
   const character = value.character;
   const world = value.world;
