@@ -13,7 +13,7 @@ import type {
   TurnBasedCombatEvent,
   TurnBasedCombatState
 } from "./domain/combat/turnBasedCombat";
-import { getCurrentEnemy, getZone } from "./domain/world/world";
+import { enemyCatalog, getCurrentEnemy, getZone } from "./domain/world/world";
 
 type Page = "exploration" | "inventory";
 
@@ -37,11 +37,12 @@ function equipmentSlotLabel(slot: EquipmentSlot): string {
 
 function describeCombatEvent(event: TurnBasedCombatEvent): string {
   const damage = formatBigValue(event.damage);
+  const enemyName = (id: string) => enemyCatalog.find((candidate) => candidate.id === id)?.name ?? id;
   switch (event.type) {
-    case "player-attacked": return `Vous infligez ${damage} dégâts à ${event.targetId}.`;
-    case "summon-attacked": return `Flammèche inflige ${damage} dégâts à ${event.targetId}.`;
+    case "player-attacked": return `Vous infligez ${damage} dégâts à ${enemyName(event.targetId)}.`;
+    case "summon-attacked": return `Flammèche inflige ${damage} dégâts à ${enemyName(event.targetId)}.`;
     case "player-defended": return "Vous adoptez une posture défensive.";
-    case "enemy-attacked": return `${event.sourceId} vous inflige ${damage} dégâts.`;
+    case "enemy-attacked": return `${enemyName(event.sourceId)} vous inflige ${damage} dégâts.`;
     case "victory": return "La rencontre est remportée.";
     case "defeat": return "Vous êtes vaincu. Votre progression est conservée.";
   }
@@ -176,7 +177,7 @@ export default function App() {
                       <strong>Puissance {formatBigValue(battle.player.attackDamage)}</strong>
                     </article>
                     <article className="combat-unit summon-unit">
-                      <span className="unit-role">INVOCATION · AUTOMATIQUE</span><h3>Flammèche</h3>
+                      <span className="unit-role">INVOCATION · AUTOMATIQUE</span><img className="summon-portrait" src="/assets/summons/ember-wisp.svg" alt="" /><h3>Flammèche</h3>
                       <p>Attaque la cible sélectionnée après votre action.</p>
                       <strong>Puissance {formatBigValue(battle.summons[0]?.attackDamage ?? game.combat.playerDamage)}</strong>
                     </article>
