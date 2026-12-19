@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createInitialGameState } from "../../application/game/game";
+import { createInitialGameState, startTurnBasedEncounter, syncTurnBasedCombatState } from "../../application/game/game";
+import { resolvePlayerTurn } from "../../domain/combat/turnBasedCombat";
 import {
   GAME_SAVE_STORAGE_KEY,
   LocalStorageGameSaveRepository
@@ -33,6 +34,27 @@ describe("LocalStorageGameSaveRepository", () => {
       kind: "loaded",
       save: { version: 3, savedAt: 1_800_000_000_000, game }
     });
+  });
+
+
+  it("round-trips the player and enemy health after a turn-based action", () => {
+    const storage = new MemoryStorage();
+    const repository = new LocalStorageGameSaveRepository(storage);
+    const initial = createInitialGameState(42);
+    const battle = startTurnBasedEncounter(initial);
+    const turn = resolvePlayerTurn(battle, { type: "attack", targetId: battle.enemies[0].id });
+    const updated = syncTurnBasedCombatState(initial, turn.state);
+
+    repository.save(updated, 300);
+    const loaded = repository.load();
+
+    expect(loaded.kind).toBe("loaded");
+    if (loaded.kind === "loaded") {
+      expect(loaded.save.game.combat.playerHp).toEqual(turn.state.player.health);
+      expect(loaded.save.game.combat.enemyHp).toEqual(turn.state.enemies[0].health);
+      expect(loaded.save.game.combat.playerDefeated).toBe(false);
+      expect(loaded.save.game.combat.enemyDefeated).toBe(false);
+    }
   });
 
   it("round-trips an equipped item and its material inventory", () => {
