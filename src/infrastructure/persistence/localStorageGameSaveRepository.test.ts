@@ -83,6 +83,27 @@ describe("LocalStorageGameSaveRepository", () => {
     });
   });
 
+  it("rejects duplicate items, mismatched equipment slots and reused item identifiers", () => {
+    const storage = new MemoryStorage();
+    const game = createInitialGameState(42);
+    const item = { id: "item-1", name: "Arme", slot: "mainHand", rarity: "rare", itemLevel: 1, attackBonus: { mantissa: 1, exponent: 0 }, healthBonus: { mantissa: 1, exponent: 0 } };
+    const invalidGames = [
+      { ...game, inventory: [item, item], nextItemId: 2 },
+      { ...game, inventory: [item], nextItemId: 2, equipment: { chest: "item-1" }, materials: { scrap: 0, arcaneDust: 0, primalCore: 0 } },
+      { ...game, inventory: [item], nextItemId: 1, equipment: { mainHand: "item-1" }, materials: { scrap: 0, arcaneDust: 0, primalCore: 0 } }
+    ];
+    for (const invalidGame of invalidGames) {
+      storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 3, savedAt: 100, game: invalidGame }));
+      expect(new LocalStorageGameSaveRepository(storage).load().kind).toBe("invalid");
+    }
+  });
+
+  it("rejects negative save timestamps", () => {
+    const storage = new MemoryStorage();
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 3, savedAt: -1, game: createInitialGameState(42) }));
+    expect(new LocalStorageGameSaveRepository(storage).load().kind).toBe("invalid");
+  });
+
   it("rejects a save with an invalid game state", () => {
     const storage = new MemoryStorage();
     storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({

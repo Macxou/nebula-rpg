@@ -39,9 +39,30 @@ export function createInitialGameState(seed = 1): GameState {
 }
 
 function applyEquipment(state: GameState, combat: GameState["combat"]): GameState["combat"] {
- const base=getPlayerStats(state.character.level), bonus=getEquipmentBonuses(state.inventory,state.equipment);
- const maxHealth=addBigValues(base.maxHealth,bonus.health);
- return {...combat,playerHp:minBigValues(combat.playerHp,maxHealth),playerMaxHp:maxHealth,playerDamage:addBigValues(base.attackDamage,bonus.attack),playerAttacksPerSecond:base.attacksPerSecond,playerRegenerationPerSecond:base.regenerationPerSecond};
+  const base = getPlayerStats(state.character.level);
+  const bonus = getEquipmentBonuses(state.inventory, state.equipment);
+  const maxHealth = addBigValues(base.maxHealth, bonus.health);
+  return {
+    ...combat,
+    playerHp: minBigValues(combat.playerHp, maxHealth),
+    playerMaxHp: maxHealth,
+    playerDamage: addBigValues(base.attackDamage, bonus.attack),
+    playerAttacksPerSecond: base.attacksPerSecond,
+    playerRegenerationPerSecond: base.regenerationPerSecond
+  };
+}
+
+function createEquippedCombat(
+  state: GameState,
+  character: CharacterState,
+  enemy: ReturnType<typeof getCurrentEnemy>,
+  currentPlayerHp?: BigValue
+): GameState["combat"] {
+  const combat = createCombatState(character, enemy);
+  return applyEquipment(state, {
+    ...combat,
+    playerHp: currentPlayerHp ?? combat.playerHp
+  });
 }
 export function equipGameItem(state:GameState,itemId:string):GameState {
  const result=equipInventoryItem(state.inventory,state.equipment,itemId);
@@ -79,17 +100,23 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
     const loot = generateLoot(defeatedEnemy, current.world.randomState, current.nextItemId);
     const world = { ...worldAfterEncounter, randomState: loot.randomState };
     const credits = addBigValues(current.credits, defeatedEnemy.creditsReward);
-    const playerMaxHp = getPlayerStats(character.level).maxHealth;
+    const equipmentHealth = getEquipmentBonuses(current.inventory, current.equipment).health;
+    const effectiveMaxHp = addBigValues(getPlayerStats(character.level).maxHealth, equipmentHealth);
     const healedHp = minBigValues(
-      playerMaxHp,
-      addBigValues(result.state.playerHp, multiplyBigValues(playerMaxHp, bigValue("0.25")))
+      effectiveMaxHp,
+      addBigValues(result.state.playerHp, multiplyBigValues(effectiveMaxHp, bigValue("0.25")))
     );
     current = {
       ...current, character, world, credits,
       inventory: loot.item ? [...current.inventory, loot.item] : current.inventory,
       nextItemId: loot.nextItemId,
       totalEnemiesDefeated: current.totalEnemiesDefeated + 1,
-      combat: applyEquipment({ ...current, character, world, inventory: loot.item ? [...current.inventory, loot.item] : current.inventory }, createCombatState(character, getCurrentEnemy(world), healedHp))
+      combat: createEquippedCombat(
+        { ...current, character, world, inventory: loot.item ? [...current.inventory, loot.item] : current.inventory },
+        character,
+        getCurrentEnemy(world),
+        healedHp
+      )
     };
     safety += 1;
     if (safety > 100_000) throw new Error("Game step exceeded the encounter safety limit");
@@ -114,11 +141,11 @@ export function advanceGameForDuration(state: GameState, elapsedMs: number): Gam
 
 export function selectGameZone(state: GameState, zoneId: string): GameState {
   const world = selectZone(state.world, zoneId, state.character);
-  return { ...state, world, combat: applyEquipment(state, createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp)) };
+  return { ...state, world, combat: createEquippedCombat(state, state.character, getCurrentEnemy(world), state.combat.playerHp) };
 }
 export function selectGameWorldTier(state: GameState, worldTier: number): GameState {
   const world = selectWorldTier(state.world, worldTier, state.character.level);
-  return { ...state, world, combat: applyEquipment(state, createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp)) };
+  return { ...state, world, combat: createEquippedCombat(state, state.character, getCurrentEnemy(world), state.combat.playerHp) };
 }
 export function reviveGame(state: GameState): GameState {
   if (!state.combat.playerDefeated) return state;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue, toNumber } from "../../domain/shared/bigValue";
+import { getPlayerStats } from "../../domain/character/character";
 import { createCharacterState, experienceRequiredForLevel, grantSharedExperience } from "../../domain/character/character";
 import { createCombatState } from "../../domain/combat/combat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
@@ -46,6 +47,9 @@ describe("application game loop", () => {
     expect(equipped.equipment.mainHand).toBe(item.id);
     expect(equipped.combat.playerDamage).toEqual(bigValue(54));
     expect(dismantleGameItem(equipped,item.id)).toBe(equipped);
+    const advanced = advanceGame(equipped, 5_000).state;
+    expect(toNumber(advanced.combat.playerHp)).toBeGreaterThan(toNumber(getPlayerStats(advanced.character.level).maxHealth));
+    expect(advanced.combat.playerMaxHp).toEqual(bigValue(158));
   });
   it("dismantles unequipped loot into materials", () => {
     const initial=createInitialGameState(42);

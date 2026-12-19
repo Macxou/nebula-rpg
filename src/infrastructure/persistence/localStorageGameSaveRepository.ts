@@ -50,13 +50,31 @@ function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
   const validCore = isBigValue(value.credits) && Number.isSafeInteger(value.totalEnemiesDefeated) && (value.totalEnemiesDefeated as number) >= 0;
   if (!validCore) return false;
   if (version === 1) return true;
-  const hasInventory = Array.isArray(value.inventory) && value.inventory.every(isLootItem) && Number.isSafeInteger(value.nextItemId) && (value.nextItemId as number) >= 1;
+  const hasInventory = Array.isArray(value.inventory)
+    && value.inventory.every(isLootItem)
+    && new Set(value.inventory.map(item => (item as { id: string }).id)).size === value.inventory.length
+    && Number.isSafeInteger(value.nextItemId)
+    && (value.nextItemId as number) >= 1;
   if (!hasInventory) return false;
   if (version === 2) return true;
-  const slots=["mainHand","offHand","head","chest","gloves","legs","boots","amulet","ring1","ring2","artifact","relic"];
-  if (!isRecord(value.equipment) || !Object.entries(value.equipment).every(([slot,id])=>slots.includes(slot)&&typeof id==="string"&&Array.isArray(value.inventory)&&value.inventory.some(item=>isRecord(item)&&item.id===id))) return false;
+
+  const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring1", "ring2", "artifact", "relic"];
+  const inventory = value.inventory as Array<{ id: string; slot: string }>;
+  const equipment = value.equipment;
+  if (!isRecord(equipment)) return false;
+  const equippedIds = Object.values(equipment);
+  if (new Set(equippedIds).size !== equippedIds.length) return false;
+  for (const [slot, id] of Object.entries(equipment)) {
+    if (!slots.includes(slot) || typeof id !== "string") return false;
+    if (!inventory.some(item => item.id === id && item.slot === slot)) return false;
+  }
+  const generatedIds = inventory.map(item => /^item-(\\d+)$/.exec(item.id)).filter((match): match is RegExpExecArray => match !== null);
+  const highestGeneratedId = generatedIds.reduce((highest, match) => Math.max(highest, Number(match[1])), 0);
+  if ((value.nextItemId as number) <= highestGeneratedId) return false;
+
   const materials = value.materials;
-  return isRecord(materials) && ["scrap","arcaneDust","primalCore"].every(key=>Number.isSafeInteger(materials[key])&&(materials[key] as number)>=0);
+  return isRecord(materials)
+    && ["scrap", "arcaneDust", "primalCore"].every(key => Number.isSafeInteger(materials[key]) && (materials[key] as number) >= 0);
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {
@@ -75,7 +93,7 @@ export class LocalStorageGameSaveRepository implements GameSaveRepository {
     if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== GAME_SAVE_VERSION) {
       return { kind: "invalid", reason: "Cette version de sauvegarde n'est pas prise en charge." };
     }
-    if (!Number.isSafeInteger(parsed.savedAt)) {
+    if (!Number.isSafeInteger(parsed.savedAt) || (parsed.savedAt as number) < 0) {
       return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
 
