@@ -86,6 +86,7 @@ export function useGameSession() {
       setSaveStatus("unavailable");
       setSaveMessage("La sauvegarde locale a échoué. Les changements ne sont plus persistés.");
     }
+    return next;
   }, []);
 
   const revive = useCallback(() => updateGame(reviveGame), [updateGame]);
