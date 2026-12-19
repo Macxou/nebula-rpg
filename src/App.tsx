@@ -151,7 +151,7 @@ export default function App() {
         <a className="brand" href="/" aria-label="NÉBULA, accueil">
           <span className="brand-mark">N</span><span>NÉBULA</span>
         </a>
-        <div className="topbar-meta"><span className="online-indicator" /><span>AVENTURE · BRUMETERRE</span></div>
+        <div className="topbar-meta"><span className="online-indicator" /><span>AVENTURE · {game.exploration.areaId === "brumeterre" ? "BRUMETERRE" : "MARCHES SAUVAGES"}</span></div>
         <div className="resource-pill" aria-label={`Crédits : ${formatBigValue(game.credits)}`}>
           <span className="resource-gem">◆</span><strong>{formatBigValue(game.credits)}</strong><span>CRÉDITS</span>
         </div>
