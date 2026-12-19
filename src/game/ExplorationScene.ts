@@ -64,47 +64,47 @@ export class ExplorationScene extends Phaser.Scene {
       }
 
       this.drawWorld();
-    this.createPlaces();
-    this.createPlayer();
-    this.createPlayerAnimations();
+      this.createPlaces();
+      this.createPlayer();
+      this.createPlayerAnimations();
 
-    this.keys = this.input.keyboard!.addKeys({
-      up: Phaser.Input.Keyboard.KeyCodes.W,
-      down: Phaser.Input.Keyboard.KeyCodes.S,
-      left: Phaser.Input.Keyboard.KeyCodes.A,
-      right: Phaser.Input.Keyboard.KeyCodes.D,
-      arrowUp: Phaser.Input.Keyboard.KeyCodes.UP,
-      arrowDown: Phaser.Input.Keyboard.KeyCodes.DOWN,
-      arrowLeft: Phaser.Input.Keyboard.KeyCodes.LEFT,
-      arrowRight: Phaser.Input.Keyboard.KeyCodes.RIGHT,
-      interact: Phaser.Input.Keyboard.KeyCodes.E,
-    }) as Record<string, Phaser.Input.Keyboard.Key>;
+      this.keys = this.input.keyboard!.addKeys({
+        up: Phaser.Input.Keyboard.KeyCodes.W,
+        down: Phaser.Input.Keyboard.KeyCodes.S,
+        left: Phaser.Input.Keyboard.KeyCodes.A,
+        right: Phaser.Input.Keyboard.KeyCodes.D,
+        arrowUp: Phaser.Input.Keyboard.KeyCodes.UP,
+        arrowDown: Phaser.Input.Keyboard.KeyCodes.DOWN,
+        arrowLeft: Phaser.Input.Keyboard.KeyCodes.LEFT,
+        arrowRight: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        interact: Phaser.Input.Keyboard.KeyCodes.E,
+      }) as Record<string, Phaser.Input.Keyboard.Key>;
 
-    this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height);
-    this.cameras.main.startFollow(this.player, true, 0.09, 0.09);
-    this.cameras.main.setZoom(1);
+      this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height);
+      this.cameras.main.startFollow(this.player, true, 0.09, 0.09);
+      this.cameras.main.setZoom(1);
 
-    this.statusText = this.add.text(18, 18, "BRUMETERRE  ·  VILLAGE DU REFUGE", {
-      fontFamily: "Georgia, serif", fontSize: "16px", color: "#f0e2bd",
-      backgroundColor: "#14241ddd", padding: { x: 12, y: 9 },
-    }).setScrollFactor(0).setDepth(100);
-    this.promptText = this.add.text(18, 62, "Explorez le village. Approchez-vous d'un lieu et appuyez sur E.", {
-      fontFamily: "Arial, sans-serif", fontSize: "12px", color: "#d5e0d0",
-      backgroundColor: "#14241dcc", padding: { x: 10, y: 8 }, wordWrap: { width: 360 },
-    }).setScrollFactor(0).setDepth(100);
-    this.joystickGraphics = this.add.graphics().setScrollFactor(0).setDepth(110);
+      this.statusText = this.add.text(18, 18, "BRUMETERRE  ·  VILLAGE DU REFUGE", {
+        fontFamily: "Georgia, serif", fontSize: "16px", color: "#f0e2bd",
+        backgroundColor: "#14241ddd", padding: { x: 12, y: 9 },
+      }).setScrollFactor(0).setDepth(100);
+      this.promptText = this.add.text(18, 62, "Explorez le village. Approchez-vous d'un lieu et appuyez sur E.", {
+        fontFamily: "Arial, sans-serif", fontSize: "12px", color: "#d5e0d0",
+        backgroundColor: "#14241dcc", padding: { x: 10, y: 8 }, wordWrap: { width: 360 },
+      }).setScrollFactor(0).setDepth(100);
+      this.joystickGraphics = this.add.graphics().setScrollFactor(0).setDepth(110);
 
-    this.input.on("pointerdown", this.handlePointerDown, this);
-    this.input.on("pointermove", this.handlePointerMove, this);
-    this.input.on("pointerup", this.handlePointerUp, this);
-    this.input.on("pointerupoutside", this.handlePointerUp, this);
+      this.input.on("pointerdown", this.handlePointerDown, this);
+      this.input.on("pointermove", this.handlePointerMove, this);
+      this.input.on("pointerup", this.handlePointerUp, this);
+      this.input.on("pointerupoutside", this.handlePointerUp, this);
 
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.off("pointerdown", this.handlePointerDown, this);
-      this.input.off("pointermove", this.handlePointerMove, this);
-      this.input.off("pointerup", this.handlePointerUp, this);
-      this.input.off("pointerupoutside", this.handlePointerUp, this);
-    });
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        this.input.off("pointerdown", this.handlePointerDown, this);
+        this.input.off("pointermove", this.handlePointerMove, this);
+        this.input.off("pointerup", this.handlePointerUp, this);
+        this.input.off("pointerupoutside", this.handlePointerUp, this);
+      });
 
       this.time.delayedCall(0, () => this.game.events.emit("nebula-exploration-ready"));
     } catch (error) {
