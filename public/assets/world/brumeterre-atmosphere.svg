@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200" viewBox="0 0 1800 1200">
+<defs>
+ <radialGradient id="warm"><stop stop-color="#f6d78b" stop-opacity=".42"/><stop offset=".28" stop-color="#e7b968" stop-opacity=".19"/><stop offset="1" stop-color="#e7b968" stop-opacity="0"/></radialGradient>
+ <radialGradient id="cool"><stop stop-color="#9bd6c0" stop-opacity=".22"/><stop offset="1" stop-color="#9bd6c0" stop-opacity="0"/></radialGradient>
+ <linearGradient id="path" x2="0" y2="1"><stop stop-color="#d5b77b" stop-opacity=".17"/><stop offset="1" stop-color="#d5b77b" stop-opacity="0"/></linearGradient>
+</defs>
+<!-- Soft pools of lantern light, placed beneath the village props. -->
+<g>
+ <ellipse cx="524" cy="548" rx="112" ry="92" fill="url(#warm)"/>
+ <ellipse cx="1269" cy="548" rx="112" ry="92" fill="url(#warm)"/>
+ <ellipse cx="934" cy="718" rx="122" ry="98" fill="url(#warm)"/>
+ <ellipse cx="395" cy="395" rx="155" ry="105" fill="url(#cool)"/>
+ <ellipse cx="755" cy="340" rx="155" ry="105" fill="url(#warm)"/>
+ <ellipse cx="1245" cy="435" rx="170" ry="115" fill="url(#cool)"/>
+</g>
+<!-- Subtle worn tracks connect the village landmarks. -->
+<g fill="none" stroke="url(#path)" stroke-linecap="round">
+ <path d="M420 430 C510 470 600 490 720 510 S960 560 1120 600" stroke-width="42"/>
+ <path d="M900 540 C890 640 880 710 880 790" stroke-width="35"/>
+ <path d="M1280 470 C1380 540 1450 650 1515 790" stroke-width="30"/>
+</g>
+<!-- Tiny flowers and pale stones break up the grass without cluttering navigation. -->
+<g opacity=".78">
+ <g fill="#e9c77b">
+  <circle cx="250" cy="535" r="3"/><circle cx="265" cy="545" r="2"/><circle cx="280" cy="530" r="2"/>
+  <circle cx="585" cy="610" r="3"/><circle cx="600" cy="620" r="2"/><circle cx="615" cy="606" r="2"/>
+  <circle cx="1370" cy="570" r="3"/><circle cx="1385" cy="580" r="2"/><circle cx="1400" cy="565" r="2"/>
+  <circle cx="760" cy="1010" r="3"/><circle cx="775" cy="1020" r="2"/>
+ </g>
+ <g fill="#b9c9a0">
+  <ellipse cx="335" cy="600" rx="8" ry="3" transform="rotate(-24 335 600)"/>
+  <ellipse cx="680" cy="850" rx="7" ry="3" transform="rotate(18 680 850)"/>
+  <ellipse cx="1450" cy="700" rx="8" ry="3" transform="rotate(-12 1450 700)"/>
+  <ellipse cx="1040" cy="1010" rx="7" ry="3" transform="rotate(28 1040 1010)"/>
+ </g>
+</g>
+</svg>

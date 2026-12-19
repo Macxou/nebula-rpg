@@ -53,6 +53,8 @@ const INTERACTABLES = [...PLACES, GUIDE];
 
 export class ExplorationScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
+  private playerShadow!: Phaser.GameObjects.Ellipse;
+  private lastFootstepAt = 0;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private obstacles: Obstacle[] = [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }];
   private destination: Phaser.Math.Vector2 | null = null;
@@ -76,6 +78,7 @@ export class ExplorationScene extends Phaser.Scene {
     });
     this.load.spritesheet("terrain-tiles", "/assets/world/terrain-tiles.svg", { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     this.load.image("brumeterre-props", "/assets/world/brumeterre-map.svg");
+    this.load.image("brumeterre-atmosphere", "/assets/world/brumeterre-atmosphere.svg");
     this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
     this.load.image("village-emissary", "/assets/world/village-emissary.svg");
   }
@@ -195,6 +198,20 @@ export class ExplorationScene extends Phaser.Scene {
     this.moveAxis(dx, 0);
     this.moveAxis(0, dy);
     this.player.setDepth(this.player.y + 20);
+    this.playerShadow.setPosition(this.player.x, this.player.y + 5).setDepth(this.player.y + 2);
+    if (movement.lengthSq() > 0.01 && this.time.now - this.lastFootstepAt > 190) {
+      this.lastFootstepAt = this.time.now;
+      const dust = this.add.circle(this.player.x + Phaser.Math.Between(-5, 5), this.player.y + 7, 2, 0xd7c39a, 0.42)
+        .setDepth(this.player.y + 3);
+      this.tweens.add({
+        targets: dust,
+        alpha: 0,
+        scale: 2.2,
+        y: dust.y + 5,
+        duration: 360,
+        onComplete: () => dust.destroy(),
+      });
+    }
     this.reportPlayerPosition();
 
     const nearby = this.findNearbyPlace();
@@ -245,6 +262,58 @@ export class ExplorationScene extends Phaser.Scene {
 
     ground.setDepth(-20);
     this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
+    this.add.image(0, 0, "brumeterre-atmosphere").setOrigin(0).setDepth(-5);
+    this.createAmbientLife();
+  }
+
+
+  private createAmbientLife() {
+    // A small deterministic set of fireflies adds life without a per-frame update loop.
+    const fireflies = [
+      [205, 575], [315, 645], [585, 570], [670, 760],
+      [805, 455], [1015, 610], [1170, 535], [1375, 625],
+      [1510, 730], [760, 1015], [1080, 970], [460, 900],
+    ] as const;
+
+    fireflies.forEach(([x, y], index) => {
+      const mote = this.add.circle(x, y, index % 3 === 0 ? 2.5 : 1.8, 0xf3d98c, 0.18)
+        .setDepth(y + 4);
+      this.tweens.add({
+        targets: mote,
+        alpha: { from: 0.12, to: index % 2 === 0 ? 0.78 : 0.48 },
+        y: y - 10 - (index % 3) * 3,
+        duration: 1700 + index * 115,
+        delay: index * 190,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
+
+    // Lantern light breathes gently; all tweens are scene-owned and stop on shutdown.
+    const lanterns = [[524, 530], [1269, 530], [934, 700]] as const;
+    lanterns.forEach(([x, y], index) => {
+      const glow = this.add.circle(x, y, 19, 0xf2bd68, 0.11).setDepth(y - 1);
+      const flame = this.add.circle(x, y - 7, 3, 0xffe6a1, 0.82).setDepth(y + 1);
+      this.tweens.add({
+        targets: glow,
+        alpha: { from: 0.07, to: 0.2 },
+        scale: { from: 0.82, to: 1.18 },
+        duration: 1250 + index * 170,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+      this.tweens.add({
+        targets: flame,
+        alpha: { from: 0.62, to: 1 },
+        scale: { from: 0.85, to: 1.15 },
+        duration: 720 + index * 90,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
   }
 
   private createPlaces() {
@@ -255,9 +324,41 @@ export class ExplorationScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(place.y + 45);
     });
 
-    this.add.sprite(GUIDE.x, GUIDE.y, "village-emissary")
+    const emissaryShadow = this.add.ellipse(GUIDE.x, GUIDE.y + 1, 28, 8, 0x07150e, 0.42)
+      .setDepth(GUIDE.y - 1);
+    const emissary = this.add.sprite(GUIDE.x, GUIDE.y, "village-emissary")
       .setOrigin(0.5, 0.88)
       .setDepth(GUIDE.y + 1);
+    const questMarker = this.add.text(GUIDE.x, GUIDE.y - 67, "✦", {
+      fontFamily: "Georgia, serif", fontSize: "20px", color: "#f3d48b",
+      stroke: "#59472d", strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(GUIDE.y + 3);
+    this.tweens.add({
+      targets: emissary,
+      y: GUIDE.y - 3,
+      duration: 1450,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+    this.tweens.add({
+      targets: emissaryShadow,
+      scaleX: { from: 1, to: 0.88 },
+      alpha: { from: 0.42, to: 0.3 },
+      duration: 1450,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+    this.tweens.add({
+      targets: questMarker,
+      y: GUIDE.y - 73,
+      alpha: { from: 0.72, to: 1 },
+      duration: 1050,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
     this.add.text(GUIDE.x, GUIDE.y + 37, "Émissaire", {
       fontFamily: "Arial, sans-serif", fontSize: "12px", color: "#f5e8c5",
       stroke: "#263b2c", strokeThickness: 5,
@@ -270,6 +371,8 @@ export class ExplorationScene extends Phaser.Scene {
     this.player = this.add.sprite(spawn.x, spawn.y, "adventurer", 0)
       .setOrigin(0.5, 0.88)
       .setDepth(spawn.y + 20);
+    this.playerShadow = this.add.ellipse(spawn.x, spawn.y + 5, 27, 9, 0x07150e, 0.48)
+      .setDepth(spawn.y + 2);
     this.lastReportedPosition = { x: spawn.x, y: spawn.y };
     this.game.events.emit("nebula-player-position", this.lastReportedPosition);
   }

@@ -167,17 +167,20 @@ export default function App() {
                     <div><p className="eyebrow">RENCONTRE · TOUR {battle.round}</p><h2>{battle.status === "defeat" ? "Défaite" : "Combat"}</h2></div>
                     <span className="combat-status">{battle.status === "player-turn" ? "À VOUS DE JOUER" : battle.status.toLocaleUpperCase("fr-FR")}</span>
                   </div>
+                  <div className="combat-arena-backdrop" aria-hidden="true"><img src="/assets/combat/astral-arena.svg" alt="" /></div>
                   <div className="combat-units">
                     <article className="combat-unit player-unit">
-                      <span className="unit-role">VOYAGEUR</span><h3>Arcaniste</h3>
+                      <div className="combat-unit-art player-art"><img src="/assets/astral-hero.svg" alt="Portrait de l'Arcaniste" /></div>
+                      <div className="combat-unit-copy"><span className="unit-role">VOYAGEUR · ALLIÉ</span><h3>Arcaniste</h3>
                       <div className="unit-health"><span style={{ width: `${Math.max(0, Math.min(100, toNumber(battle.player.health) / Math.max(1, toNumber(battle.player.maxHealth)) * 100))}%` }} /></div>
                       <p>PV {formatBigValue(battle.player.health)} / {formatBigValue(battle.player.maxHealth)}</p>
-                      <strong>Puissance {formatBigValue(battle.player.attackDamage)}</strong>
+                      <strong>Puissance {formatBigValue(battle.player.attackDamage)}</strong></div>
                     </article>
                     <article className="combat-unit summon-unit">
-                      <span className="unit-role">INVOCATION · AUTOMATIQUE</span><img className="summon-portrait" src="/assets/summons/ember-wisp.svg" alt="" /><h3>Flammèche</h3>
+                      <div className="combat-unit-art summon-art"><img className="summon-portrait" src="/assets/summons/ember-wisp.svg" alt="Flammèche, invocation de feu" /></div>
+                      <div className="combat-unit-copy"><span className="unit-role">INVOCATION · AUTOMATIQUE</span><h3>Flammèche</h3>
                       <p>Attaque la cible sélectionnée après votre action.</p>
-                      <strong>Puissance {formatBigValue(battle.summons[0]?.attackDamage ?? game.combat.playerDamage)}</strong>
+                      <strong>Puissance {formatBigValue(battle.summons[0]?.attackDamage ?? game.combat.playerDamage)}</strong></div>
                     </article>
                   </div>
                   <div className="enemy-targets">
@@ -281,7 +284,7 @@ export default function App() {
         <aside className="alpha-sidebar">
           <section className="character-card">
             <p className="panel-kicker">VOYAGEUR</p>
-            <div className="portrait"><span>✦</span><div className="portrait-orbit" /></div>
+            <div className="portrait"><img src="/assets/astral-hero.svg" alt="" /><div className="portrait-orbit" /></div>
             <h2>Arcaniste</h2>
             <p className="character-level">NIVEAU {game.character.level} · NOVICE</p>
             <div className="stat-row"><span>Vitalité</span><strong>{formatBigValue(game.combat.playerHp)} / {formatBigValue(game.combat.playerMaxHp)}</strong></div>
