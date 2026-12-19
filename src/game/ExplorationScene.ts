@@ -53,6 +53,8 @@ const INTERACTABLES = [...PLACES, GUIDE];
 
 export class ExplorationScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
+  private playerShadow!: Phaser.GameObjects.Ellipse;
+  private lastFootstepAt = 0;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private obstacles: Obstacle[] = [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }];
   private destination: Phaser.Math.Vector2 | null = null;
@@ -196,6 +198,20 @@ export class ExplorationScene extends Phaser.Scene {
     this.moveAxis(dx, 0);
     this.moveAxis(0, dy);
     this.player.setDepth(this.player.y + 20);
+    this.playerShadow.setPosition(this.player.x, this.player.y + 5).setDepth(this.player.y + 2);
+    if (movement.lengthSq() > 0.01 && this.time.now - this.lastFootstepAt > 190) {
+      this.lastFootstepAt = this.time.now;
+      const dust = this.add.circle(this.player.x + Phaser.Math.Between(-5, 5), this.player.y + 7, 2, 0xd7c39a, 0.42)
+        .setDepth(this.player.y + 3);
+      this.tweens.add({
+        targets: dust,
+        alpha: 0,
+        scale: 2.2,
+        y: dust.y + 5,
+        duration: 360,
+        onComplete: () => dust.destroy(),
+      });
+    }
     this.reportPlayerPosition();
 
     const nearby = this.findNearbyPlace();
@@ -298,6 +314,8 @@ export class ExplorationScene extends Phaser.Scene {
     this.player = this.add.sprite(spawn.x, spawn.y, "adventurer", 0)
       .setOrigin(0.5, 0.88)
       .setDepth(spawn.y + 20);
+    this.playerShadow = this.add.ellipse(spawn.x, spawn.y + 5, 27, 9, 0x07150e, 0.48)
+      .setDepth(spawn.y + 2);
     this.lastReportedPosition = { x: spawn.x, y: spawn.y };
     this.game.events.emit("nebula-player-position", this.lastReportedPosition);
   }
