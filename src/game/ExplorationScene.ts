@@ -280,6 +280,17 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private createPlaces() {
+    if (this.areaId === "wild-marches") {
+      WILD_PLACES.forEach((place, index) => {
+        this.add.circle(place.x, place.y, 19, index === 0 ? 0xd8bd79 : 0xa9c77d, 0.9)
+          .setStrokeStyle(3, 0x203b2c).setDepth(place.y + 2);
+        this.add.text(place.x, place.y + 30, place.title, {
+          fontFamily: "Arial, sans-serif", fontSize: "13px", color: "#f5e8c5",
+          stroke: "#263b2c", strokeThickness: 5,
+        }).setOrigin(0.5).setDepth(place.y + 35);
+      });
+      return;
+    }
     PLACES.forEach((place) => {
       this.add.text(place.x, place.y + 42, place.title, {
         fontFamily: "Arial, sans-serif", fontSize: "13px", color: "#f5e8c5",
