@@ -284,7 +284,7 @@ export default function App() {
         <aside className="alpha-sidebar">
           <section className="character-card">
             <p className="panel-kicker">VOYAGEUR</p>
-            <div className="portrait"><span>✦</span><div className="portrait-orbit" /></div>
+            <div className="portrait"><img src="/assets/astral-hero.svg" alt="" /><div className="portrait-orbit" /></div>
             <h2>Arcaniste</h2>
             <p className="character-level">NIVEAU {game.character.level} · NOVICE</p>
             <div className="stat-row"><span>Vitalité</span><strong>{formatBigValue(game.combat.playerHp)} / {formatBigValue(game.combat.playerMaxHp)}</strong></div>
