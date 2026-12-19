@@ -61,7 +61,7 @@ export default function App() {
   const [battle, setBattle] = useState<TurnBasedCombatState | null>(null);
   const [selectedTargetId, setSelectedTargetId] = useState("");
   const [combatEvents, setCombatEvents] = useState<TurnBasedCombatEvent[]>([]);
-  const [message, setMessage] = useState("Explorez Brumeterre et approchez-vous de la Porte des Marches pour affronter une créature.");
+  const [message, setMessage] = useState("Explorez Brumeterre, puis franchissez la Porte des Marches pour découvrir la région sauvage.");
   const gameRef = useRef<GameState>(game);
 
   useEffect(() => {
@@ -83,8 +83,20 @@ export default function App() {
   }, []);
 
   const handleInteraction = useCallback((interaction: ExplorationInteraction) => {
+    const current = gameRef.current;
     if (interaction.id === "marches-gate") {
-      const current = gameRef.current;
+      updateGame((state) => transitionGameExplorationArea(state, "wild-marches"));
+      setSceneReady(false);
+      setMessage("Vous quittez Brumeterre et entrez dans les Marches sauvages.");
+      return;
+    }
+    if (interaction.id === "return-gate") {
+      updateGame((state) => transitionGameExplorationArea(state, "brumeterre"));
+      setSceneReady(false);
+      setMessage("Vous retrouvez le refuge de Brumeterre.");
+      return;
+    }
+    if (interaction.id.startsWith("wild-encounter-") || interaction.id === "marches-gate") {
       if (current.combat.playerDefeated) {
         setMessage("Vous devez vous relever avant de reprendre l'exploration.");
         return;
@@ -102,7 +114,7 @@ export default function App() {
       return;
     }
     setMessage(`${interaction.title} — ${interaction.detail}`);
-  }, []);
+  }, [updateGame]);
 
   const resolveAction = useCallback((action: GameCombatAction) => {
     if (!battle || battle.status !== "player-turn") return;
@@ -218,7 +230,7 @@ export default function App() {
                 </section>
               ) : (
                 <div className="exploration-frame">
-                  <GameViewport onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} initialPosition={explorationPosition} onPositionChange={handlePositionChange} />
+                  <GameViewport key={game.exploration.areaId} areaId={game.exploration.areaId} onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} initialPosition={game.exploration.position} onPositionChange={handlePositionChange} />
                   {sceneError && (
                     <div className="scene-error" role="alert">
                       <strong>Le monde n'a pas pu être chargé.</strong>
