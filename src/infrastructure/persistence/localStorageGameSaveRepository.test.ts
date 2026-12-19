@@ -119,6 +119,21 @@ describe("LocalStorageGameSaveRepository", () => {
     }
   });
 
+  it("rejects exploration positions outside the authored map bounds", () => {
+    const storage = new MemoryStorage();
+    const game = createInitialGameState(42);
+    const invalidGames = [
+      { ...game, exploration: { ...game.exploration, position: { x: -1, y: 100 } } },
+      { ...game, exploration: { ...game.exploration, position: { x: 100, y: 1_217 } } },
+      { ...game, exploration: { ...game.exploration, positions: { ...game.exploration.positions, "wild-marches": { x: 1_825, y: 100 } } } }
+    ];
+
+    for (const invalidGame of invalidGames) {
+      storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 4, savedAt: 100, game: invalidGame }));
+      expect(new LocalStorageGameSaveRepository(storage).load().kind).toBe("invalid");
+    }
+  });
+
   it("rejects malformed JSON and unsupported versions without overwriting them", () => {
     const storage = new MemoryStorage();
     storage.seed(GAME_SAVE_STORAGE_KEY, "{broken");
