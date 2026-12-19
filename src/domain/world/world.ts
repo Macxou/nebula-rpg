@@ -47,13 +47,14 @@ export const enemyCatalog: readonly EnemyDefinition[] = [
 
 export const zoneCatalog: readonly ZoneDefinition[] = [
   { id: "forgotten-sanctuary", name: "Sanctuaire oublié", description: "Les premières traces d'une civilisation astrale.", requiredLevel: 1, enemyIds: ["sanctuary-scout", "astral-wraith", "fractured-sentinel", "sanctuary-vanguard", "sanctuary-warden"] },
+  { id: "wild-marches", name: "Marches sauvages", description: "Une région frontalière où rôdent des créatures inconnues.", requiredLevel: 1, enemyIds: ["marches-stalker", "marches-spore", "marches-sentinel"] },
   { id: "fractured-gardens", name: "Jardins fracturés", description: "Une végétation cristalline a dévoré les anciennes ruines.", requiredLevel: 5, enemyIds: ["thorn-stalker", "crystal-spore", "crystal-hunter", "verdant-reaper", "garden-colossus"] },
   { id: "void-forge", name: "Forge du Néant", description: "Une forge dimensionnelle maintient la faille ouverte.", requiredLevel: 10, enemyIds: ["void-forger", "void-harvester", "rift-guardian", "rift-executioner", "abyssal-engine"] }
 ];
 
 export function createWorldState(seed: number): WorldState {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new RangeError("World seed must be an unsigned 32-bit integer");
-  return { activeZoneId: zoneCatalog[0].id, unlockedZoneIds: [zoneCatalog[0].id], worldTier: 1, encounterIndex: 0, randomState: seed };
+  return { activeZoneId: zoneCatalog[0].id, unlockedZoneIds: [zoneCatalog[0].id, "wild-marches"], worldTier: 1, encounterIndex: 0, randomState: seed };
 }
 
 export function getMaximumWorldTier(characterLevel: number): number {
