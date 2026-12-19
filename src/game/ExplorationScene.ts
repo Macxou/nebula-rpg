@@ -225,7 +225,9 @@ export class ExplorationScene extends Phaser.Scene {
     } else {
       this.interactButton.setVisible(false);
       if (!this.destination && movement.lengthSq() === 0) {
-        this.promptText.setText("Explorez le village. Approchez-vous d'un lieu pour interagir.");
+        this.promptText.setText(this.areaId === "brumeterre"
+          ? "Explorez le village. Approchez-vous d'un lieu pour interagir."
+          : "Explorez les Marches sauvages. Approchez-vous d'un repère pour interagir.");
       }
     }
 
