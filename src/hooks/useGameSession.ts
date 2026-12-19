@@ -17,6 +17,7 @@ export type GameStateUpdater = (current: GameState) => GameState;
 export function useGameSession() {
   const [game, setGame] = useState<GameState>(() => createInitialGameState(42));
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const gameRef = useRef(game);
   const repositoryRef = useRef<LocalStorageGameSaveRepository | null>(null);
@@ -33,16 +34,19 @@ export function useGameSession() {
         setGame(loaded.save.game);
         saveAllowedRef.current = true;
         setSaveStatus("active");
+        setSaveMessage(null);
       } else if (loaded.kind === "empty") {
         saveAllowedRef.current = true;
         setSaveStatus("active");
       } else {
         saveAllowedRef.current = false;
         setSaveStatus("unavailable");
+        setSaveMessage(loaded.reason);
       }
     } catch {
       saveAllowedRef.current = false;
       setSaveStatus("unavailable");
+      setSaveMessage("Le stockage local est inaccessible.");
     }
 
     setReady(true);
@@ -79,6 +83,7 @@ export function useGameSession() {
     } catch {
       saveAllowedRef.current = false;
       setSaveStatus("unavailable");
+      setSaveMessage("La sauvegarde locale a échoué. Les changements ne sont plus persistés.");
     }
   }, []);
 
@@ -87,5 +92,5 @@ export function useGameSession() {
   const unequip = useCallback((slot: Parameters<typeof unequipGameItem>[1]) => updateGame((current) => unequipGameItem(current, slot)), [updateGame]);
   const dismantle = useCallback((id: string) => updateGame((current) => dismantleGameItem(current, id)), [updateGame]);
 
-  return { game, updateGame, revive, equip, unequip, dismantle, saveStatus, ready };
+  return { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready };
 }
