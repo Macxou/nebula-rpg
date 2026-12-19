@@ -91,7 +91,9 @@ export function dismantleGameItem(state: GameState, itemId: string): GameState {
 
 export function startTurnBasedEncounter(state: GameState): TurnBasedCombatState {
   if (state.combat.playerDefeated) throw new Error("The player must be revived before starting an encounter");
+  if (state.combat.enemyDefeated) throw new Error("Victory rewards must be granted before starting another encounter");
   const enemy = getCurrentEnemy(state.world);
+  if (state.combat.enemyId !== enemy.id) throw new Error("Saved enemy does not match the current world encounter");
   const player: CombatUnit = {
     id: "player",
     name: "Voyageur",
@@ -116,6 +118,7 @@ export function syncTurnBasedCombatState(state: GameState, battle: TurnBasedComb
   }
   const primaryEnemy = battle.enemies[0];
   if (!primaryEnemy) throw new Error("A persisted encounter must contain a primary enemy");
+  if (primaryEnemy.id !== state.combat.enemyId) throw new Error("Combat target does not match the saved world encounter");
   return {
     ...state,
     combat: {
