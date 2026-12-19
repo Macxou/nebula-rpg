@@ -144,7 +144,7 @@ export default function App() {
           <button className={activePage === "exploration" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "exploration" ? "page" : undefined} onClick={() => setActivePage("exploration")}>
             <span className="nav-icon">⌂</span><span>Exploration</span>
           </button>
-          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => setActivePage("inventory")} disabled={!!battle}>
+          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => setActivePage("inventory")} disabled={!ready || !!battle}>
             <span className="nav-icon">◇</span><span>Inventaire · {game.inventory.length}</span>
           </button>
         </aside>
@@ -163,7 +163,9 @@ export default function App() {
                 </span>
               </div>
 
-              {battle ? (
+              {!ready ? (
+                <div className="exploration-loading" role="status">Restauration de la sauvegarde locale…</div>
+              ) : battle ? (
                 <section className="turn-combat" aria-label="Combat au tour par tour">
                   <div className="turn-combat-header">
                     <div><p className="eyebrow">RENCONTRE · TOUR {battle.round}</p><h2>{battle.status === "defeat" ? "Défaite" : "Combat"}</h2></div>
