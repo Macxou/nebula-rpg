@@ -32,7 +32,7 @@ describe("LocalStorageGameSaveRepository", () => {
 
     expect(repository.load()).toEqual({
       kind: "loaded",
-      save: { version: 3, savedAt: 1_800_000_000_000, game }
+      save: { version: 4, savedAt: 1_800_000_000_000, game }
     });
   });
 
@@ -83,7 +83,7 @@ describe("LocalStorageGameSaveRepository", () => {
     const loaded = new LocalStorageGameSaveRepository(storage).load();
     expect(loaded.kind).toBe("loaded");
     if (loaded.kind === "loaded") {
-      expect(loaded.save.version).toBe(3);
+      expect(loaded.save.version).toBe(4);
       expect(loaded.save.game.inventory).toEqual([]);
       expect(loaded.save.game.nextItemId).toBe(1);
       expect(loaded.save.game.equipment).toEqual({});
@@ -100,6 +100,20 @@ describe("LocalStorageGameSaveRepository", () => {
     expect(loaded.kind).toBe("loaded");
     if(loaded.kind==="loaded"){expect(loaded.save.version).toBe(3);expect(loaded.save.game.equipment).toEqual({});expect(loaded.save.game.materials.scrap).toBe(0);}
   });
+  it("migrates version 3 saves by adding the initial exploration state", () => {
+    const storage = new MemoryStorage();
+    const legacyGame = createInitialGameState(42) as unknown as Record<string, unknown>;
+    delete legacyGame.exploration;
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 3, savedAt: 789, game: legacyGame }));
+    const loaded = new LocalStorageGameSaveRepository(storage).load();
+
+    expect(loaded.kind).toBe("loaded");
+    if (loaded.kind === "loaded") {
+      expect(loaded.save.version).toBe(4);
+      expect(loaded.save.game.exploration).toEqual({ areaId: "brumeterre", position: { x: 930, y: 665 } });
+    }
+  });
+
   it("rejects malformed JSON and unsupported versions without overwriting them", () => {
     const storage = new MemoryStorage();
     storage.seed(GAME_SAVE_STORAGE_KEY, "{broken");
