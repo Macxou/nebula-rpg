@@ -62,6 +62,7 @@ export function useGameSession() {
       } catch {
         saveAllowedRef.current = false;
         setSaveStatus("unavailable");
+        setSaveMessage("La sauvegarde locale a échoué. Les changements ne sont plus persistés.");
       }
     };
 
