@@ -267,15 +267,15 @@ export class ExplorationScene extends Phaser.Scene {
     if (this.areaId === "brumeterre") {
       this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
     } else {
-      for (let index = 0; index < 34; index += 1) {
-        const x = 70 + ((index * 173) % (WORLD.width - 140));
-        const y = 70 + ((index * 97) % (WORLD.height - 140));
-        if (Math.abs(y - 580) < 90 || Math.abs(x - 110) < 110) continue;
+      WILD_OBSTACLES.forEach((obstacle, index) => {
+        const x = obstacle.x + obstacle.width / 2;
+        const y = obstacle.y + obstacle.height / 2;
+        const radius = Math.max(24, Math.min(42, obstacle.width / 2));
         const tree = this.add.graphics().setDepth(y - 5);
-        tree.fillStyle(0x513b2c, 1).fillRect(x - 5, y + 7, 10, 23);
-        tree.fillStyle(index % 2 ? 0x315b3c : 0x426b43, 1).fillCircle(x, y, 22 + (index % 3) * 4);
-        tree.lineStyle(2, 0x203e2d, 0.8).strokeCircle(x, y, 22 + (index % 3) * 4);
-      }
+        tree.fillStyle(0x513b2c, 1).fillRect(x - 6, y + 8, 12, 27);
+        tree.fillStyle(index % 2 ? 0x315b3c : 0x426b43, 1).fillCircle(x, y, radius);
+        tree.lineStyle(2, 0x203e2d, 0.8).strokeCircle(x, y, radius);
+      });
     }
   }
 
@@ -413,7 +413,7 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private findPlaceAt(x: number, y: number) {
-    return INTERACTABLES.find((place) => Phaser.Math.Distance.Between(x, y, place.x, place.y) < 62) ?? null;
+    return this.interactables.find((place) => Phaser.Math.Distance.Between(x, y, place.x, place.y) < 62) ?? null;
   }
 
   private interact(place: PointOfInterest) {
