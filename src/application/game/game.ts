@@ -7,6 +7,7 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { createCombatState, reviveCombat } from "../../domain/combat/combat";
+import { createExplorationState, transitionExplorationArea, updateExplorationPosition, type ExplorationAreaId, type ExplorationPosition, type ExplorationState } from "../../domain/world/exploration";
 import { createTurnBasedCombat, resolvePlayerTurn, type TurnBasedCombatState, type CombatUnit, type PlayerCombatAction, type TurnBasedCombatEvent } from "../../domain/combat/turnBasedCombat";
 import { createStarterSummonCombatUnit } from "../../domain/summons/summons";
 import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
@@ -216,4 +217,14 @@ export function reviveGame(state: GameState): GameState {
 }
 export function maximumWorldTier(state: GameState): number {
   return getMaximumWorldTier(state.character.level);
+}
+
+/** Changes the active exploration map and places the player at its authored entry point. */
+export function transitionGameExplorationArea(state: GameState, areaId: ExplorationAreaId): GameState {
+  return { ...state, exploration: transitionExplorationArea(state.exploration, areaId) };
+}
+
+/** Stores the latest world position without changing combat or progression state. */
+export function updateGameExplorationPosition(state: GameState, position: ExplorationPosition): GameState {
+  return { ...state, exploration: updateExplorationPosition(state.exploration, position) };
 }
