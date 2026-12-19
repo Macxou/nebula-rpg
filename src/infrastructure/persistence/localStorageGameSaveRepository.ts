@@ -57,7 +57,7 @@ function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
     && (value.nextItemId as number) >= 1;
   if (!hasInventory) return false;
   const inventory = value.inventory as Array<{ id: string; slot: string }>;
-  const generatedIds = inventory.map(item => /^item-(\\d+)$/.exec(item.id)).filter((match): match is RegExpExecArray => match !== null);
+  const generatedIds = inventory.map(item => /^item-(\d+)$/.exec(item.id)).filter((match): match is RegExpExecArray => match !== null);
   const highestGeneratedId = generatedIds.reduce((highest, match) => Math.max(highest, Number(match[1])), 0);
   if ((value.nextItemId as number) <= highestGeneratedId) return false;
   if (version === 2) return true;
