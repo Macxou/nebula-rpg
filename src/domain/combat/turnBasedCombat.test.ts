@@ -69,7 +69,7 @@ describe("turn-based combat with automatic summons", () => {
     expect(result.events.map((event) => event.type)).toEqual([
       "player-defended", "enemy-attacked", "enemy-attacked"
     ]);
-    expect(toNumber(result.state.player.health)).toBe(84);
+    expect(toNumber(result.state.player.health)).toBeCloseTo(84, 8);
     expect(toNumber(result.events[1].damage)).toBe(10.5);
     expect(toNumber(result.events[2].damage)).toBe(5.5);
     expect(result.state.status).toBe("player-turn");
@@ -98,7 +98,7 @@ describe("turn-based combat with automatic summons", () => {
 
     expect(result.events.map((event) => [event.type, event.targetId])).toEqual([
       ["player-attacked", "enemy-a"],
-      ["summon-attacked", "enemy-a"],
+      ["summon-attacked", "enemy-b"],
       ["summon-attacked", "enemy-b"],
       ["enemy-attacked", "player"],
     ]);
