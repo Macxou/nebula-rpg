@@ -1,160 +1,319 @@
-import { useCallback, useState } from "react";
-import { GameViewport } from "./components/GameViewport";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GameViewport, type ExplorationInteraction, type WorldPosition } from "./components/GameViewport";
 import { useGameSession } from "./hooks/useGameSession";
 import { formatBigValue, toNumber } from "./domain/shared/bigValue";
-import { getPlayerStats } from "./domain/character/character";
+import { rarityLabel, type LootItem, type EquipmentSlot } from "./domain/equipment/loot";
+import {
+  resolveGameTurn,
+  startTurnBasedEncounter,
+  type GameCombatAction,
+  type GameState
+} from "./application/game/game";
+import type {
+  TurnBasedCombatEvent,
+  TurnBasedCombatState
+} from "./domain/combat/turnBasedCombat";
 import { enemyCatalog, getCurrentEnemy, getZone } from "./domain/world/world";
 
-function eventDescription(type: string, enemyName: string, damage: string) {
-  switch (type) {
-    case "player-hit": return `Frappe arcanique : ${damage} dégâts.`;
-    case "enemy-hit": return `${enemyName} vous inflige ${damage} dégâts.`;
-    case "enemy-defeated": return `${enemyName} est vaincu.`;
-    case "player-defeated": return "Vous êtes vaincu. Votre progression est conservée.";
-    default: return "Événement de combat.";
+type Page = "exploration" | "inventory";
+
+function equipmentSlotLabel(slot: EquipmentSlot): string {
+  const labels: Record<EquipmentSlot, string> = {
+    mainHand: "Main principale",
+    offHand: "Main secondaire",
+    head: "Tête",
+    chest: "Torse",
+    gloves: "Gants",
+    legs: "Jambières",
+    boots: "Bottes",
+    amulet: "Amulette",
+    ring1: "Anneau 1",
+    ring2: "Anneau 2",
+    artifact: "Artefact",
+    relic: "Relique"
+  };
+  return labels[slot];
+}
+
+function describeCombatEvent(event: TurnBasedCombatEvent): string {
+  const damage = formatBigValue(event.damage);
+  const enemyName = (id: string) => enemyCatalog.find((candidate) => candidate.id === id)?.name ?? id;
+  switch (event.type) {
+    case "player-attacked": return `Vous infligez ${damage} dégâts à ${enemyName(event.targetId)}.`;
+    case "summon-attacked": return `Flammèche inflige ${damage} dégâts à ${enemyName(event.targetId)}.`;
+    case "player-defended": return "Vous adoptez une posture défensive.";
+    case "enemy-attacked": return `${enemyName(event.sourceId)} vous inflige ${damage} dégâts.`;
+    case "victory": return "La rencontre est remportée.";
+    case "defeat": return "Vous êtes vaincu. Votre progression est conservée.";
   }
 }
 
-function eventTime(atMs: number) {
-  const seconds = Math.floor(atMs / 1000);
-  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+function eventTimeLabel(round: number): string {
+  return `TOUR ${round}`;
 }
 
 export default function App() {
-  const { game, recentEvents, revive, saveStatus } = useGameSession();
+  const { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
+  const [activePage, setActivePage] = useState<Page>("exploration");
   const [sceneReady, setSceneReady] = useState(false);
-  const handleSceneReady = useCallback(() => setSceneReady(true), []);
+  const [explorationPosition, setExplorationPosition] = useState<WorldPosition>({ x: 930, y: 665 });
+  const [sceneError, setSceneError] = useState(false);
+  const [battle, setBattle] = useState<TurnBasedCombatState | null>(null);
+  const [selectedTargetId, setSelectedTargetId] = useState("");
+  const [combatEvents, setCombatEvents] = useState<TurnBasedCombatEvent[]>([]);
+  const [message, setMessage] = useState("Explorez Brumeterre et approchez-vous de la Porte des Marches pour affronter une créature.");
+  const gameRef = useRef<GameState>(game);
+
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
+
+  const handleSceneReady = useCallback(() => {
+    setSceneError(false);
+    setSceneReady(true);
+  }, []);
+
+  const handlePositionChange = useCallback((position: WorldPosition) => {
+    setExplorationPosition(position);
+  }, []);
+
+  const handleSceneError = useCallback(() => {
+    setSceneError(true);
+    setSceneReady(false);
+  }, []);
+
+  const handleInteraction = useCallback((interaction: ExplorationInteraction) => {
+    if (interaction.id === "marches-gate") {
+      const current = gameRef.current;
+      if (current.combat.playerDefeated) {
+        setMessage("Vous devez vous relever avant de reprendre l'exploration.");
+        return;
+      }
+      try {
+        const encounter = startTurnBasedEncounter(current);
+        setBattle(encounter);
+        setSceneReady(false);
+        setSelectedTargetId(encounter.enemies[0]?.id ?? "");
+        setCombatEvents([]);
+        setMessage(`Une rencontre commence : ${encounter.enemies[0]?.name ?? "créature inconnue"}.`);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Impossible de démarrer la rencontre.");
+      }
+      return;
+    }
+    setMessage(`${interaction.title} — ${interaction.detail}`);
+  }, []);
+
+  const resolveAction = useCallback((action: GameCombatAction) => {
+    if (!battle || battle.status !== "player-turn") return;
+    const result = resolveGameTurn(gameRef.current, battle, action);
+    gameRef.current = result.game;
+    updateGame(() => result.game);
+    setCombatEvents((current) => [...result.events, ...current].slice(0, 12));
+    setBattle(result.battle);
+
+    if (result.outcome === "victory") {
+      setMessage("Victoire. Expérience, crédits et butin ont été ajoutés à votre sauvegarde.");
+    } else if (result.outcome === "defeat") {
+      setMessage("Vous avez été vaincu. Aucun objet ni aucune progression permanente n'est perdu.");
+    }
+  }, [battle, updateGame]);
+
+  const handleRevive = useCallback(() => {
+    gameRef.current = revive();
+    setBattle(null);
+    setCombatEvents([]);
+    setMessage("Vous avez repris des forces. La rencontre peut être recommencée.");
+  }, [revive]);
 
   const enemy = getCurrentEnemy(game.world);
   const zone = getZone(game.world.activeZoneId);
-  const playerStats = getPlayerStats(game.character.level);
-  const enemyHealth = toNumber(game.combat.enemyHp);
-  const enemyMaxHealth = toNumber(game.combat.enemyMaxHp);
-  const playerHealth = formatBigValue(game.combat.playerHp);
-  const playerMaxHealth = formatBigValue(game.combat.playerMaxHp);
-  const healthPercent = enemyMaxHealth > 0 ? Math.max(0, Math.min(100, (enemyHealth / enemyMaxHealth) * 100)) : 0;
-  const playerDefeated = game.combat.playerDefeated;
+  const playerHealthPercent = Math.max(0, Math.min(100,
+    (toNumber(game.combat.playerHp) / Math.max(1, toNumber(game.combat.playerMaxHp))) * 100
+  ));
 
   return (
-    <main className="game-shell">
+    <main className="game-shell exploration-shell alpha-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="NÉBULA, accueil">
-          <span className="brand-mark">N</span>
-          <span>NÉBULA</span>
+          <span className="brand-mark">N</span><span>NÉBULA</span>
         </a>
-        <div className="topbar-meta">
-          <span className="online-indicator" />
-          <span>COMBAT AUTOMATIQUE</span>
-        </div>
+        <div className="topbar-meta"><span className="online-indicator" /><span>AVENTURE · BRUMETERRE</span></div>
         <div className="resource-pill" aria-label={`Crédits : ${formatBigValue(game.credits)}`}>
-          <span className="resource-gem">◆</span>
-          <strong>{formatBigValue(game.credits)}</strong>
-          <span>CRÉDITS</span>
+          <span className="resource-gem">◆</span><strong>{formatBigValue(game.credits)}</strong><span>CRÉDITS</span>
         </div>
       </header>
 
-      <div className="game-layout">
-        <aside className="side-nav" aria-label="Navigation principale">
-          <button className="nav-item active" type="button" aria-current="page">
-            <span className="nav-icon">⌂</span><span>Sanctuaire</span>
+      {saveMessage && <div className="save-warning" role="alert">{saveMessage} La sauvegarde existante n'est pas écrasée automatiquement.</div>}
+      <div className="alpha-layout">
+        <aside className="alpha-nav" aria-label="Navigation principale">
+          <button className={activePage === "exploration" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "exploration" ? "page" : undefined} onClick={() => { setSceneReady(false); setActivePage("exploration"); }}>
+            <span className="nav-icon">⌂</span><span>Exploration</span>
           </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">♙</span><span>Personnage</span>
-          </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">◇</span><span>Inventaire</span>
-          </button>
-          <button className="nav-item" type="button" disabled>
-            <span className="nav-icon">✧</span><span>Atelier</span>
+          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => { setSceneReady(false); setActivePage("inventory"); }} disabled={!ready || !!battle}>
+            <span className="nav-icon">◇</span><span>Inventaire · {game.inventory.length}</span>
           </button>
         </aside>
 
-        <section className="main-content" aria-labelledby="zone-title">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">RÉGION · FRONTIÈRE OUBLIÉE</p>
-              <h1 id="zone-title">{zone.name}</h1>
-              <p className="zone-subtitle">{zone.description}</p>
-            </div>
-            <div className="tier-badge"><span>MONDE</span><strong>{game.world.worldTier}</strong><small>PALIER</small></div>
-          </div>
-
-          <section className="battle-card" aria-label="Combat en cours">
-            <div className="battle-topline">
-              <span><i className="live-dot" /> RENCONTRE {playerDefeated ? "INTERROMPUE" : "AUTOMATIQUE"}</span>
-              <span>ENNEMIS VAINCUS · {game.totalEnemiesDefeated}</span>
-            </div>
-            <GameViewport onReady={handleSceneReady} />
-            <div className="scene-caption">
-              <span className={sceneReady ? "scene-status ready" : "scene-status"}>
-                <i /> {sceneReady ? "SCÈNE CHARGÉE" : "CHARGEMENT DE LA SCÈNE"}
-              </span>
-              <span>{zone.name.toLocaleUpperCase("fr-FR")} · NIVEAU {enemy.level}</span>
-            </div>
-            <div className="enemy-panel">
-              <div className="enemy-heading">
+        <section className="alpha-main" aria-labelledby="world-title">
+          {activePage === "exploration" ? (
+            <>
+              <div className="exploration-heading">
                 <div>
-                  <span className="enemy-type">CRÉATURE · {enemy.rarity.toLocaleUpperCase("fr-FR")}</span>
-                  <h2>{enemy.name}</h2>
+                  <p className="eyebrow">NÉBULA · PREMIÈRE RÉGION</p>
+                  <h1 id="world-title">Le village de Brumeterre</h1>
+                  <p>Un refuge à la lisière des Marches sauvages.</p>
                 </div>
-                <span className="enemy-level">NIV. {enemy.level}</span>
+                <span className={sceneError ? "scene-status error" : sceneReady ? "scene-status ready" : "scene-status"}>
+                  <i />{sceneError ? "ÉCHEC DU CHARGEMENT" : sceneReady ? "MONDE CHARGÉ" : "CHARGEMENT DU MONDE"}
+                </span>
               </div>
-              <div className="health-track" role="progressbar" aria-label="Points de vie de l'ennemi" aria-valuenow={Math.round(enemyHealth)} aria-valuemin={0} aria-valuemax={Math.round(enemyMaxHealth)}>
-                <span style={{ width: `${healthPercent}%` }} />
-              </div>
-              <div className="health-label"><span>VITALITÉ</span><strong>{formatBigValue(game.combat.enemyHp)} / {formatBigValue(game.combat.enemyMaxHp)}</strong></div>
-            </div>
-          </section>
 
-          <div className="combat-actions">
-            {playerDefeated ? (
-              <div className="victory-panel" role="status">
-                <span className="victory-icon">✦</span>
-                <div><strong>Personnage vaincu</strong><span>La progression acquise est conservée.</span></div>
-                <button className="secondary-button" type="button" onClick={revive}>Reprendre</button>
-              </div>
-            ) : (
-              <>
-                <div className="action-copy">
-                  <span className="action-label">SYSTÈME ACTIF</span>
-                  <strong>Combat automatique</strong>
-                  <span>Le moteur simule les attaques et les récompenses.</span>
+              {!ready ? (
+                <div className="exploration-loading" role="status">Restauration de la sauvegarde locale…</div>
+              ) : battle ? (
+                <section className="turn-combat" aria-label="Combat au tour par tour">
+                  <div className="turn-combat-header">
+                    <div><p className="eyebrow">RENCONTRE · TOUR {battle.round}</p><h2>{battle.status === "defeat" ? "Défaite" : "Combat"}</h2></div>
+                    <span className="combat-status">{battle.status === "player-turn" ? "À VOUS DE JOUER" : battle.status.toLocaleUpperCase("fr-FR")}</span>
+                  </div>
+                  <div className="combat-units">
+                    <article className="combat-unit player-unit">
+                      <span className="unit-role">VOYAGEUR</span><h3>Arcaniste</h3>
+                      <div className="unit-health"><span style={{ width: `${Math.max(0, Math.min(100, toNumber(battle.player.health) / Math.max(1, toNumber(battle.player.maxHealth)) * 100))}%` }} /></div>
+                      <p>PV {formatBigValue(battle.player.health)} / {formatBigValue(battle.player.maxHealth)}</p>
+                      <strong>Puissance {formatBigValue(battle.player.attackDamage)}</strong>
+                    </article>
+                    <article className="combat-unit summon-unit">
+                      <span className="unit-role">INVOCATION · AUTOMATIQUE</span><img className="summon-portrait" src="/assets/summons/ember-wisp.svg" alt="" /><h3>Flammèche</h3>
+                      <p>Attaque la cible sélectionnée après votre action.</p>
+                      <strong>Puissance {formatBigValue(battle.summons[0]?.attackDamage ?? game.combat.playerDamage)}</strong>
+                    </article>
+                  </div>
+                  <div className="enemy-targets">
+                    <h3>Cibles ennemies</h3>
+                    <div className="enemy-target-list">
+                      {battle.enemies.map((target) => {
+                        const healthPercent = Math.max(0, Math.min(100, toNumber(target.health) / Math.max(1, toNumber(target.maxHealth)) * 100));
+                        return (
+                          <button key={target.id} className={selectedTargetId === target.id ? "enemy-target selected" : "enemy-target"} type="button" disabled={toNumber(target.health) <= 0 || battle.status !== "player-turn"} onClick={() => setSelectedTargetId(target.id)}>
+                            {target.id === "sanctuary-scout" ? <img className="enemy-portrait" src="/assets/enemies/astral-scout.svg" alt="" /> : <span className="enemy-sigil">✧</span>}<strong>{target.name}</strong><span>{formatBigValue(target.health)} / {formatBigValue(target.maxHealth)} PV</span>
+                            <i><span style={{ width: `${healthPercent}%` }} /></i>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {battle.status === "player-turn" ? (
+                    <div className="turn-actions">
+                      <button type="button" className="primary-action" disabled={!selectedTargetId} onClick={() => resolveAction({ type: "attack", targetId: selectedTargetId })}>Attaquer</button>
+                      <button type="button" className="secondary-action" onClick={() => resolveAction({ type: "defend" })}>Défendre</button>
+                    </div>
+                  ) : (
+                    <div className="defeat-actions">
+                      <p>Votre progression est conservée. Reprenez des forces pour recommencer.</p>
+                      <button type="button" className="primary-action" onClick={handleRevive}>Se relever</button>
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <div className="exploration-frame">
+                  <GameViewport onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} initialPosition={explorationPosition} onPositionChange={handlePositionChange} />
+                  {sceneError && (
+                    <div className="scene-error" role="alert">
+                      <strong>Le monde n'a pas pu être chargé.</strong>
+                      <span>Vérifiez votre connexion puis rechargez la page.</span>
+                      <a href="/">Recharger NÉBULA</a>
+                    </div>
+                  )}
+                  <div className="world-legend">
+                    <span><i className="legend-player" /> Vous</span>
+                    <span><i className="legend-place" /> Lieux interactifs</span>
+                    <span><i className="legend-path" /> Chemins</span>
+                  </div>
                 </div>
-                <div className="combat-auto-indicator"><i /> EN COURS</div>
-              </>
-            )}
-          </div>
+              )}
+
+              {!battle && game.combat.playerDefeated && (
+                <div className="defeat-actions" role="status">
+                  <p>Vous avez été vaincu. Votre progression est conservée.</p>
+                  <button type="button" className="primary-action" onClick={handleRevive}>Se relever</button>
+                </div>
+              )}
+              <div className="exploration-message" role="status">{message}</div>
+              <div className="exploration-help">
+                <div><strong>PC</strong><span>WASD / flèches pour marcher · clic pour définir une destination · E pour interagir</span></div>
+                <div><strong>iPhone</strong><span>Joystick tactile en bas à gauche · touchez un lieu proche pour interagir</span></div>
+              </div>
+            </>
+          ) : (
+            <section className="inventory-page">
+              <div className="page-heading">
+                <div><p className="eyebrow">ÉQUIPEMENT · BUTIN</p><h1 id="world-title">Inventaire</h1><p className="zone-subtitle">{game.inventory.length} objet(s) collecté(s). Les objets sont conservés dans la sauvegarde locale.</p></div>
+              </div>
+              <section className="equipment-summary" aria-label="Équipement actif">
+                <h2>Équipement actif</h2>
+                <div className="equipment-list">
+                  {Object.entries(game.equipment).map(([slot, itemId]) => {
+                    const item = game.inventory.find(candidate => candidate.id === itemId);
+                    if (!item) return null;
+                    return <div key={slot}><span>{equipmentSlotLabel(slot as EquipmentSlot)} · {item.name}</span><button type="button" onClick={() => unequip(slot as EquipmentSlot)}>Retirer</button></div>;
+                  })}
+                </div>
+                {Object.keys(game.equipment).length === 0 && <p>Aucun équipement actif.</p>}
+                <p>Matériaux : ferraille {game.materials.scrap} · poussière arcanique {game.materials.arcaneDust} · noyau primal {game.materials.primalCore}</p>
+              </section>
+              {game.inventory.length === 0 ? (
+                <div className="inventory-empty">Aucun objet pour le moment. Affrontez les créatures des Marches pour obtenir du butin.</div>
+              ) : (
+                <div className="inventory-grid">
+                  {[...game.inventory].reverse().map((item: LootItem) => (
+                    <article className={"loot-card rarity-" + item.rarity} key={item.id}>
+                      <div className="loot-card-top"><span>{rarityLabel(item.rarity)}</span><span>NIV. {item.itemLevel}</span></div>
+                      <h2>{item.name}</h2>
+                      <p>Puissance +{formatBigValue(item.attackBonus)} · Vitalité +{formatBigValue(item.healthBonus)}</p>
+                      <small>{equipmentSlotLabel(item.slot)}</small>
+                      <div className="loot-actions">
+                        {game.equipment[item.slot] === item.id ? <span>Équipé</span> : <button type="button" onClick={() => equip(item.id)}>Équiper</button>}
+                        <button type="button" disabled={game.equipment[item.slot] === item.id} onClick={() => {
+                          if (window.confirm("Démanteler cet objet ? Cette action est définitive.")) dismantle(item.id);
+                        }}>Démanteler</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="inventory-feedback" role="status">{message}</p>
+            </section>
+          )}
         </section>
 
-        <aside className="right-panel">
+        <aside className="alpha-sidebar">
           <section className="character-card">
             <p className="panel-kicker">VOYAGEUR</p>
             <div className="portrait"><span>✦</span><div className="portrait-orbit" /></div>
-            <h2>{game.character.activeClassId === "arcanist" ? "Arcaniste" : game.character.activeClassId}</h2>
+            <h2>Arcaniste</h2>
             <p className="character-level">NIVEAU {game.character.level} · NOVICE</p>
-            <div className="stat-row"><span>Vitalité</span><strong>{playerHealth} / {playerMaxHealth}</strong></div>
-            <div className="stat-track"><span className="vitality" style={{ width: `${Math.max(0, Math.min(100, (toNumber(game.combat.playerHp) / Math.max(1, toNumber(game.combat.playerMaxHp))) * 100))}%` }} /></div>
-            <div className="stat-row"><span>Puissance</span><strong>{formatBigValue(playerStats.attackDamage)}</strong></div>
+            <div className="stat-row"><span>Vitalité</span><strong>{formatBigValue(game.combat.playerHp)} / {formatBigValue(game.combat.playerMaxHp)}</strong></div>
+            <div className="stat-track"><span className="vitality" style={{ width: `${playerHealthPercent}%` }} /></div>
+            <div className="stat-row"><span>Puissance</span><strong>{formatBigValue(game.combat.playerDamage)}</strong></div>
             <div className="stat-row"><span>Expérience</span><strong>{formatBigValue(game.character.experience)}</strong></div>
             <div className="stat-row"><span>Crédits</span><strong>{formatBigValue(game.credits)}</strong></div>
           </section>
           <section className="activity-card">
             <p className="panel-kicker">JOURNAL DE COMBAT</p>
-            {recentEvents.length === 0 && <p className="empty-log">Le combat automatique va commencer.</p>}
-            {recentEvents.map((event, index) => {
-              const eventEnemy = enemyCatalog.find((item) => item.id === event.enemyId);
-              const name = eventEnemy?.name ?? event.enemyId;
-              return (
-                <div className={event.type === "enemy-defeated" ? "log-entry reward-entry" : "log-entry"} key={`${event.enemyId}-${event.type}-${event.atMs}-${index}`}>
-                  <span className="log-time">{eventTime(event.atMs)}</span>
-                  <span>{eventDescription(event.type, name, formatBigValue(event.damage))}</span>
-                </div>
-              );
-            })}
+            {combatEvents.length === 0 && <p className="empty-log">Aucune action récente.</p>}
+            {combatEvents.map((event, index) => (
+              <div className="log-entry" key={`${event.round}-${event.type}-${event.sourceId}-${index}`}>
+                <span className="log-time">{eventTimeLabel(event.round)}</span><span>{describeCombatEvent(event)}</span>
+              </div>
+            ))}
           </section>
-          <div className="build-tag"><span /> BUILD 0.3 · {saveStatus === "loading" ? "CHARGEMENT" : saveStatus === "active" ? "SAUVEGARDE ACTIVE" : "SAUVEGARDE INDISPONIBLE"}</div>
+          <div className="build-tag"><span /> {ready ? saveStatus === "active" ? "SAUVEGARDE ACTIVE" : "SAUVEGARDE INDISPONIBLE" : "CHARGEMENT DE LA SAUVEGARDE"}</div>
+          <p className="zone-indicator">{zone.name} · NIVEAU ENNEMI {enemy.level}</p>
         </aside>
       </div>
+      <footer className="exploration-footer"><span>ALPHA JOUABLE · EXPLORATION + COMBAT + BUTIN</span><span>Progression locale · sauvegarde automatique</span></footer>
     </main>
   );
 }

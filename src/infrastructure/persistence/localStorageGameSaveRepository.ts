@@ -1,113 +1,118 @@
 import type { GameState } from "../../application/game/game";
 import type { GameSaveLoadResult, GameSaveRepository, PersistedGameSave } from "../../application/persistence/gameSaveRepository";
+import { createEmptySalvageInventory } from "../../domain/equipment/equipment";
 
 export const GAME_SAVE_STORAGE_KEY = "nebula-rpg.game-save";
-export const GAME_SAVE_VERSION = 1 as const;
-
+export const GAME_SAVE_VERSION = 3 as const;
 type StoragePort = Pick<Storage, "getItem" | "setItem">;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-
 function isFiniteNonNegative(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
-
 function isBigValue(value: unknown): boolean {
-  return isRecord(value)
-    && isFiniteNonNegative(value.mantissa)
-    && Number.isSafeInteger(value.exponent);
+  return isRecord(value) && isFiniteNonNegative(value.mantissa) && Number.isSafeInteger(value.exponent);
 }
-
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
-
-function isGameState(value: unknown): value is GameState {
+function isLootItem(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring1", "ring2", "artifact", "relic"];
+  const rarities = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"];
+  return typeof value.id === "string" && value.id.length > 0 && typeof value.name === "string" && value.name.length > 0
+    && slots.includes(String(value.slot)) && rarities.includes(String(value.rarity))
+    && Number.isSafeInteger(value.itemLevel) && (value.itemLevel as number) >= 1
+    && isBigValue(value.attackBonus) && isBigValue(value.healthBonus);
+}
+function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
   if (!isRecord(value)) return false;
   const character = value.character;
   const world = value.world;
   const combat = value.combat;
-
   if (!isRecord(character) || !isRecord(world) || !isRecord(combat)) return false;
-
   const validClasses = ["arcanist", "technomancer", "guardian"];
-  if (
-    !Number.isSafeInteger(character.level) || (character.level as number) < 1
-    || !isBigValue(character.experience)
-    || !validClasses.includes(String(character.activeClassId))
-    || !Array.isArray(character.unlockedClassIds)
-    || !character.unlockedClassIds.every((id) => validClasses.includes(String(id)))
-  ) return false;
-
-  if (
-    typeof world.activeZoneId !== "string"
-    || !isStringArray(world.unlockedZoneIds)
+  if (!Number.isSafeInteger(character.level) || (character.level as number) < 1
+    || !isBigValue(character.experience) || !validClasses.includes(String(character.activeClassId))
+    || !Array.isArray(character.unlockedClassIds) || !character.unlockedClassIds.every((id) => validClasses.includes(String(id)))) return false;
+  if (typeof world.activeZoneId !== "string" || !isStringArray(world.unlockedZoneIds)
     || !Number.isSafeInteger(world.worldTier) || (world.worldTier as number) < 1
     || !Number.isSafeInteger(world.encounterIndex) || (world.encounterIndex as number) < 0
-    || !Number.isSafeInteger(world.randomState) || (world.randomState as number) < 0 || (world.randomState as number) > 0xffff_ffff
-  ) return false;
-
-  const bigValueFields = [
-    "playerHp", "playerMaxHp", "playerDamage", "playerRegenerationPerSecond",
-    "enemyHp", "enemyMaxHp", "enemyDamage"
-  ];
+    || !Number.isSafeInteger(world.randomState) || (world.randomState as number) < 0 || (world.randomState as number) > 0xffff_ffff) return false;
+  const bigValueFields = ["playerHp", "playerMaxHp", "playerDamage", "playerRegenerationPerSecond", "enemyHp", "enemyMaxHp", "enemyDamage"];
   if (!bigValueFields.every((field) => isBigValue(combat[field]))) return false;
-
-  const numberFields = [
-    "elapsedMs", "playerAttacksPerSecond", "enemyAttacksPerSecond",
-    "nextPlayerAttackAtMs", "nextEnemyAttackAtMs"
-  ];
+  const numberFields = ["elapsedMs", "playerAttacksPerSecond", "enemyAttacksPerSecond", "nextPlayerAttackAtMs", "nextEnemyAttackAtMs"];
   if (!numberFields.every((field) => isFiniteNonNegative(combat[field]))) return false;
-  if (
-    typeof combat.enemyId !== "string"
-    || typeof combat.enemyDefeated !== "boolean"
-    || typeof combat.playerDefeated !== "boolean"
-    || (combat.playerAttacksPerSecond as number) <= 0
-    || (combat.enemyAttacksPerSecond as number) <= 0
-  ) return false;
+  if (typeof combat.enemyId !== "string" || typeof combat.enemyDefeated !== "boolean" || typeof combat.playerDefeated !== "boolean"
+    || (combat.playerAttacksPerSecond as number) <= 0 || (combat.enemyAttacksPerSecond as number) <= 0) return false;
+  const validCore = isBigValue(value.credits) && Number.isSafeInteger(value.totalEnemiesDefeated) && (value.totalEnemiesDefeated as number) >= 0;
+  if (!validCore) return false;
+  if (version === 1) return true;
+  const hasInventory = Array.isArray(value.inventory)
+    && value.inventory.every(isLootItem)
+    && new Set(value.inventory.map(item => (item as { id: string }).id)).size === value.inventory.length
+    && Number.isSafeInteger(value.nextItemId)
+    && (value.nextItemId as number) >= 1;
+  if (!hasInventory) return false;
+  const inventory = value.inventory as Array<{ id: string; slot: string }>;
+  const generatedIds = inventory.map(item => /^item-(\d+)$/.exec(item.id)).filter((match): match is RegExpExecArray => match !== null);
+  const highestGeneratedId = generatedIds.reduce((highest, match) => Math.max(highest, Number(match[1])), 0);
+  if ((value.nextItemId as number) <= highestGeneratedId) return false;
+  if (version === 2) return true;
 
-  return isBigValue(value.credits)
-    && Number.isSafeInteger(value.totalEnemiesDefeated)
-    && (value.totalEnemiesDefeated as number) >= 0;
+  const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring1", "ring2", "artifact", "relic"];
+  const equipment = value.equipment;
+  if (!isRecord(equipment)) return false;
+  const equippedIds = Object.values(equipment);
+  if (new Set(equippedIds).size !== equippedIds.length) return false;
+  for (const [slot, id] of Object.entries(equipment)) {
+    if (!slots.includes(slot) || typeof id !== "string") return false;
+    if (!inventory.some(item => item.id === id && item.slot === slot)) return false;
+  }
+  const materials = value.materials;
+  return isRecord(materials)
+    && ["scrap", "arcaneDust", "primalCore"].every(key => Number.isSafeInteger(materials[key]) && (materials[key] as number) >= 0);
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {
   constructor(private readonly storage: StoragePort) {}
-
   load(): GameSaveLoadResult {
     let serialized: string | null;
-    try {
-      serialized = this.storage.getItem(GAME_SAVE_STORAGE_KEY);
-    } catch {
-      return { kind: "unavailable", reason: "Le stockage local est inaccessible." };
-    }
-
+    try { serialized = this.storage.getItem(GAME_SAVE_STORAGE_KEY); }
+    catch { return { kind: "unavailable", reason: "Le stockage local est inaccessible." }; }
     if (serialized === null) return { kind: "empty" };
-
     let parsed: unknown;
-    try {
-      parsed = JSON.parse(serialized);
-    } catch {
-      return { kind: "invalid", reason: "Le fichier de sauvegarde n'est pas un JSON valide." };
+    try { parsed = JSON.parse(serialized); }
+    catch { return { kind: "invalid", reason: "Le fichier de sauvegarde n'est pas un JSON valide." }; }
+    if (!isRecord(parsed)) {
+      return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
-
-    if (!isRecord(parsed) || parsed.version !== GAME_SAVE_VERSION) {
+    if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== GAME_SAVE_VERSION) {
       return { kind: "invalid", reason: "Cette version de sauvegarde n'est pas prise en charge." };
     }
-    if (!Number.isSafeInteger(parsed.savedAt) || !isGameState(parsed.game)) {
+    if (!Number.isSafeInteger(parsed.savedAt) || (parsed.savedAt as number) < 0) {
       return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
 
+    if (parsed.version === 1 && isGameState(parsed.game, 1)) {
+      const legacyGame = parsed.game as GameState;
+      const migrated: GameState = { ...legacyGame, inventory: [], nextItemId: 1, equipment: {}, materials: createEmptySalvageInventory() };
+      return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
+    }
+    if (parsed.version === 2 && isGameState(parsed.game, 2)) {
+      const legacyGame = parsed.game as GameState;
+      const migrated: GameState = { ...legacyGame, equipment: {}, materials: createEmptySalvageInventory() };
+      return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
+    }
+    if (parsed.version !== GAME_SAVE_VERSION || !isGameState(parsed.game, 3)) {
+      return { kind: "invalid", reason: "Cette version ou structure de sauvegarde n'est pas prise en charge." };
+    }
     return { kind: "loaded", save: parsed as unknown as PersistedGameSave };
   }
-
   save(game: GameState, savedAt: number): void {
-    if (!Number.isSafeInteger(savedAt) || savedAt < 0) {
-      throw new RangeError("Save timestamp must be a non-negative safe integer");
-    }
-
+    if (!Number.isSafeInteger(savedAt) || savedAt < 0) throw new RangeError("Save timestamp must be a non-negative safe integer");
     const save: PersistedGameSave = { version: GAME_SAVE_VERSION, savedAt, game };
     this.storage.setItem(GAME_SAVE_STORAGE_KEY, JSON.stringify(save));
   }

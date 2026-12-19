@@ -1,11 +1,24 @@
 import { useEffect, useRef } from "react";
 
-interface GameViewportProps {
-  onReady?: () => void;
+export interface WorldPosition { x: number; y: number }
+
+export interface ExplorationInteraction {
+  id: string;
+  title: string;
+  detail: string;
 }
 
-export function GameViewport({ onReady }: GameViewportProps) {
+interface GameViewportProps {
+  onReady?: () => void;
+  onError?: () => void;
+  onInteract?: (interaction: ExplorationInteraction) => void;
+  initialPosition?: WorldPosition;
+  onPositionChange?: (position: WorldPosition) => void;
+}
+
+export function GameViewport({ onReady, onError, onInteract, initialPosition, onPositionChange }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const initialPositionRef = useRef<WorldPosition>(initialPosition ?? { x: 930, y: 665 });
 
   useEffect(() => {
     const host = hostRef.current;
@@ -14,45 +27,57 @@ export function GameViewport({ onReady }: GameViewportProps) {
     let disposed = false;
     let game: import("phaser").Game | undefined;
 
-    // Phaser inspects browser globals at module initialization, so it must
-    // only be imported after the component has mounted in the browser.
     void Promise.all([
       import("phaser"),
-      import("../game/NebulaScene"),
-    ]).then(([phaserModule, { NebulaScene }]) => {
+      import("../game/ExplorationScene"),
+    ]).then(([phaserModule, { ExplorationScene }]) => {
       if (disposed || !hostRef.current) return;
-
       const Phaser = phaserModule.default;
       game = new Phaser.Game({
         type: Phaser.CANVAS,
         parent: host,
-        backgroundColor: "#101b2c",
-        scene: [NebulaScene],
+        backgroundColor: "#182e2b",
+        scene: [ExplorationScene],
         scale: {
           mode: Phaser.Scale.RESIZE,
           width: "100%",
           height: "100%",
         },
         render: {
-          antialias: true,
-          pixelArt: false,
-          roundPixels: false,
+          antialias: false,
+          pixelArt: true,
+          roundPixels: true,
         },
+        input: { activePointers: 3 },
         audio: { noAudio: true },
+        callbacks: {
+          preBoot: (instance) => {
+            instance.registry.set("nebula.startPosition", initialPositionRef.current);
+          },
+        },
       });
-
-      game.events.once(Phaser.Core.Events.READY, () => {
+      game.events.once("nebula-exploration-ready", () => {
         if (!disposed) onReady?.();
       });
+      game.events.once("nebula-exploration-error", () => {
+        if (!disposed) onError?.();
+      });
+      game.events.on("nebula-poi-interact", (interaction: ExplorationInteraction) => {
+        if (!disposed) onInteract?.(interaction);
+      });
+      game.events.on("nebula-player-position", (position: WorldPosition) => {
+        if (!disposed) onPositionChange?.(position);
+      });
     }).catch((error: unknown) => {
-      console.error("Unable to initialize the NÉBULA game scene.", error);
+      console.error("Unable to initialize the NÉBULA exploration scene.", error);
+      if (!disposed) onError?.();
     });
 
     return () => {
       disposed = true;
       game?.destroy(true);
     };
-  }, [onReady]);
+  }, [onReady, onError, onInteract, onPositionChange]);
 
-  return <div className="game-viewport" ref={hostRef} aria-label="Champ de bataille de NÉBULA" />;
+  return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
 }
