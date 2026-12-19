@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GameViewport, type ExplorationInteraction } from "./components/GameViewport";
+import { GameViewport, type ExplorationInteraction, type WorldPosition } from "./components/GameViewport";
 import { useGameSession } from "./hooks/useGameSession";
 import { formatBigValue, toNumber } from "./domain/shared/bigValue";
 import { rarityLabel, type LootItem, type EquipmentSlot } from "./domain/equipment/loot";
@@ -56,6 +56,7 @@ export default function App() {
   const { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
   const [activePage, setActivePage] = useState<Page>("exploration");
   const [sceneReady, setSceneReady] = useState(false);
+  const [explorationPosition, setExplorationPosition] = useState<WorldPosition>({ x: 930, y: 665 });
   const [sceneError, setSceneError] = useState(false);
   const [battle, setBattle] = useState<TurnBasedCombatState | null>(null);
   const [selectedTargetId, setSelectedTargetId] = useState("");
@@ -70,6 +71,10 @@ export default function App() {
   const handleSceneReady = useCallback(() => {
     setSceneError(false);
     setSceneReady(true);
+  }, []);
+
+  const handlePositionChange = useCallback((position: WorldPosition) => {
+    setExplorationPosition(position);
   }, []);
 
   const handleSceneError = useCallback(() => {
@@ -213,7 +218,7 @@ export default function App() {
                 </section>
               ) : (
                 <div className="exploration-frame">
-                  <GameViewport onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} />
+                  <GameViewport onReady={handleSceneReady} onError={handleSceneError} onInteract={handleInteraction} initialPosition={explorationPosition} onPositionChange={handlePositionChange} />
                   {sceneError && (
                     <div className="scene-error" role="alert">
                       <strong>Le monde n'a pas pu être chargé.</strong>
