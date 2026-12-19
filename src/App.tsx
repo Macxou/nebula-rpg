@@ -7,7 +7,9 @@ import {
   resolveGameTurn,
   startTurnBasedEncounter,
   type GameCombatAction,
-  type GameState
+  type GameState,
+  transitionGameExplorationArea,
+  updateGameExplorationPosition
 } from "./application/game/game";
 import type {
   TurnBasedCombatEvent,
@@ -74,8 +76,8 @@ export default function App() {
   }, []);
 
   const handlePositionChange = useCallback((position: WorldPosition) => {
-    setExplorationPosition(position);
-  }, []);
+    updateGameTransient((current) => updateGameExplorationPosition(current, position));
+  }, [updateGameTransient]);
 
   const handleSceneError = useCallback(() => {
     setSceneError(true);
@@ -96,7 +98,7 @@ export default function App() {
       setMessage("Vous retrouvez le refuge de Brumeterre.");
       return;
     }
-    if (interaction.id.startsWith("wild-encounter-") || interaction.id === "marches-gate") {
+    if (interaction.id.startsWith("wild-encounter-")) {
       if (current.combat.playerDefeated) {
         setMessage("Vous devez vous relever avant de reprendre l'exploration.");
         return;
