@@ -58,7 +58,6 @@ export default function App() {
   const { game, updateGame, updateGameTransient, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
   const [activePage, setActivePage] = useState<Page>("exploration");
   const [sceneReady, setSceneReady] = useState(false);
-  const [explorationPosition, setExplorationPosition] = useState<WorldPosition>({ x: 930, y: 665 });
   const [sceneError, setSceneError] = useState(false);
   const [battle, setBattle] = useState<TurnBasedCombatState | null>(null);
   const [selectedTargetId, setSelectedTargetId] = useState("");
@@ -175,8 +174,8 @@ export default function App() {
               <div className="exploration-heading">
                 <div>
                   <p className="eyebrow">NÉBULA · PREMIÈRE RÉGION</p>
-                  <h1 id="world-title">Le village de Brumeterre</h1>
-                  <p>Un refuge à la lisière des Marches sauvages.</p>
+                  <h1 id="world-title">{game.exploration.areaId === "brumeterre" ? "Le village de Brumeterre" : "Les Marches sauvages"}</h1>
+                  <p>{game.exploration.areaId === "brumeterre" ? "Un refuge à la lisière des terres sauvages." : "Une région ancienne, envahie par les hautes herbes et les vestiges."}</p>
                 </div>
                 <span className={sceneError ? "scene-status error" : sceneReady ? "scene-status ready" : "scene-status"}>
                   <i />{sceneError ? "ÉCHEC DU CHARGEMENT" : sceneReady ? "MONDE CHARGÉ" : "CHARGEMENT DU MONDE"}
