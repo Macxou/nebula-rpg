@@ -6,7 +6,7 @@ import {
   advanceWorldEncounter, createWorldState, getCurrentEnemy, getMaximumWorldTier,
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
-import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
+import { createCombatState, reviveCombat } from "../../domain/combat/combat";
 import { createTurnBasedCombat, resolvePlayerTurn, type TurnBasedCombatState, type CombatUnit, type PlayerCombatAction, type TurnBasedCombatEvent } from "../../domain/combat/turnBasedCombat";
 import { createStarterSummonCombatUnit } from "../../domain/summons/summons";
 import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
@@ -23,7 +23,6 @@ export interface GameState {
   equipment: EquipmentLoadout;
   materials: SalvageInventory;
 }
-export interface GameStepResult { state: GameState; events: CombatEvent[]; }
 
 export function createInitialGameState(seed = 1): GameState {
   const character = createCharacterState();
@@ -201,67 +200,6 @@ export function resolveGameTurn(
     events: result.events,
     outcome: result.state.status === "defeat" ? "defeat" : "ongoing"
   };
-}
-
-export function advanceGame(state: GameState, elapsedMs: number): GameStepResult {
-  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
-  let current = state;
-  let remainingMs = elapsedMs;
-  const events: CombatEvent[] = [];
-  let safety = 0;
-
-  while (remainingMs > 0 && !current.combat.playerDefeated) {
-    const result = advanceCombat(current.combat, remainingMs);
-    current = { ...current, combat: result.state };
-    events.push(...result.events);
-    remainingMs = Math.max(0, remainingMs - result.consumedMs);
-
-    if (!result.state.enemyDefeated) break;
-    if (result.consumedMs <= 0) throw new Error("Combat simulation made no progress after an enemy defeat");
-
-    const defeatedEnemy = getCurrentEnemy(current.world);
-    const character = grantSharedExperience(current.character, defeatedEnemy.experienceReward);
-    const worldAfterEncounter = advanceWorldEncounter(unlockAvailableZones(current.world, character.level));
-    const loot = generateLoot(defeatedEnemy, current.world.randomState, current.nextItemId);
-    const world = { ...worldAfterEncounter, randomState: loot.randomState };
-    const credits = addBigValues(current.credits, defeatedEnemy.creditsReward);
-    const equipmentHealth = getEquipmentBonuses(current.inventory, current.equipment).health;
-    const effectiveMaxHp = addBigValues(getPlayerStats(character.level).maxHealth, equipmentHealth);
-    const healedHp = minBigValues(
-      effectiveMaxHp,
-      addBigValues(result.state.playerHp, multiplyBigValues(effectiveMaxHp, bigValue("0.25")))
-    );
-    current = {
-      ...current, character, world, credits,
-      inventory: loot.item ? [...current.inventory, loot.item] : current.inventory,
-      nextItemId: loot.nextItemId,
-      totalEnemiesDefeated: current.totalEnemiesDefeated + 1,
-      combat: createEquippedCombat(
-        { ...current, character, world, inventory: loot.item ? [...current.inventory, loot.item] : current.inventory },
-        character,
-        getCurrentEnemy(world),
-        healedHp
-      )
-    };
-    safety += 1;
-    if (safety > 100_000) throw new Error("Game step exceeded the encounter safety limit");
-  }
-  return { state: current, events };
-}
-
-const MAX_GAME_ADVANCE_CHUNK_MS = 24 * 60 * 60 * 1000;
-
-/** Advances a long elapsed period in bounded chunks using the exact same game rules. */
-export function advanceGameForDuration(state: GameState, elapsedMs: number): GameState {
-  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
-  let current = state;
-  let remainingMs = elapsedMs;
-  while (remainingMs > 0 && !current.combat.playerDefeated) {
-    const chunkMs = Math.min(remainingMs, MAX_GAME_ADVANCE_CHUNK_MS);
-    current = advanceGame(current, chunkMs).state;
-    remainingMs = Math.max(0, remainingMs - chunkMs);
-  }
-  return current;
 }
 
 export function selectGameZone(state: GameState, zoneId: string): GameState {
