@@ -71,10 +71,6 @@ function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
     if (!slots.includes(slot) || typeof id !== "string") return false;
     if (!inventory.some(item => item.id === id && item.slot === slot)) return false;
   }
-  const generatedIds = inventory.map(item => /^item-(\d+)$/.exec(item.id)).filter((match): match is RegExpExecArray => match !== null);
-  const highestGeneratedId = generatedIds.reduce((highest, match) => Math.max(highest, Number(match[1])), 0);
-  if ((value.nextItemId as number) <= highestGeneratedId) return false;
-
   const materials = value.materials;
   return isRecord(materials)
     && ["scrap", "arcaneDust", "primalCore"].every(key => Number.isSafeInteger(materials[key]) && (materials[key] as number) >= 0);
