@@ -143,7 +143,7 @@ export function resolvePlayerTurn(
   }
 
   if (!firstLivingEnemy(enemies)) {
-    const defeatedEnemyId = enemies[enemies.length - 1].id;
+    const defeatedEnemyId = focusedTargetId ?? enemies[0].id;
     events.push({ type: "victory", sourceId: defeatedEnemyId, targetId: defeatedEnemyId, damage: BIG_ZERO, round });
     return { state: { ...state, player, summons, enemies, round: round + 1, status: "victory" }, events };
   }
