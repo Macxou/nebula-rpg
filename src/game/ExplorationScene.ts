@@ -255,9 +255,13 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   private createPlayer() {
-    this.player = this.add.sprite(930, 665, "adventurer", 0)
+    const initialPosition = this.registry.get("nebula.startPosition") as Position | undefined;
+    const spawn = initialPosition ?? { x: 930, y: 665 };
+    this.player = this.add.sprite(spawn.x, spawn.y, "adventurer", 0)
       .setOrigin(0.5, 0.88)
-      .setDepth(665);
+      .setDepth(spawn.y + 20);
+    this.lastReportedPosition = { x: spawn.x, y: spawn.y };
+    this.game.events.emit("nebula-player-position", this.lastReportedPosition);
   }
 
   private createPlayerAnimations() {
