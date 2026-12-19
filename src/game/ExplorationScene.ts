@@ -111,7 +111,7 @@ export class ExplorationScene extends Phaser.Scene {
       this.interactables = this.areaId === "brumeterre" ? INTERACTABLES : WILD_PLACES;
       this.obstacles = this.areaId === "brumeterre"
         ? [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }]
-        : [...WILD_OBSTACLES, ...WILD_PLACES.map((place) => ({ x: place.x - 25, y: place.y - 25, width: 50, height: 50 }))];
+        : [...WILD_OBSTACLES];
       this.drawWorld();
       this.createPlaces();
       this.createPlayer();
