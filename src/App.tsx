@@ -16,7 +16,7 @@ function eventDescription(type: string, enemyName: string, damage: string) {
   }
 }
 
-function eventTime(atMs: number) {
+function equipmentSlotLabel(slot: string) {\n  const labels: Record<string, string> = { mainHand: "Main principale", offHand: "Main secondaire", head: "Tête", chest: "Torse", gloves: "Gants", legs: "Jambières", boots: "Bottes", amulet: "Amulette", ring1: "Anneau 1", ring2: "Anneau 2", artifact: "Artefact", relic: "Relique" };\n  return labels[slot] ?? slot;\n}\n\nfunction eventTime(atMs: number) {
   const seconds = Math.floor(atMs / 1000);
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
@@ -76,7 +76,7 @@ export default function App() {
               </div>
               <section className="equipment-summary" aria-label="Équipement actif">
                 <h2>Équipement actif</h2>
-                <div>{Object.entries(game.equipment).map(([slot,itemId])=>{const item=game.inventory.find(candidate=>candidate.id===itemId);if(!item)return null;return <div key={slot}>{slot} · {item.name} <button type="button" onClick={()=>unequip(slot as keyof typeof game.equipment)}>Retirer</button></div>;})}</div>
+                <div>{Object.entries(game.equipment).map(([slot,itemId])=>{const item=game.inventory.find(candidate=>candidate.id===itemId);if(!item)return null;return <div key={slot}>{equipmentSlotLabel(slot)} · {item.name} <button type="button" onClick={()=>unequip(slot as keyof typeof game.equipment)}>Retirer</button></div>;})}</div>
                 {Object.keys(game.equipment).length===0&&<p>Aucun équipement actif.</p>}
                 <p>Matériaux : ferraille {game.materials.scrap} · poussière arcanique {game.materials.arcaneDust} · noyau primal {game.materials.primalCore}</p>
               </section>
@@ -85,7 +85,7 @@ export default function App() {
                   <article className={"loot-card rarity-" + item.rarity} key={item.id}>
                     <div className="loot-card-top"><span>{rarityLabel(item.rarity)}</span><span>NIV. {item.itemLevel}</span></div>
                     <h2>{item.name}</h2><p>Puissance +{formatBigValue(item.attackBonus)} · Vitalité +{formatBigValue(item.healthBonus)}</p>
-                    <small>{item.slot === "mainHand" ? "Main principale" : item.slot === "offHand" ? "Main secondaire" : item.slot}</small><div className="loot-actions">{game.equipment[item.slot]===item.id?<span>Équipé</span>:<button type="button" onClick={()=>equip(item.id)}>Équiper</button>}<button type="button" disabled={game.equipment[item.slot]===item.id} onClick={()=>{if(window.confirm("Démanteler cet objet ? Cette action est définitive."))dismantle(item.id);}}>Démanteler</button></div>
+                    <small>{equipmentSlotLabel(item.slot)}</small><div className="loot-actions">{game.equipment[item.slot]===item.id?<span>Équipé</span>:<button type="button" onClick={()=>equip(item.id)}>Équiper</button>}<button type="button" disabled={game.equipment[item.slot]===item.id} onClick={()=>{if(window.confirm("Démanteler cet objet ? Cette action est définitive."))dismantle(item.id);}}>Démanteler</button></div>
                   </article>
                 ))}</div>
               )}

@@ -5,7 +5,7 @@ import { createCombatState } from "../../domain/combat/combat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {
   advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
-  selectGameWorldTier, selectGameZone, equipGameItem, dismantleGameItem
+  selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem
 } from "./game";
 
 describe("application game loop", () => {
@@ -50,6 +50,20 @@ describe("application game loop", () => {
     expect(toNumber(advanced.combat.playerHp)).toBeGreaterThan(toNumber(getPlayerStats(advanced.character.level).maxHealth));
     expect(advanced.combat.playerMaxHp).toEqual(bigValue(158));
   });
+  it("replaces equipment without losing the previous item and supports unequipping", () => {
+    const initial = createInitialGameState(42);
+    const first = { id: "gear-1", name: "Première arme", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: bigValue(12), healthBonus: bigValue(0) };
+    const second = { ...first, id: "gear-2", name: "Seconde arme", attackBonus: bigValue(5) };
+    const withFirst = equipGameItem({ ...initial, inventory: [first, second] }, first.id);
+    const withSecond = equipGameItem(withFirst, second.id);
+    expect(withSecond.equipment.mainHand).toBe(second.id);
+    expect(withSecond.inventory).toHaveLength(2);
+    expect(withSecond.combat.playerDamage).toEqual(bigValue(47));
+    const withoutWeapon = unequipGameItem(withSecond, "mainHand");
+    expect(withoutWeapon.equipment.mainHand).toBeUndefined();
+    expect(withoutWeapon.combat.playerDamage).toEqual(bigValue(42));
+  });
+
   it("dismantles unequipped loot into materials", () => {
     const initial=createInitialGameState(42);
     const item={id:"gear-2",name:"Armure rare",slot:"chest" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(1),healthBonus:bigValue(10)};
