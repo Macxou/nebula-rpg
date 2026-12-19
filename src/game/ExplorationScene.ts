@@ -105,7 +105,7 @@ export class ExplorationScene extends Phaser.Scene {
       this.input.off("pointerupoutside", this.handlePointerUp, this);
     });
 
-      this.game.events.emit("nebula-exploration-ready");
+      this.time.delayedCall(0, () => this.game.events.emit("nebula-exploration-ready"));
     } catch (error) {
       console.error("Unable to create the NÉBULA exploration scene.", error);
       this.game.events.emit("nebula-exploration-error");
