@@ -3,7 +3,7 @@ import { findPath, resolveAxisPosition } from "./movement";
 import { createBrumeterreTerrain, MAP_COLUMNS, MAP_ROWS, TILE_SIZE } from "./terrain";
 
 type Obstacle = { x: number; y: number; width: number; height: number };
-type PointOfInterest = { x: number; y: number; title: string; detail: string };
+type PointOfInterest = { id: string; x: number; y: number; title: string; detail: string };
 
 const WORLD = { width: TILE_SIZE * MAP_COLUMNS, height: TILE_SIZE * MAP_ROWS };
 const OBSTACLES: Obstacle[] = [
@@ -16,13 +16,13 @@ const OBSTACLES: Obstacle[] = [
   { x: 1460, y: 470, width: 90, height: 190 },
 ];
 const PLACES: PointOfInterest[] = [
-  { x: 395, y: 395, title: "Auberge de l'Étoile", detail: "Les voyageurs s'y retrouvent avant de partir à l'aventure." },
-  { x: 755, y: 340, title: "Forge de Brumeterre", detail: "La forge est encore froide. Elle ouvrira après votre première quête." },
-  { x: 1245, y: 435, title: "Sanctuaire des pactes", detail: "Le pacte avec Flammèche est actif. D'autres invocations pourront être liées ici." },
-  { x: 880, y: 835, title: "Entrée de la mine", detail: "Une galerie ancienne descend sous la ville. L'accès sera bientôt dégagé." },
-  { x: 1515, y: 835, title: "Porte des Marches", detail: "Au-delà de cette porte s'étend la première région sauvage." },
+  { id: "inn", x: 395, y: 395, title: "Auberge de l'Étoile", detail: "Les voyageurs s'y retrouvent avant de partir à l'aventure." },
+  { id: "forge", x: 755, y: 340, title: "Forge de Brumeterre", detail: "La forge est encore froide. Elle ouvrira après votre première quête." },
+  { id: "sanctuary", x: 1245, y: 435, title: "Sanctuaire des pactes", detail: "Le pacte avec Flammèche est actif. D'autres invocations pourront être liées ici." },
+  { id: "mine", x: 880, y: 835, title: "Entrée de la mine", detail: "Une galerie ancienne descend sous la ville. L'accès sera bientôt dégagé." },
+  { id: "marches-gate", x: 1515, y: 835, title: "Porte des Marches", detail: "Au-delà de cette porte s'étend la première région sauvage." },
 ];
-const GUIDE: PointOfInterest = { x: 930, y: 510, title: "Émissaire", detail: "Bienvenue à Brumeterre. La Porte des Marches est libre ; les premières créatures vous attendent au-delà." };
+const GUIDE: PointOfInterest = { id: "emissary", x: 930, y: 510, title: "Émissaire", detail: "Bienvenue à Brumeterre. La Porte des Marches est libre ; les premières créatures vous attendent au-delà." };
 const INTERACTABLES = [...PLACES, GUIDE];
 
 export class ExplorationScene extends Phaser.Scene {
@@ -319,6 +319,6 @@ export class ExplorationScene extends Phaser.Scene {
     this.lastInteractionAt = now;
     this.statusText.setText(place.title.toLocaleUpperCase("fr-FR"));
     this.promptText.setText(place.detail);
-    this.game.events.emit("nebula-poi-interact", { title: place.title, detail: place.detail });
+    this.game.events.emit("nebula-poi-interact", { id: place.id, title: place.title, detail: place.detail });
   }
 }
