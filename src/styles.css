@@ -218,3 +218,140 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .loot-card.rarity-legendary { border-left-color: #d7b982; }
 .loot-card.rarity-mythic { border-left-color: #e58b73; }
 .loot-card.rarity-divine { border-left-color: #e8dfad; }
+
+
+/* Integrated playable alpha layout */
+.alpha-layout {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr) 258px;
+  gap: 22px;
+  width: min(1540px, 100%);
+  margin: 0 auto;
+  padding: 26px 28px 34px;
+}
+.alpha-nav { display: flex; flex-direction: column; gap: 7px; padding-top: 82px; }
+.alpha-main { min-width: 0; }
+.alpha-sidebar { display: flex; flex-direction: column; gap: 14px; padding-top: 82px; }
+.alpha-main .exploration-heading { min-height: 76px; }
+.alpha-main .exploration-frame { width: 100%; }
+.alpha-main .exploration-viewport { height: min(62vh, 640px); min-height: 360px; }
+.exploration-message {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgb(153 182 194 / 15%);
+  border-radius: 5px;
+  background: rgb(15 26 38 / 72%);
+  color: #b7c8c0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.zone-indicator { margin: 0; padding: 5px 3px; color: #72877e; font-size: 8px; letter-spacing: .12em; }
+
+.turn-combat {
+  padding: 19px;
+  border: 1px solid rgb(147 180 190 / 19%);
+  border-radius: 8px;
+  background: linear-gradient(145deg, #13251f, #0d1920 72%);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 26%);
+}
+.turn-combat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+.turn-combat-header h2 { margin: 0; color: #f0eee8; font: 700 25px Manrope, Georgia, serif; }
+.combat-status { padding: 7px 10px; border: 1px solid rgb(120 215 202 / 25%); border-radius: 4px; color: #a9e3d8; font-size: 8px; letter-spacing: .13em; }
+.combat-units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.combat-unit {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgb(153 182 194 / 15%);
+  border-radius: 6px;
+  background: rgb(8 16 22 / 65%);
+}
+.combat-unit h3 { margin: 5px 0 12px; color: #e6ece9; font: 600 17px Manrope, sans-serif; }
+.combat-unit p { color: #91a39f; font-size: 10px; line-height: 1.5; }
+.combat-unit strong { color: #b9d8cd; font-size: 10px; }
+.unit-role { color: #88aaa9; font-size: 8px; font-weight: 700; letter-spacing: .14em; }
+.unit-health { height: 6px; overflow: hidden; border-radius: 8px; background: #293a3b; }
+.unit-health span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #68bfa9, #b0d8a1); transition: width 180ms ease; }
+.enemy-targets { margin-top: 18px; }
+.enemy-targets h3 { margin: 0 0 9px; color: #d7e0d8; font: 600 12px Manrope, sans-serif; }
+.enemy-target-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; }
+.enemy-target {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid rgb(153 182 194 / 17%);
+  border-radius: 5px;
+  background: #101f22;
+  color: #d9e3dd;
+  text-align: left;
+  cursor: pointer;
+}
+.enemy-target.selected { border-color: #86d6ca; background: rgb(120 215 202 / 9%); }
+.enemy-target strong { font-size: 11px; }
+.enemy-target span { color: #8da49e; font-size: 9px; }
+.enemy-target i { display: block; height: 5px; overflow: hidden; border-radius: 8px; background: #344044; }
+.enemy-target i span { display: block; height: 100%; background: linear-gradient(90deg, #a45e68, #e19a87); }
+.turn-actions { display: flex; gap: 10px; margin-top: 18px; }
+.primary-action, .secondary-action {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid #88d9cb;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #a3e6d8, #62b9b0);
+  color: #0c2027;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.secondary-action { border-color: #536f71; background: #1b303a; color: #b7d8d1; }
+.primary-action:disabled { opacity: .4; cursor: not-allowed; }
+.defeat-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 13px; border: 1px solid rgb(228 127 115 / 25%); border-radius: 5px; background: rgb(228 127 115 / 5%); }
+.defeat-actions p { color: #d0b4aa; font-size: 10px; line-height: 1.5; }
+
+.equipment-summary {
+  margin-bottom: 15px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(15 26 38 / 83%);
+}
+.equipment-summary h2 { margin: 0 0 12px; color: #e6ece9; font: 600 14px Manrope, sans-serif; }
+.equipment-summary p { color: #91a39f; font-size: 10px; line-height: 1.5; }
+.equipment-list { display: grid; gap: 7px; }
+.equipment-list > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #b8c8c0; font-size: 10px; }
+.equipment-list button, .loot-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgb(120 215 202 / 26%);
+  border-radius: 4px;
+  background: rgb(120 215 202 / 7%);
+  color: #a9e3d8;
+  font-size: 9px;
+  cursor: pointer;
+}
+.loot-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+.loot-actions span { color: #8dd9c8; font-size: 9px; }
+.loot-actions button:disabled { opacity: .35; cursor: not-allowed; }
+.inventory-feedback { color: #91a39f; font-size: 10px; }
+
+@media (max-width: 1050px) {
+  .alpha-layout { grid-template-columns: minmax(0, 1fr) 245px; gap: 17px; padding: 22px 18px; }
+  .alpha-nav { grid-column: 1 / -1; flex-direction: row; padding: 0; }
+  .alpha-nav .nav-item { flex: 1; justify-content: center; }
+  .alpha-sidebar { padding-top: 0; }
+}
+@media (max-width: 700px) {
+  .alpha-layout { display: flex; flex-direction: column; gap: 13px; padding: 16px 10px 24px; }
+  .alpha-nav { order: 2; gap: 5px; }
+  .alpha-nav .nav-item { flex-direction: column; gap: 3px; min-height: 52px; padding: 5px 2px; font-size: 9px; }
+  .alpha-main { order: 1; }
+  .alpha-sidebar { order: 3; display: grid; grid-template-columns: 1fr; padding: 0; }
+  .alpha-main .exploration-heading { align-items: start; flex-direction: column; gap: 10px; }
+  .alpha-main .exploration-viewport { height: 60dvh; min-height: 340px; max-height: 580px; }
+  .combat-units { grid-template-columns: 1fr; }
+  .turn-combat { padding: 13px; }
+  .turn-combat-header h2 { font-size: 21px; }
+  .turn-actions { flex-direction: column; }
+  .primary-action, .secondary-action { width: 100%; }
+  .defeat-actions { align-items: stretch; flex-direction: column; }
+  .equipment-list > div { align-items: flex-start; }
+}
