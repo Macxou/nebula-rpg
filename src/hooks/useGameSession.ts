@@ -73,6 +73,13 @@ export function useGameSession() {
     const next = updater(gameRef.current);
     gameRef.current = next;
     setGame(next);
+    if (!saveAllowedRef.current || !repositoryRef.current) return;
+    try {
+      repositoryRef.current.save(next, Date.now());
+    } catch {
+      saveAllowedRef.current = false;
+      setSaveStatus("unavailable");
+    }
   }, []);
 
   const revive = useCallback(() => updateGame(reviveGame), [updateGame]);
