@@ -189,7 +189,8 @@ export class ExplorationScene extends Phaser.Scene {
     const dy = movement.y * speed * dt;
     this.moveAxis(dx, 0);
     this.moveAxis(0, dy);
-    this.player.setDepth(this.player.y);
+    this.player.setDepth(this.player.y + 20);
+    this.reportPlayerPosition();
 
     const nearby = this.findNearbyPlace();
     if (nearby) {
