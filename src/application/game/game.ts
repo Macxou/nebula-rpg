@@ -7,6 +7,7 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
+import type { TurnBasedCombatState } from "../../domain/combat/turnBasedCombat";
 import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
 import { createEmptySalvageInventory, dismantleInventoryItem, equipInventoryItem, getEquipmentBonuses, type EquipmentLoadout, type SalvageInventory } from "../../domain/equipment/equipment";
 
@@ -85,6 +86,59 @@ export function dismantleGameItem(state: GameState, itemId: string): GameState {
     ? { ...state, inventory: result.value.inventory, materials: result.value.materials }
     : state;
 }
+
+/** Copies the authoritative turn-based combat result into the persisted game state. */
+export function syncTurnBasedCombatState(state: GameState, battle: TurnBasedCombatState): GameState {
+  const primaryEnemy = battle.enemies[0];
+  if (!primaryEnemy) throw new Error("A persisted encounter must contain a primary enemy");
+  return {
+    ...state,
+    combat: {
+      ...state.combat,
+      playerHp: battle.player.health,
+      enemyHp: primaryEnemy.health,
+      playerDefeated: battle.status === "defeat",
+      enemyDefeated: battle.status === "victory",
+      elapsedMs: 0,
+      nextPlayerAttackAtMs: 0,
+      nextEnemyAttackAtMs: 0
+    }
+  };
+}
+
+/** Applies persistent rewards once, after the turn-based engine has confirmed victory. */
+export function rewardTurnBasedVictory(state: GameState): GameState {
+  if (!state.combat.enemyDefeated) throw new Error("Turn-based victory must be confirmed before rewards are granted");
+
+  const defeatedEnemy = getCurrentEnemy(state.world);
+  const character = grantSharedExperience(state.character, defeatedEnemy.experienceReward);
+  const worldAfterEncounter = advanceWorldEncounter(unlockAvailableZones(state.world, character.level));
+  const loot = generateLoot(defeatedEnemy, state.world.randomState, state.nextItemId);
+  const world = { ...worldAfterEncounter, randomState: loot.randomState };
+  const inventory = loot.item ? [...state.inventory, loot.item] : state.inventory;
+  const credits = addBigValues(state.credits, defeatedEnemy.creditsReward);
+  const equipmentHealth = getEquipmentBonuses(inventory, state.equipment).health;
+  const effectiveMaxHp = addBigValues(getPlayerStats(character.level).maxHealth, equipmentHealth);
+  const healedHp = minBigValues(
+    effectiveMaxHp,
+    addBigValues(state.combat.playerHp, multiplyBigValues(effectiveMaxHp, bigValue("0.25")))
+  );
+  const rewarded: GameState = {
+    ...state,
+    character,
+    world,
+    credits,
+    inventory,
+    nextItemId: loot.nextItemId,
+    totalEnemiesDefeated: state.totalEnemiesDefeated + 1
+  };
+
+  return {
+    ...rewarded,
+    combat: createEquippedCombat(rewarded, character, getCurrentEnemy(world), healedHp)
+  };
+}
+
 export function advanceGame(state: GameState, elapsedMs: number): GameStepResult {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
   let current = state;
