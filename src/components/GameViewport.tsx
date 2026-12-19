@@ -1,12 +1,7 @@
 import { useEffect, useRef } from "react";
+import type { ExplorationInteraction } from "../application/exploration/interactions";
 
 export interface WorldPosition { x: number; y: number }
-
-export interface ExplorationInteraction {
-  id: string;
-  title: string;
-  detail: string;
-}
 
 interface GameViewportProps {
   onReady?: () => void;

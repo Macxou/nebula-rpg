@@ -19,6 +19,7 @@ flowchart TB
   subgraph Application[Application]
     Session[useGameSession]
     Facade[game.ts · agrégat et façade]
+    Interactions[exploration/interactions.ts]
     Combat[combat.ts]
     Equipment[equipment.ts]
     World[world.ts]
@@ -45,6 +46,8 @@ flowchart TB
   Scene --> Assets
   App --> Session
   App --> Facade
+  App --> Interactions
+  Interactions --> Combat
   Session --> Facade
   Facade --> Combat
   Facade --> Equipment
@@ -74,6 +77,7 @@ flowchart TB
 | `ExplorationScene.ts` | Carte, rendu, déplacement clavier/tactile/clic, détection des lieux proches et émission des événements d'interaction. |
 | `useGameSession.ts` | Chargement de la sauvegarde, état courant, mutations, sauvegarde immédiate et sauvegarde périodique. |
 | `game.ts` | Définition de `GameState`, création initiale et façade de compatibilité des cas d'utilisation. |
+| `exploration/interactions.ts` | Transforme une interaction spatiale en résultat applicatif (démarrer une rencontre ou afficher un message). |
 | `combat.ts` | Démarrage, projection et résolution des combats, attribution des récompenses. |
 | `equipment.ts` | Équipement, retrait et démantèlement d'objets. |
 | `world.ts` | Sélection de zone/niveau de monde et réanimation. |
@@ -89,18 +93,21 @@ sequenceDiagram
   participant Scene as ExplorationScene
   participant Viewport as GameViewport
   participant App as App.tsx
-  participant UseCase as Cas d'utilisation
-  participant Session as useGameSession
+  participant UseCase as application/exploration/interactions.ts
+  participant Combat as application/game/combat.ts
 
   Player->>Scene: E / clic / bouton INTERAGIR
   Scene->>Scene: Vérifie le lieu à proximité
   Scene->>Viewport: nebula-poi-interact(id, title, detail)
   Viewport->>App: onInteract(interaction)
   alt id = marches-gate
-    App->>UseCase: startTurnBasedEncounter(game)
-    UseCase-->>App: état de combat
+    App->>UseCase: resolveExplorationInteraction(game, interaction)
+    UseCase->>Combat: startTurnBasedEncounter(game)
+    Combat-->>UseCase: état de combat
+    UseCase-->>App: résultat encounter
     App->>App: Affiche l'écran de combat
   else autres lieux
+    UseCase-->>App: résultat message
     App->>App: Met à jour le message descriptif
   end
 ```

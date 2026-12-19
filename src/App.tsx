@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GameViewport, type ExplorationInteraction, type WorldPosition } from "./components/GameViewport";
+import { GameViewport, type WorldPosition } from "./components/GameViewport";
+import { resolveExplorationInteraction, type ExplorationInteraction } from "./application/exploration/interactions";
 import { useGameSession } from "./hooks/useGameSession";
 import { formatBigValue, toNumber } from "./domain/shared/bigValue";
 import { rarityLabel, type LootItem, type EquipmentSlot } from "./domain/equipment/loot";
 import {
   resolveGameTurn,
-  startTurnBasedEncounter,
   type GameCombatAction,
   type GameState
 } from "./application/game/game";
@@ -83,25 +83,15 @@ export default function App() {
   }, []);
 
   const handleInteraction = useCallback((interaction: ExplorationInteraction) => {
-    if (interaction.id === "marches-gate") {
-      const current = gameRef.current;
-      if (current.combat.playerDefeated) {
-        setMessage("Vous devez vous relever avant de reprendre l'exploration.");
-        return;
-      }
-      try {
-        const encounter = startTurnBasedEncounter(current);
-        setBattle(encounter);
-        setSceneReady(false);
-        setSelectedTargetId(encounter.enemies[0]?.id ?? "");
-        setCombatEvents([]);
-        setMessage(`Une rencontre commence : ${encounter.enemies[0]?.name ?? "créature inconnue"}.`);
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Impossible de démarrer la rencontre.");
-      }
-      return;
-    }
-    setMessage(`${interaction.title} — ${interaction.detail}`);
+    const result = resolveExplorationInteraction(gameRef.current, interaction);
+    setMessage(result.message);
+
+    if (result.kind !== "encounter") return;
+
+    setBattle(result.battle);
+    setSceneReady(false);
+    setSelectedTargetId(result.battle.enemies[0]?.id ?? "");
+    setCombatEvents([]);
   }, []);
 
   const resolveAction = useCallback((action: GameCombatAction) => {
