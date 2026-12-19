@@ -110,6 +110,7 @@ describe("LocalStorageGameSaveRepository", () => {
     expect(loaded.kind).toBe("loaded");
     if (loaded.kind === "loaded") {
       expect(loaded.save.version).toBe(4);
+      expect(loaded.save.game.world.unlockedZoneIds).toContain("wild-marches");
       expect(loaded.save.game.exploration).toEqual({
         areaId: "brumeterre",
         position: { x: 930, y: 665 },
