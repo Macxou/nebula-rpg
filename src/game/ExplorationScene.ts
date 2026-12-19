@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { resolveAxisPosition } from "./movement";
+import { findPath, resolveAxisPosition } from "./movement";
 import { createBrumeterreTerrain, MAP_COLUMNS, MAP_ROWS, TILE_SIZE } from "./terrain";
 
 type Obstacle = { x: number; y: number; width: number; height: number };
@@ -30,6 +30,7 @@ export class ExplorationScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private obstacles: Obstacle[] = [...OBSTACLES, ...PLACES.map((place) => ({ x: place.x - 34, y: place.y - 31, width: 68, height: 58 })), { x: GUIDE.x - 22, y: GUIDE.y - 18, width: 44, height: 38 }];
   private destination: Phaser.Math.Vector2 | null = null;
+  private destinationPath: Phaser.Math.Vector2[] = [];
   private joystickPointerId: number | null = null;
   private joystickVector = new Phaser.Math.Vector2();
   private joystickGraphics!: Phaser.GameObjects.Graphics;
@@ -126,13 +127,17 @@ export class ExplorationScene extends Phaser.Scene {
     if (!hasKeyboard && movement.lengthSq() < 0.01 && this.destination) {
       movement.set(this.destination.x - this.player.x, this.destination.y - this.player.y);
       if (movement.length() < 9) {
-        this.destination = null;
-        movement.set(0, 0);
-      } else {
-        movement.normalize();
+        this.destination = this.destinationPath.shift() ?? null;
+        if (this.destination) {
+          movement.set(this.destination.x - this.player.x, this.destination.y - this.player.y);
+        } else {
+          movement.set(0, 0);
+        }
       }
+      if (movement.length() >= 9) movement.normalize();
     } else if (hasKeyboard || this.joystickVector.lengthSq() > 0.01) {
       this.destination = null;
+      this.destinationPath = [];
     }
 
     if (movement.lengthSq() > 0.01) {
@@ -243,16 +248,30 @@ export class ExplorationScene extends Phaser.Scene {
 
   private handlePointerDown(pointer: Phaser.Input.Pointer) {
     if (pointer.x < 155 && pointer.y > this.scale.height - 190) {
+      this.destination = null;
+      this.destinationPath = [];
       this.joystickPointerId = pointer.id;
       this.updateJoystick(pointer);
       return;
     }
     const clickedPlace = this.findPlaceAt(pointer.worldX, pointer.worldY);
     if (clickedPlace && Phaser.Math.Distance.Between(this.player.x, this.player.y, clickedPlace.x, clickedPlace.y) < 100) {
+      this.destination = null;
+      this.destinationPath = [];
       this.interact(clickedPlace);
       return;
     }
-    this.destination = new Phaser.Math.Vector2(pointer.worldX, pointer.worldY);
+    const path = findPath(
+      { x: this.player.x, y: this.player.y },
+      { x: pointer.worldX, y: pointer.worldY },
+      this.obstacles,
+      WORLD,
+      { width: 20, height: 20 },
+      TILE_SIZE
+    );
+    this.destinationPath = path.map((point) => new Phaser.Math.Vector2(point.x, point.y));
+    this.destination = this.destinationPath.shift() ?? null;
+    if (!this.destination) this.promptText.setText("Aucun chemin accessible vers cette destination.");
   }
 
   private handlePointerMove(pointer: Phaser.Input.Pointer) {
@@ -271,6 +290,7 @@ export class ExplorationScene extends Phaser.Scene {
     if (vector.length() > 48) vector.setLength(48);
     this.joystickVector.copy(vector).scale(1 / 48);
     this.destination = null;
+    this.destinationPath = [];
   }
 
   private drawJoystick() {
