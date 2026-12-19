@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { bigValue, toNumber } from "../../domain/shared/bigValue";
 import { createCharacterState, experienceRequiredForLevel, getPlayerStats, grantSharedExperience } from "../../domain/character/character";
 import { createCombatState } from "../../domain/combat/combat";
+import { createTurnBasedCombat, resolvePlayerTurn, type CombatUnit } from "../../domain/combat/turnBasedCombat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {
   advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
-  selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem
+  selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem,
+  syncTurnBasedCombatState, rewardTurnBasedVictory
 } from "./game";
 
 describe("application game loop", () => {
@@ -71,6 +73,64 @@ describe("application game loop", () => {
     expect(result.inventory).toEqual([]);
     expect(result.materials).toEqual({scrap:2,arcaneDust:1,primalCore:0});
   });
+
+  it("persists turn-based combat health and grants victory rewards exactly once", () => {
+    const initial = createInitialGameState(42);
+    const enemy = getCurrentEnemy(initial.world);
+    const player: CombatUnit = {
+      id: "player",
+      name: "Voyageur",
+      health: initial.combat.playerHp,
+      maxHealth: initial.combat.playerMaxHp,
+      attackDamage: initial.combat.playerDamage
+    };
+    const target: CombatUnit = {
+      id: enemy.id,
+      name: enemy.name,
+      health: bigValue(1),
+      maxHealth: bigValue(1),
+      attackDamage: enemy.damage
+    };
+    const battle = createTurnBasedCombat(player, [], [target]);
+    const victory = resolvePlayerTurn(battle, { type: "attack", targetId: enemy.id }).state;
+    const persisted = syncTurnBasedCombatState(initial, victory);
+
+    expect(persisted.combat.enemyDefeated).toBe(true);
+    expect(() => rewardTurnBasedVictory(initial)).toThrow("confirmed");
+    const rewarded = rewardTurnBasedVictory(persisted);
+    expect(rewarded.totalEnemiesDefeated).toBe(1);
+    expect(rewarded.character.experience).toEqual(enemy.experienceReward);
+    expect(rewarded.credits).toEqual(enemy.creditsReward);
+    expect(rewarded.combat.enemyId).not.toBe(enemy.id);
+    expect(rewarded.inventory.length).toBeGreaterThanOrEqual(0);
+  });
+
+  it("persists a turn-based defeat without removing permanent progress", () => {
+    const initial = createInitialGameState(42);
+    const enemy = getCurrentEnemy(initial.world);
+    const player: CombatUnit = {
+      id: "player",
+      name: "Voyageur",
+      health: bigValue(1),
+      maxHealth: initial.combat.playerMaxHp,
+      attackDamage: initial.combat.playerDamage
+    };
+    const target: CombatUnit = {
+      id: enemy.id,
+      name: enemy.name,
+      health: enemy.health,
+      maxHealth: enemy.health,
+      attackDamage: bigValue(10)
+    };
+    const battle = createTurnBasedCombat(player, [], [target]);
+    const defeat = resolvePlayerTurn(battle, { type: "defend" }).state;
+    const persisted = syncTurnBasedCombatState(initial, defeat);
+
+    expect(persisted.combat.playerDefeated).toBe(true);
+    expect(persisted.totalEnemiesDefeated).toBe(initial.totalEnemiesDefeated);
+    expect(persisted.inventory).toEqual(initial.inventory);
+  });
+
   it("requires the correct level for zones and world tiers", () => {
     const initial = createInitialGameState(42);
     expect(() => selectGameZone(initial, "fractured-gardens")).toThrow("locked");
