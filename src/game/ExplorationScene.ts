@@ -324,9 +324,41 @@ export class ExplorationScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(place.y + 45);
     });
 
-    this.add.sprite(GUIDE.x, GUIDE.y, "village-emissary")
+    const emissaryShadow = this.add.ellipse(GUIDE.x, GUIDE.y + 1, 28, 8, 0x07150e, 0.42)
+      .setDepth(GUIDE.y - 1);
+    const emissary = this.add.sprite(GUIDE.x, GUIDE.y, "village-emissary")
       .setOrigin(0.5, 0.88)
       .setDepth(GUIDE.y + 1);
+    const questMarker = this.add.text(GUIDE.x, GUIDE.y - 67, "✦", {
+      fontFamily: "Georgia, serif", fontSize: "20px", color: "#f3d48b",
+      stroke: "#59472d", strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(GUIDE.y + 3);
+    this.tweens.add({
+      targets: emissary,
+      y: GUIDE.y - 3,
+      duration: 1450,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+    this.tweens.add({
+      targets: emissaryShadow,
+      scaleX: { from: 1, to: 0.88 },
+      alpha: { from: 0.42, to: 0.3 },
+      duration: 1450,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+    this.tweens.add({
+      targets: questMarker,
+      y: GUIDE.y - 73,
+      alpha: { from: 0.72, to: 1 },
+      duration: 1050,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
     this.add.text(GUIDE.x, GUIDE.y + 37, "Émissaire", {
       fontFamily: "Arial, sans-serif", fontSize: "12px", color: "#f5e8c5",
       stroke: "#263b2c", strokeThickness: 5,
