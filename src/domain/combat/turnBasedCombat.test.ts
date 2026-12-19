@@ -18,7 +18,6 @@ describe("turn-based combat with automatic summons", () => {
       [unit("summon-a", 30, 10), unit("summon-b", 30, 15)],
       unit("enemy", 100, 8)
     );
-
     const result = resolvePlayerTurn(initial, "attack");
 
     expect(result.events.map((event) => event.type)).toEqual([
@@ -36,7 +35,6 @@ describe("turn-based combat with automatic summons", () => {
       [unit("summon", 30, 15)],
       unit("enemy", 30, 50)
     );
-
     const result = resolvePlayerTurn(initial, "attack");
 
     expect(result.state.status).toBe("victory");
@@ -54,7 +52,6 @@ describe("turn-based combat with automatic summons", () => {
       [defeatedSummon],
       unit("enemy", 100, 10)
     );
-
     const result = resolvePlayerTurn(initial, "attack");
 
     expect(result.events.map((event) => event.type)).toEqual(["player-attacked", "enemy-attacked"]);
@@ -67,12 +64,12 @@ describe("turn-based combat with automatic summons", () => {
       [],
       unit("enemy", 100, 21)
     );
-
     const result = resolvePlayerTurn(initial, "defend");
 
     expect(result.events.map((event) => event.type)).toEqual(["player-defended", "enemy-attacked"]);
     expect(toNumber(result.state.player.health)).toBe(89.5);
     expect(toNumber(result.events[1].damage)).toBe(10.5);
+    expect(result.state.status).toBe("player-turn");
   });
 
   it("ends combat when the enemy defeats the player", () => {
@@ -81,20 +78,25 @@ describe("turn-based combat with automatic summons", () => {
       [],
       unit("enemy", 100, 10)
     );
-
-    const result = resolvePlayerTurn(initial, "defend");
+    const result = resolvePlayerTurn(initial, "attack");
 
     expect(result.state.status).toBe("defeat");
-    expect(toNumber(result.state.player.health)).toBe(5);
-    expect(result.events.at(-1)?.type).toBe("defeat");
+    expect(toNumber(result.state.player.health)).toBe(0);
+    expect(result.events[result.events.length - 1]?.type).toBe("defeat");
   });
 
-  it("rejects duplicate combatant ids and actions after combat ends", () => {
+  it("rejects duplicate ids, defeated player/enemy at start, and actions after combat ends", () => {
     expect(() => createTurnBasedCombat(
       unit("same", 10, 1),
       [unit("same", 10, 1)],
       unit("enemy", 10, 1)
     )).toThrow("unique");
+
+    expect(() => createTurnBasedCombat(
+      { ...unit("player", 10, 1), health: bigValue(0) },
+      [],
+      unit("enemy", 10, 1)
+    )).toThrow("alive");
 
     const initial = createTurnBasedCombat(unit("player", 10, 10), [], unit("enemy", 1, 1));
     const victory = resolvePlayerTurn(initial, "attack").state;

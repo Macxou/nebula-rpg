@@ -59,6 +59,9 @@ export function createTurnBasedCombat(
 ): TurnBasedCombatState {
   validateUnit(player, "Player");
   validateUnit(enemy, "Enemy");
+  if (!isPositive(player.health) || !isPositive(enemy.health)) {
+    throw new RangeError("Player and enemy must be alive when combat starts");
+  }
   summons.forEach((summon, index) => validateUnit(summon, "Summon " + index));
 
   const ids = [player.id, enemy.id, ...summons.map((summon) => summon.id)];
