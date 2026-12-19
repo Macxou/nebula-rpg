@@ -247,6 +247,32 @@ export class ExplorationScene extends Phaser.Scene {
     ground.setDepth(-20);
     this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
     this.add.image(0, 0, "brumeterre-atmosphere").setOrigin(0).setDepth(-5);
+    this.createAmbientLife();
+  }
+
+
+  private createAmbientLife() {
+    // A small deterministic set of fireflies adds life without a per-frame update loop.
+    const fireflies = [
+      [205, 575], [315, 645], [585, 570], [670, 760],
+      [805, 455], [1015, 610], [1170, 535], [1375, 625],
+      [1510, 730], [760, 1015], [1080, 970], [460, 900],
+    ] as const;
+
+    fireflies.forEach(([x, y], index) => {
+      const mote = this.add.circle(x, y, index % 3 === 0 ? 2.5 : 1.8, 0xf3d98c, 0.18)
+        .setDepth(y + 4);
+      this.tweens.add({
+        targets: mote,
+        alpha: { from: 0.12, to: index % 2 === 0 ? 0.78 : 0.48 },
+        y: y - 10 - (index % 3) * 3,
+        duration: 1700 + index * 115,
+        delay: index * 190,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
   }
 
   private createPlaces() {
