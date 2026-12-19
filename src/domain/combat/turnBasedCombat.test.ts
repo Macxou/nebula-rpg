@@ -16,29 +16,29 @@ describe("turn-based combat with automatic summons", () => {
     const initial = createTurnBasedCombat(
       unit("player", 100, 20),
       [unit("summon-a", 30, 10), unit("summon-b", 30, 15)],
-      unit("enemy", 100, 8)
+      [unit("enemy", 100, 8)]
     );
-    const result = resolvePlayerTurn(initial, "attack");
+    const result = resolvePlayerTurn(initial, { type: "attack", targetId: "enemy" });
 
     expect(result.events.map((event) => event.type)).toEqual([
       "player-attacked", "summon-attacked", "summon-attacked", "enemy-attacked"
     ]);
-    expect(toNumber(result.state.enemy.health)).toBe(55);
+    expect(toNumber(result.state.enemies[0].health)).toBe(55);
     expect(toNumber(result.state.player.health)).toBe(92);
     expect(result.state.round).toBe(2);
     expect(result.state.status).toBe("player-turn");
   });
 
-  it("does not retaliate when the player and summons defeat the enemy", () => {
+  it("does not retaliate when the player and summons defeat the encounter", () => {
     const initial = createTurnBasedCombat(
       unit("player", 100, 20),
       [unit("summon", 30, 15)],
-      unit("enemy", 30, 50)
+      [unit("enemy", 30, 50)]
     );
-    const result = resolvePlayerTurn(initial, "attack");
+    const result = resolvePlayerTurn(initial, { type: "attack", targetId: "enemy" });
 
     expect(result.state.status).toBe("victory");
-    expect(toNumber(result.state.enemy.health)).toBe(0);
+    expect(toNumber(result.state.enemies[0].health)).toBe(0);
     expect(toNumber(result.state.player.health)).toBe(100);
     expect(result.events.map((event) => event.type)).toEqual([
       "player-attacked", "summon-attacked", "victory"
@@ -50,56 +50,96 @@ describe("turn-based combat with automatic summons", () => {
     const initial = createTurnBasedCombat(
       unit("player", 100, 5),
       [defeatedSummon],
-      unit("enemy", 100, 10)
+      [unit("enemy", 100, 10)]
     );
-    const result = resolvePlayerTurn(initial, "attack");
+    const result = resolvePlayerTurn(initial, { type: "attack", targetId: "enemy" });
 
     expect(result.events.map((event) => event.type)).toEqual(["player-attacked", "enemy-attacked"]);
     expect(toNumber(result.state.summons[0].health)).toBe(0);
   });
 
-  it("reduces the next enemy hit when the player defends", () => {
+  it("reduces only the first enemy retaliation when the player defends", () => {
     const initial = createTurnBasedCombat(
       unit("player", 100, 5),
       [],
-      unit("enemy", 100, 21)
+      [unit("enemy-a", 100, 21), unit("enemy-b", 100, 20)]
     );
-    const result = resolvePlayerTurn(initial, "defend");
+    const result = resolvePlayerTurn(initial, { type: "defend" });
 
-    expect(result.events.map((event) => event.type)).toEqual(["player-defended", "enemy-attacked"]);
-    expect(toNumber(result.state.player.health)).toBe(89.5);
-    expect(toNumber(result.events[1].damage)).toBe(10.5);
-    expect(result.state.status).toBe("player-turn");
+    expect(result.events.map((event) => event.type)).toEqual([
+      "player-defended", "enemy-attacked", "enemy-attacked"
+    ]);
+    expect(result.events.filter((event) => event.type === "enemy-attacked").map((event) => toNumber(event.damage)))
+      .toEqual([10.5, 20]);
+    expect(toNumber(result.state.player.health)).toBe(69.5);
+  });
+
+  it("lets the player select a target while summons focus the first living enemy", () => {
+    const initial = createTurnBasedCombat(
+      unit("player", 100, 20),
+      [unit("summon-a", 30, 10), unit("summon-b", 30, 15)],
+      [unit("enemy-a", 20, 4), unit("enemy-b", 40, 8)]
+    );
+    const result = resolvePlayerTurn(initial, { type: "attack", targetId: "enemy-a" });
+
+    expect(result.events.map((event) => [event.type, event.targetId])).toEqual([
+      ["player-attacked", "enemy-a"],
+      ["summon-attacked", "enemy-b"],
+      ["summon-attacked", "enemy-b"],
+      ["enemy-attacked", "player"]
+    ]);
+    expect(toNumber(result.state.enemies[0].health)).toBe(0);
+    expect(toNumber(result.state.enemies[1].health)).toBe(15);
+    expect(toNumber(result.state.player.health)).toBe(92);
+  });
+
+  it("rejects an unknown or defeated attack target without mutating the input state", () => {
+    const initial = createTurnBasedCombat(
+      unit("player", 100, 20),
+      [],
+      [unit("enemy-a", 10, 5), unit("enemy-b", 10, 5)]
+    );
+    expect(() => resolvePlayerTurn(initial, { type: "attack", targetId: "missing" }))
+      .toThrow("living enemy");
+    expect(() => resolvePlayerTurn(initial, { type: "attack", targetId: "enemy-a" }))
+      .not.toThrow();
+    expect(toNumber(initial.enemies[0].health)).toBe(10);
   });
 
   it("ends combat when the enemy defeats the player", () => {
     const initial = createTurnBasedCombat(
       unit("player", 10, 1),
       [],
-      unit("enemy", 100, 10)
+      [unit("enemy", 100, 10)]
     );
-    const result = resolvePlayerTurn(initial, "attack");
+    const result = resolvePlayerTurn(initial, { type: "attack", targetId: "enemy" });
 
     expect(result.state.status).toBe("defeat");
     expect(toNumber(result.state.player.health)).toBe(0);
     expect(result.events[result.events.length - 1]?.type).toBe("defeat");
   });
 
-  it("rejects duplicate ids, defeated player/enemy at start, and actions after combat ends", () => {
+  it("rejects duplicate ids, defeated player/enemies at start, empty encounters and actions after combat ends", () => {
     expect(() => createTurnBasedCombat(
       unit("same", 10, 1),
       [unit("same", 10, 1)],
-      unit("enemy", 10, 1)
+      [unit("enemy", 10, 1)]
     )).toThrow("unique");
 
     expect(() => createTurnBasedCombat(
       { ...unit("player", 10, 1), health: bigValue(0) },
       [],
-      unit("enemy", 10, 1)
+      [unit("enemy", 10, 1)]
     )).toThrow("alive");
 
-    const initial = createTurnBasedCombat(unit("player", 10, 10), [], unit("enemy", 1, 1));
-    const victory = resolvePlayerTurn(initial, "attack").state;
-    expect(() => resolvePlayerTurn(victory, "attack")).toThrow("not awaiting");
+    expect(() => createTurnBasedCombat(
+      unit("player", 10, 1),
+      [],
+      []
+    )).toThrow("at least one enemy");
+
+    const initial = createTurnBasedCombat(unit("player", 10, 10), [], [unit("enemy", 1, 1)]);
+    const victory = resolvePlayerTurn(initial, { type: "attack", targetId: "enemy" }).state;
+    expect(() => resolvePlayerTurn(victory, { type: "defend" })).toThrow("not awaiting");
   });
 });
