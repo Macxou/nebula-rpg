@@ -7,6 +7,8 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
+import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
+import { createEmptySalvageInventory, dismantleInventoryItem, equipInventoryItem, getEquipmentBonuses, type EquipmentLoadout, type SalvageInventory } from "../../domain/equipment/equipment";
 
 export interface GameState {
   character: CharacterState;
@@ -14,6 +16,10 @@ export interface GameState {
   combat: ReturnType<typeof createCombatState>;
   credits: BigValue;
   totalEnemiesDefeated: number;
+  inventory: LootItem[];
+  nextItemId: number;
+  equipment: EquipmentLoadout;
+  materials: SalvageInventory;
 }
 export interface GameStepResult { state: GameState; events: CombatEvent[]; }
 
@@ -24,10 +30,61 @@ export function createInitialGameState(seed = 1): GameState {
     character, world,
     combat: createCombatState(character, getCurrentEnemy(world)),
     credits: bigValue(0),
-    totalEnemiesDefeated: 0
+    totalEnemiesDefeated: 0,
+    inventory: [],
+    nextItemId: 1,
+    equipment: {},
+    materials: createEmptySalvageInventory()
   };
 }
 
+function applyEquipment(state: GameState, combat: GameState["combat"]): GameState["combat"] {
+  const base = getPlayerStats(state.character.level);
+  const bonus = getEquipmentBonuses(state.inventory, state.equipment);
+  const maxHealth = addBigValues(base.maxHealth, bonus.health);
+  return {
+    ...combat,
+    playerHp: minBigValues(combat.playerHp, maxHealth),
+    playerMaxHp: maxHealth,
+    playerDamage: addBigValues(base.attackDamage, bonus.attack),
+    playerAttacksPerSecond: base.attacksPerSecond,
+    playerRegenerationPerSecond: base.regenerationPerSecond
+  };
+}
+
+function createEquippedCombat(
+  state: GameState,
+  character: CharacterState,
+  enemy: ReturnType<typeof getCurrentEnemy>,
+  currentPlayerHp?: BigValue
+): GameState["combat"] {
+  const combat = createCombatState(character, enemy);
+  return applyEquipment(state, {
+    ...combat,
+    playerHp: currentPlayerHp ?? combat.playerHp
+  });
+}
+export function equipGameItem(state: GameState, itemId: string): GameState {
+  const result = equipInventoryItem(state.inventory, state.equipment, itemId);
+  if (result.kind !== "success") return state;
+  const next = { ...state, equipment: result.value.loadout };
+  return { ...next, combat: applyEquipment(next, state.combat) };
+}
+
+export function unequipGameItem(state: GameState, slot: EquipmentSlot): GameState {
+  if (!state.equipment[slot]) return state;
+  const equipment = { ...state.equipment };
+  delete equipment[slot];
+  const next = { ...state, equipment };
+  return { ...next, combat: applyEquipment(next, state.combat) };
+}
+
+export function dismantleGameItem(state: GameState, itemId: string): GameState {
+  const result = dismantleInventoryItem(state.inventory, state.equipment, state.materials, itemId);
+  return result.kind === "success"
+    ? { ...state, inventory: result.value.inventory, materials: result.value.materials }
+    : state;
+}
 export function advanceGame(state: GameState, elapsedMs: number): GameStepResult {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
   let current = state;
@@ -46,17 +103,27 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
 
     const defeatedEnemy = getCurrentEnemy(current.world);
     const character = grantSharedExperience(current.character, defeatedEnemy.experienceReward);
-    const world = advanceWorldEncounter(unlockAvailableZones(current.world, character.level));
+    const worldAfterEncounter = advanceWorldEncounter(unlockAvailableZones(current.world, character.level));
+    const loot = generateLoot(defeatedEnemy, current.world.randomState, current.nextItemId);
+    const world = { ...worldAfterEncounter, randomState: loot.randomState };
     const credits = addBigValues(current.credits, defeatedEnemy.creditsReward);
-    const playerMaxHp = getPlayerStats(character.level).maxHealth;
+    const equipmentHealth = getEquipmentBonuses(current.inventory, current.equipment).health;
+    const effectiveMaxHp = addBigValues(getPlayerStats(character.level).maxHealth, equipmentHealth);
     const healedHp = minBigValues(
-      playerMaxHp,
-      addBigValues(result.state.playerHp, multiplyBigValues(playerMaxHp, bigValue("0.25")))
+      effectiveMaxHp,
+      addBigValues(result.state.playerHp, multiplyBigValues(effectiveMaxHp, bigValue("0.25")))
     );
     current = {
       ...current, character, world, credits,
+      inventory: loot.item ? [...current.inventory, loot.item] : current.inventory,
+      nextItemId: loot.nextItemId,
       totalEnemiesDefeated: current.totalEnemiesDefeated + 1,
-      combat: createCombatState(character, getCurrentEnemy(world), healedHp)
+      combat: createEquippedCombat(
+        { ...current, character, world, inventory: loot.item ? [...current.inventory, loot.item] : current.inventory },
+        character,
+        getCurrentEnemy(world),
+        healedHp
+      )
     };
     safety += 1;
     if (safety > 100_000) throw new Error("Game step exceeded the encounter safety limit");
@@ -64,38 +131,32 @@ export function advanceGame(state: GameState, elapsedMs: number): GameStepResult
   return { state: current, events };
 }
 
-
 const MAX_GAME_ADVANCE_CHUNK_MS = 24 * 60 * 60 * 1000;
 
 /** Advances a long elapsed period in bounded chunks using the exact same game rules. */
 export function advanceGameForDuration(state: GameState, elapsedMs: number): GameState {
-  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
-    throw new RangeError("Game elapsed time must be non-negative");
-  }
-
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");
   let current = state;
   let remainingMs = elapsedMs;
-
   while (remainingMs > 0 && !current.combat.playerDefeated) {
     const chunkMs = Math.min(remainingMs, MAX_GAME_ADVANCE_CHUNK_MS);
     current = advanceGame(current, chunkMs).state;
     remainingMs = Math.max(0, remainingMs - chunkMs);
   }
-
   return current;
 }
 
 export function selectGameZone(state: GameState, zoneId: string): GameState {
   const world = selectZone(state.world, zoneId, state.character);
-  return { ...state, world, combat: createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp) };
+  return { ...state, world, combat: createEquippedCombat(state, state.character, getCurrentEnemy(world), state.combat.playerHp) };
 }
 export function selectGameWorldTier(state: GameState, worldTier: number): GameState {
   const world = selectWorldTier(state.world, worldTier, state.character.level);
-  return { ...state, world, combat: createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp) };
+  return { ...state, world, combat: createEquippedCombat(state, state.character, getCurrentEnemy(world), state.combat.playerHp) };
 }
 export function reviveGame(state: GameState): GameState {
   if (!state.combat.playerDefeated) return state;
-  return { ...state, combat: reviveCombat(state.character, getCurrentEnemy(state.world)) };
+  return { ...state, combat: applyEquipment(state, reviveCombat(state.character, getCurrentEnemy(state.world))) };
 }
 export function maximumWorldTier(state: GameState): number {
   return getMaximumWorldTier(state.character.level);
