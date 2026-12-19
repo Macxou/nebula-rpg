@@ -7,7 +7,8 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
-import type { TurnBasedCombatState } from "../../domain/combat/turnBasedCombat";
+import { createTurnBasedCombat, type TurnBasedCombatState, type CombatUnit } from "../../domain/combat/turnBasedCombat";
+import { createStarterSummonCombatUnit } from "../../domain/summons/summons";
 import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
 import { createEmptySalvageInventory, dismantleInventoryItem, equipInventoryItem, getEquipmentBonuses, type EquipmentLoadout, type SalvageInventory } from "../../domain/equipment/equipment";
 
@@ -85,6 +86,27 @@ export function dismantleGameItem(state: GameState, itemId: string): GameState {
   return result.kind === "success"
     ? { ...state, inventory: result.value.inventory, materials: result.value.materials }
     : state;
+}
+
+
+export function startTurnBasedEncounter(state: GameState): TurnBasedCombatState {
+  if (state.combat.playerDefeated) throw new Error("The player must be revived before starting an encounter");
+  const enemy = getCurrentEnemy(state.world);
+  const player: CombatUnit = {
+    id: "player",
+    name: "Voyageur",
+    health: state.combat.playerHp,
+    maxHealth: state.combat.playerMaxHp,
+    attackDamage: state.combat.playerDamage
+  };
+  const target: CombatUnit = {
+    id: enemy.id,
+    name: enemy.name,
+    health: state.combat.enemyHp,
+    maxHealth: state.combat.enemyMaxHp,
+    attackDamage: enemy.damage
+  };
+  return createTurnBasedCombat(player, [createStarterSummonCombatUnit()], [target]);
 }
 
 /** Copies the authoritative turn-based combat result into the persisted game state. */
