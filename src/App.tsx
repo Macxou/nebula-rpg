@@ -192,7 +192,7 @@ export default function App() {
                         const healthPercent = Math.max(0, Math.min(100, toNumber(target.health) / Math.max(1, toNumber(target.maxHealth)) * 100));
                         return (
                           <button key={target.id} className={selectedTargetId === target.id ? "enemy-target selected" : "enemy-target"} type="button" disabled={toNumber(target.health) <= 0 || battle.status !== "player-turn"} onClick={() => setSelectedTargetId(target.id)}>
-                            <strong>{target.name}</strong><span>{formatBigValue(target.health)} / {formatBigValue(target.maxHealth)} PV</span>
+                            {target.id === "sanctuary-scout" ? <img className="enemy-portrait" src="/assets/enemies/astral-scout.svg" alt="" /> : <span className="enemy-sigil">✧</span>}<strong>{target.name}</strong><span>{formatBigValue(target.health)} / {formatBigValue(target.maxHealth)} PV</span>
                             <i><span style={{ width: `${healthPercent}%` }} /></i>
                           </button>
                         );
