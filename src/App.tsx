@@ -147,10 +147,10 @@ export default function App() {
       {saveMessage && <div className="save-warning" role="alert">{saveMessage} La sauvegarde existante n'est pas écrasée automatiquement.</div>}
       <div className="alpha-layout">
         <aside className="alpha-nav" aria-label="Navigation principale">
-          <button className={activePage === "exploration" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "exploration" ? "page" : undefined} onClick={() => setActivePage("exploration")}>
+          <button className={activePage === "exploration" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "exploration" ? "page" : undefined} onClick={() => { setSceneReady(false); setActivePage("exploration"); }}>
             <span className="nav-icon">⌂</span><span>Exploration</span>
           </button>
-          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => setActivePage("inventory")} disabled={!ready || !!battle}>
+          <button className={activePage === "inventory" ? "nav-item active" : "nav-item"} type="button" aria-current={activePage === "inventory" ? "page" : undefined} onClick={() => { setSceneReady(false); setActivePage("inventory"); }} disabled={!ready || !!battle}>
             <span className="nav-icon">◇</span><span>Inventaire · {game.inventory.length}</span>
           </button>
         </aside>
