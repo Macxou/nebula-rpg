@@ -7,7 +7,7 @@ import {
   selectWorldTier, selectZone, unlockAvailableZones, type WorldState
 } from "../../domain/world/world";
 import { advanceCombat, createCombatState, reviveCombat, type CombatEvent } from "../../domain/combat/combat";
-import { createTurnBasedCombat, type TurnBasedCombatState, type CombatUnit } from "../../domain/combat/turnBasedCombat";
+import { createTurnBasedCombat, resolvePlayerTurn, type TurnBasedCombatState, type CombatUnit, type PlayerCombatAction, type TurnBasedCombatEvent } from "../../domain/combat/turnBasedCombat";
 import { createStarterSummonCombatUnit } from "../../domain/summons/summons";
 import { generateLoot, type LootItem, type EquipmentSlot } from "../../domain/equipment/loot";
 import { createEmptySalvageInventory, dismantleInventoryItem, equipInventoryItem, getEquipmentBonuses, type EquipmentLoadout, type SalvageInventory } from "../../domain/equipment/equipment";
@@ -164,6 +164,42 @@ export function rewardTurnBasedVictory(state: GameState): GameState {
   return {
     ...rewarded,
     combat: createEquippedCombat(rewarded, character, getCurrentEnemy(world), healedHp)
+  };
+}
+
+
+export type GameCombatAction = PlayerCombatAction;
+export type GameCombatState = TurnBasedCombatState;
+export interface GameTurnResult {
+  game: GameState;
+  battle: TurnBasedCombatState | null;
+  events: TurnBasedCombatEvent[];
+  outcome: "ongoing" | "victory" | "defeat";
+}
+
+/** Application use case: resolve one player turn and atomically persist its outcome/rewards. */
+export function resolveGameTurn(
+  state: GameState,
+  battle: TurnBasedCombatState,
+  action: GameCombatAction
+): GameTurnResult {
+  const result = resolvePlayerTurn(battle, action);
+  const persisted = syncTurnBasedCombatState(state, result.state);
+
+  if (result.state.status === "victory") {
+    return {
+      game: rewardTurnBasedVictory(persisted),
+      battle: null,
+      events: result.events,
+      outcome: "victory"
+    };
+  }
+
+  return {
+    game: persisted,
+    battle: result.state,
+    events: result.events,
+    outcome: result.state.status === "defeat" ? "defeat" : "ongoing"
   };
 }
 
