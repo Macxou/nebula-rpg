@@ -23,6 +23,7 @@ export interface GameState {
   nextItemId: number;
   equipment: EquipmentLoadout;
   materials: SalvageInventory;
+  exploration: ExplorationState;
 }
 
 export function createInitialGameState(seed = 1): GameState {
@@ -36,7 +37,8 @@ export function createInitialGameState(seed = 1): GameState {
     inventory: [],
     nextItemId: 1,
     equipment: {},
-    materials: createEmptySalvageInventory()
+    materials: createEmptySalvageInventory(),
+    exploration: createExplorationState()
   };
 }
 
