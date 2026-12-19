@@ -3,7 +3,7 @@ import {
   advanceGame,
   advanceGameForDuration,
   createInitialGameState,
-  reviveGame,
+  reviveGame, equipGameItem, unequipGameItem, dismantleGameItem,
   type GameState
 } from "../application/game/game";
 import type { CombatEvent } from "../domain/combat/combat";
@@ -100,5 +100,8 @@ export function useGameSession() {
     setGame(next);
   }, []);
 
-  return { game, recentEvents, revive, saveStatus };
+  const equip=useCallback((id:string)=>{const next=equipGameItem(gameRef.current,id);gameRef.current=next;setGame(next);},[]);
+  const unequip=useCallback((slot:Parameters<typeof unequipGameItem>[1])=>{const next=unequipGameItem(gameRef.current,slot);gameRef.current=next;setGame(next);},[]);
+  const dismantle=useCallback((id:string)=>{const next=dismantleGameItem(gameRef.current,id);gameRef.current=next;setGame(next);},[]);
+  return { game, recentEvents, revive, equip, unequip, dismantle, saveStatus };
 }
