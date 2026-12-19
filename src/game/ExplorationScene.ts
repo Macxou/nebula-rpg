@@ -76,6 +76,7 @@ export class ExplorationScene extends Phaser.Scene {
     });
     this.load.spritesheet("terrain-tiles", "/assets/world/terrain-tiles.svg", { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     this.load.image("brumeterre-props", "/assets/world/brumeterre-map.svg");
+    this.load.image("brumeterre-atmosphere", "/assets/world/brumeterre-atmosphere.svg");
     this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
     this.load.image("village-emissary", "/assets/world/village-emissary.svg");
   }
@@ -245,6 +246,7 @@ export class ExplorationScene extends Phaser.Scene {
 
     ground.setDepth(-20);
     this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
+    this.add.image(0, 0, "brumeterre-atmosphere").setOrigin(0).setDepth(-5);
   }
 
   private createPlaces() {
