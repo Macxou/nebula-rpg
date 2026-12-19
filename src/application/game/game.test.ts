@@ -5,7 +5,7 @@ import { createCombatState } from "../../domain/combat/combat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {
   advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
-  selectGameWorldTier, selectGameZone
+  selectGameWorldTier, selectGameZone, equipGameItem, dismantleGameItem
 } from "./game";
 
 describe("application game loop", () => {
@@ -38,6 +38,21 @@ describe("application game loop", () => {
     expect(caughtUp.inventory).toEqual(split.inventory);
     expect(caughtUp.combat.enemyId).toBe(split.combat.enemyId);
     expect(toNumber(caughtUp.combat.playerHp)).toBeCloseTo(toNumber(split.combat.playerHp), 8);
+  });
+  it("applies equipped item bonuses and protects equipped items from dismantling", () => {
+    const initial=createInitialGameState(42);
+    const item={id:"gear-1",name:"Arme rare",slot:"mainHand" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(12),healthBonus:bigValue(8)};
+    const equipped=equipGameItem({...initial,inventory:[item]},item.id);
+    expect(equipped.equipment.mainHand).toBe(item.id);
+    expect(equipped.combat.playerDamage).toEqual(bigValue(54));
+    expect(dismantleGameItem(equipped,item.id)).toBe(equipped);
+  });
+  it("dismantles unequipped loot into materials", () => {
+    const initial=createInitialGameState(42);
+    const item={id:"gear-2",name:"Armure rare",slot:"chest" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(1),healthBonus:bigValue(10)};
+    const result=dismantleGameItem({...initial,inventory:[item]},item.id);
+    expect(result.inventory).toEqual([]);
+    expect(result.materials).toEqual({scrap:2,arcaneDust:1,primalCore:0});
   });
   it("requires the correct level for zones and world tiers", () => {
     const initial = createInitialGameState(42);

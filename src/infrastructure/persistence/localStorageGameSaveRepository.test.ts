@@ -31,7 +31,7 @@ describe("LocalStorageGameSaveRepository", () => {
 
     expect(repository.load()).toEqual({
       kind: "loaded",
-      save: { version: 2, savedAt: 1_800_000_000_000, game }
+      save: { version: 3, savedAt: 1_800_000_000_000, game }
     });
   });
 
@@ -51,12 +51,23 @@ describe("LocalStorageGameSaveRepository", () => {
     const loaded = new LocalStorageGameSaveRepository(storage).load();
     expect(loaded.kind).toBe("loaded");
     if (loaded.kind === "loaded") {
-      expect(loaded.save.version).toBe(2);
+      expect(loaded.save.version).toBe(3);
       expect(loaded.save.game.inventory).toEqual([]);
       expect(loaded.save.game.nextItemId).toBe(1);
+      expect(loaded.save.game.equipment).toEqual({});
+      expect(loaded.save.game.materials).toEqual({ scrap: 0, arcaneDust: 0, primalCore: 0 });
     }
   });
 
+  it("migrates version 2 saves by adding equipment and salvage materials", () => {
+    const storage=new MemoryStorage();
+    const legacyGame=createInitialGameState(42) as unknown as Record<string,unknown>;
+    delete legacyGame.equipment; delete legacyGame.materials;
+    storage.seed(GAME_SAVE_STORAGE_KEY,JSON.stringify({version:2,savedAt:456,game:legacyGame}));
+    const loaded=new LocalStorageGameSaveRepository(storage).load();
+    expect(loaded.kind).toBe("loaded");
+    if(loaded.kind==="loaded"){expect(loaded.save.version).toBe(3);expect(loaded.save.game.equipment).toEqual({});expect(loaded.save.game.materials.scrap).toBe(0);}
+  });
   it("rejects malformed JSON and unsupported versions without overwriting them", () => {
     const storage = new MemoryStorage();
     storage.seed(GAME_SAVE_STORAGE_KEY, "{broken");

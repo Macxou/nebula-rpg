@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { GameViewport } from "./components/GameViewport";
 import { useGameSession } from "./hooks/useGameSession";
 import { formatBigValue, toNumber } from "./domain/shared/bigValue";
-import { getPlayerStats } from "./domain/character/character";
+
 import { enemyCatalog, getCurrentEnemy, getZone } from "./domain/world/world";
 import { rarityLabel, type LootItem } from "./domain/equipment/loot";
 
@@ -22,14 +22,14 @@ function eventTime(atMs: number) {
 }
 
 export default function App() {
-  const { game, recentEvents, revive, saveStatus } = useGameSession();
+  const { game, recentEvents, revive, equip, unequip, dismantle, saveStatus } = useGameSession();
   const [sceneReady, setSceneReady] = useState(false);
   const [activePage, setActivePage] = useState<"sanctuary" | "inventory">("sanctuary");
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
   const enemy = getCurrentEnemy(game.world);
   const zone = getZone(game.world.activeZoneId);
-  const playerStats = getPlayerStats(game.character.level);
+  const playerAttack = game.combat.playerDamage;
   const enemyHealth = toNumber(game.combat.enemyHp);
   const enemyMaxHealth = toNumber(game.combat.enemyMaxHp);
   const playerHealth = formatBigValue(game.combat.playerHp);
@@ -74,12 +74,18 @@ export default function App() {
               <div className="page-heading">
                 <div><p className="eyebrow">ÉQUIPEMENT · BUTIN</p><h1 id="zone-title">Inventaire</h1><p className="zone-subtitle">{game.inventory.length} objet(s) collecté(s). Les objets sont conservés dans la sauvegarde locale.</p></div>
               </div>
+              <section className="equipment-summary" aria-label="Équipement actif">
+                <h2>Équipement actif</h2>
+                <div>{Object.entries(game.equipment).map(([slot,itemId])=>{const item=game.inventory.find(candidate=>candidate.id===itemId);if(!item)return null;return <div key={slot}>{slot} · {item.name} <button type="button" onClick={()=>unequip(slot as keyof typeof game.equipment)}>Retirer</button></div>;})}</div>
+                {Object.keys(game.equipment).length===0&&<p>Aucun équipement actif.</p>}
+                <p>Matériaux : ferraille {game.materials.scrap} · poussière arcanique {game.materials.arcaneDust} · noyau primal {game.materials.primalCore}</p>
+              </section>
               {game.inventory.length === 0 ? <div className="inventory-empty">Aucun objet pour le moment. Vainquez des créatures pour obtenir du butin.</div> : (
                 <div className="inventory-grid">{[...game.inventory].reverse().map((item: LootItem) => (
                   <article className={"loot-card rarity-" + item.rarity} key={item.id}>
                     <div className="loot-card-top"><span>{rarityLabel(item.rarity)}</span><span>NIV. {item.itemLevel}</span></div>
                     <h2>{item.name}</h2><p>Puissance +{formatBigValue(item.attackBonus)} · Vitalité +{formatBigValue(item.healthBonus)}</p>
-                    <small>{item.slot === "mainHand" ? "Main principale" : item.slot === "offHand" ? "Main secondaire" : item.slot}</small>
+                    <small>{item.slot === "mainHand" ? "Main principale" : item.slot === "offHand" ? "Main secondaire" : item.slot}</small><div className="loot-actions">{game.equipment[item.slot]===item.id?<span>Équipé</span>:<button type="button" onClick={()=>equip(item.id)}>Équiper</button>}<button type="button" disabled={game.equipment[item.slot]===item.id} onClick={()=>{if(window.confirm("Démanteler cet objet ? Cette action est définitive."))dismantle(item.id);}}>Démanteler</button></div>
                   </article>
                 ))}</div>
               )}
@@ -150,7 +156,7 @@ export default function App() {
             <p className="character-level">NIVEAU {game.character.level} · NOVICE</p>
             <div className="stat-row"><span>Vitalité</span><strong>{playerHealth} / {playerMaxHealth}</strong></div>
             <div className="stat-track"><span className="vitality" style={{ width: `${Math.max(0, Math.min(100, (toNumber(game.combat.playerHp) / Math.max(1, toNumber(game.combat.playerMaxHp))) * 100))}%` }} /></div>
-            <div className="stat-row"><span>Puissance</span><strong>{formatBigValue(playerStats.attackDamage)}</strong></div>
+            <div className="stat-row"><span>Puissance</span><strong>{formatBigValue(playerAttack)}</strong></div>
             <div className="stat-row"><span>Expérience</span><strong>{formatBigValue(game.character.experience)}</strong></div>
             <div className="stat-row"><span>Crédits</span><strong>{formatBigValue(game.credits)}</strong></div>
           </section>

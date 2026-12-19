@@ -1,8 +1,9 @@
 import type { GameState } from "../../application/game/game";
 import type { GameSaveLoadResult, GameSaveRepository, PersistedGameSave } from "../../application/persistence/gameSaveRepository";
+import { createEmptySalvageInventory } from "../../domain/equipment/equipment";
 
 export const GAME_SAVE_STORAGE_KEY = "nebula-rpg.game-save";
-export const GAME_SAVE_VERSION = 2 as const;
+export const GAME_SAVE_VERSION = 3 as const;
 type StoragePort = Pick<Storage, "getItem" | "setItem">;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -26,7 +27,7 @@ function isLootItem(value: unknown): boolean {
     && Number.isSafeInteger(value.itemLevel) && (value.itemLevel as number) >= 1
     && isBigValue(value.attackBonus) && isBigValue(value.healthBonus);
 }
-function isGameState(value: unknown, hasInventory: boolean): value is GameState {
+function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
   if (!isRecord(value)) return false;
   const character = value.character;
   const world = value.world;
@@ -48,9 +49,13 @@ function isGameState(value: unknown, hasInventory: boolean): value is GameState 
     || (combat.playerAttacksPerSecond as number) <= 0 || (combat.enemyAttacksPerSecond as number) <= 0) return false;
   const validCore = isBigValue(value.credits) && Number.isSafeInteger(value.totalEnemiesDefeated) && (value.totalEnemiesDefeated as number) >= 0;
   if (!validCore) return false;
-  if (!hasInventory) return true;
-  return Array.isArray(value.inventory) && value.inventory.every(isLootItem)
-    && Number.isSafeInteger(value.nextItemId) && (value.nextItemId as number) >= 1;
+  if (version === 1) return true;
+  const hasInventory = Array.isArray(value.inventory) && value.inventory.every(isLootItem) && Number.isSafeInteger(value.nextItemId) && (value.nextItemId as number) >= 1;
+  if (!hasInventory) return false;
+  if (version === 2) return true;
+  const slots=["mainHand","offHand","head","chest","gloves","legs","boots","amulet","ring1","ring2","artifact","relic"];
+  if (!isRecord(value.equipment) || !Object.entries(value.equipment).every(([slot,id])=>slots.includes(slot)&&typeof id==="string"&&Array.isArray(value.inventory)&&value.inventory.some(item=>isRecord(item)&&item.id===id))) return false;
+  return isRecord(value.materials) && ["scrap","arcaneDust","primalCore"].every(key=>Number.isSafeInteger(value.materials[key])&&(value.materials[key] as number)>=0);
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {
@@ -66,19 +71,24 @@ export class LocalStorageGameSaveRepository implements GameSaveRepository {
     if (!isRecord(parsed)) {
       return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
-    if (parsed.version !== 1 && parsed.version !== GAME_SAVE_VERSION) {
+    if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== GAME_SAVE_VERSION) {
       return { kind: "invalid", reason: "Cette version de sauvegarde n'est pas prise en charge." };
     }
     if (!Number.isSafeInteger(parsed.savedAt)) {
       return { kind: "invalid", reason: "La structure de sauvegarde est invalide." };
     }
 
-    if (parsed.version === 1 && isGameState(parsed.game, false)) {
+    if (parsed.version === 1 && isGameState(parsed.game, 1)) {
       const legacyGame = parsed.game as GameState;
-      const migrated: GameState = { ...legacyGame, inventory: [], nextItemId: 1 };
+      const migrated: GameState = { ...legacyGame, inventory: [], nextItemId: 1, equipment: {}, materials: createEmptySalvageInventory() };
       return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
     }
-    if (parsed.version !== GAME_SAVE_VERSION || !isGameState(parsed.game, true)) {
+    if (parsed.version === 2 && isGameState(parsed.game, 2)) {
+      const legacyGame = parsed.game as GameState;
+      const migrated: GameState = { ...legacyGame, equipment: {}, materials: createEmptySalvageInventory() };
+      return { kind: "loaded", save: { version: GAME_SAVE_VERSION, savedAt: parsed.savedAt as number, game: migrated } };
+    }
+    if (parsed.version !== GAME_SAVE_VERSION || !isGameState(parsed.game, 3)) {
       return { kind: "invalid", reason: "Cette version ou structure de sauvegarde n'est pas prise en charge." };
     }
     return { kind: "loaded", save: parsed as unknown as PersistedGameSave };
