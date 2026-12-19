@@ -6,6 +6,18 @@ export interface ExplorationPosition {
   y: number;
 }
 
+// Keep persisted coordinates inside the authored 57 × 38 tile exploration maps.
+export const EXPLORATION_WORLD_BOUNDS = { width: 57 * 32, height: 38 * 32 } as const;
+
+export function isExplorationPosition(value: unknown): value is ExplorationPosition {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const position = value as Record<string, unknown>;
+  return typeof position.x === "number" && Number.isFinite(position.x)
+    && position.x >= 0 && position.x <= EXPLORATION_WORLD_BOUNDS.width
+    && typeof position.y === "number" && Number.isFinite(position.y)
+    && position.y >= 0 && position.y <= EXPLORATION_WORLD_BOUNDS.height;
+}
+
 export interface ExplorationState {
   areaId: ExplorationAreaId;
   position: ExplorationPosition;
@@ -41,8 +53,8 @@ export function updateExplorationPosition(
   current: ExplorationState,
   position: ExplorationPosition
 ): ExplorationState {
-  if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
-    throw new RangeError("Exploration position must contain finite coordinates");
+  if (!isExplorationPosition(position)) {
+    throw new RangeError("Exploration position must be finite and inside the world bounds");
   }
   return {
     ...current,
