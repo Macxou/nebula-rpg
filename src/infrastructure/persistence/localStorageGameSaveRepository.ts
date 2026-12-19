@@ -81,7 +81,11 @@ function isGameState(value: unknown, version: 1 | 2 | 3 | 4): value is GameState
     && EXPLORATION_AREAS.includes(exploration.areaId as typeof EXPLORATION_AREAS[number])
     && isRecord(exploration.position)
     && Number.isFinite(exploration.position.x)
-    && Number.isFinite(exploration.position.y);
+    && Number.isFinite(exploration.position.y)
+    && isRecord(exploration.positions)
+    && EXPLORATION_AREAS.every(area => isRecord(exploration.positions[area])
+      && Number.isFinite(exploration.positions[area].x)
+      && Number.isFinite(exploration.positions[area].y));
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {
