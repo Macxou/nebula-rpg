@@ -37,8 +37,13 @@ export class ExplorationScene extends Phaser.Scene {
   private promptText!: Phaser.GameObjects.Text;
   private lastInteractionAt = 0;
   private facingFrame = 1;
+  private loadFailed = false;
 
   preload() {
+    this.load.on("loaderror", () => {
+      this.loadFailed = true;
+      this.game.events.emit("nebula-exploration-error");
+    });
     this.load.spritesheet("terrain-tiles", "/assets/world/terrain-tiles.svg", { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     this.load.image("brumeterre-props", "/assets/world/brumeterre-map.svg");
     this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
@@ -50,6 +55,11 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   create() {
+    if (this.loadFailed) {
+      this.game.events.emit("nebula-exploration-error");
+      return;
+    }
+
     this.drawWorld();
     this.createPlaces();
     this.createPlayer();
@@ -92,6 +102,8 @@ export class ExplorationScene extends Phaser.Scene {
       this.input.off("pointerup", this.handlePointerUp, this);
       this.input.off("pointerupoutside", this.handlePointerUp, this);
     });
+
+    this.game.events.emit("nebula-exploration-ready");
   }
 
   update(_time: number, delta: number) {
