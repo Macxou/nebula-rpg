@@ -84,6 +84,23 @@ describe("application game loop", () => {
     expect(encounter.status).toBe("player-turn");
   });
 
+
+  it("rejects projecting a multi-enemy encounter into the single-enemy save schema", () => {
+    const initial = createInitialGameState(42);
+    const enemy = getCurrentEnemy(initial.world);
+    const player: CombatUnit = {
+      id: "player",
+      name: "Voyageur",
+      health: initial.combat.playerHp,
+      maxHealth: initial.combat.playerMaxHp,
+      attackDamage: initial.combat.playerDamage
+    };
+    const first = { id: enemy.id, name: enemy.name, health: enemy.health, maxHealth: enemy.health, attackDamage: enemy.damage };
+    const second = { ...first, id: "second-enemy", name: "Deuxième créature" };
+    const battle = createTurnBasedCombat(player, [], [first, second]);
+    expect(() => syncTurnBasedCombatState(initial, battle)).toThrow("exactly one enemy");
+  });
+
   it("persists turn-based combat health and grants victory rewards exactly once", () => {
     const initial = createInitialGameState(42);
     const enemy = getCurrentEnemy(initial.world);
