@@ -1,7 +1,7 @@
 import type { GameState } from "../../application/game/game";
 import type { GameSaveLoadResult, GameSaveRepository, PersistedGameSave } from "../../application/persistence/gameSaveRepository";
 import { createEmptySalvageInventory } from "../../domain/equipment/equipment";
-import { createExplorationState, EXPLORATION_AREAS } from "../../domain/world/exploration";
+import { createExplorationState, EXPLORATION_AREAS, isExplorationPosition } from "../../domain/world/exploration";
 
 export const GAME_SAVE_STORAGE_KEY = "nebula-rpg.game-save";
 export const GAME_SAVE_VERSION = 4 as const;
@@ -79,14 +79,12 @@ function isGameState(value: unknown, version: 1 | 2 | 3 | 4): value is GameState
   const exploration = value.exploration;
   if (!isRecord(exploration)
     || !EXPLORATION_AREAS.includes(exploration.areaId as typeof EXPLORATION_AREAS[number])
-    || !isRecord(exploration.position)
-    || !Number.isFinite(exploration.position.x)
-    || !Number.isFinite(exploration.position.y)
+    || !isExplorationPosition(exploration.position)
     || !isRecord(exploration.positions)) return false;
   const positions = exploration.positions;
   return EXPLORATION_AREAS.every(area => {
     const position = positions[area];
-    return isRecord(position) && Number.isFinite(position.x) && Number.isFinite(position.y);
+    return isExplorationPosition(position);
   });
 }
 
