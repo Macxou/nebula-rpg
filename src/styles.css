@@ -403,3 +403,22 @@ button:disabled { cursor: not-allowed; opacity: .42; }
     padding-left: max(14px, env(safe-area-inset-left));
   }
 }
+
+.enemy-portrait {
+  display: block;
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 2px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgb(107 220 208 / 22%));
+}
+.enemy-sigil {
+  display: grid;
+  width: 66px;
+  height: 66px;
+  place-items: center;
+  margin: 0 auto 2px;
+  color: #8bcac1;
+  font-size: 32px;
+  text-shadow: 0 0 18px rgb(107 220 208 / 32%);
+}
