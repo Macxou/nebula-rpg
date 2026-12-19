@@ -5,102 +5,30 @@ import { createCombatState } from "../../domain/combat/combat";
 import { createTurnBasedCombat, resolvePlayerTurn, type CombatUnit } from "../../domain/combat/turnBasedCombat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {
-  advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
-  selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem,
-  syncTurnBasedCombatState, rewardTurnBasedVictory, startTurnBasedEncounter, resolveGameTurn
+  createInitialGameState,
+  maximumWorldTier,
+  reviveGame,
+  selectGameWorldTier,
+  selectGameZone,
+  equipGameItem,
+  unequipGameItem,
+  dismantleGameItem,
+  startTurnBasedEncounter,
+  syncTurnBasedCombatState,
+  rewardTurnBasedVictory,
+  resolveGameTurn
 } from "./game";
 
-describe("application game loop", () => {
-  it("rewards an enemy defeat and starts the next encounter", () => {
-    const result = advanceGame(createInitialGameState(42), 5_000);
-    expect(result.state.totalEnemiesDefeated).toBe(1);
-    expect(result.state.inventory).toHaveLength(1);
-    expect(result.state.inventory[0].id).toBe("item-1");
-    expect(result.state.nextItemId).toBe(2);
-    expect(result.state.credits).toEqual(bigValue(5));
-    expect(result.state.character.experience).toEqual(bigValue(25));
-    expect(result.state.combat.enemyId).toBe("astral-wraith");
-    expect(result.events.some(event => event.type === "enemy-defeated")).toBe(true);
-  });
-  it("generates deterministic loot and persists the random sequence", () => {
-    const initial = createInitialGameState(42);
-    const first = advanceGame(initial, 5_000).state;
-    const repeated = advanceGame(initial, 5_000).state;
-    expect(first.inventory).toEqual(repeated.inventory);
-    expect(first.world.randomState).toBe(repeated.world.randomState);
-    expect(first.nextItemId).toBe(repeated.nextItemId);
-  });
-  it("uses the same deterministic rules for elapsed-time catch-up", () => {
-    const initial = createInitialGameState(42);
-    const caughtUp = advanceGameForDuration(initial, 10_000);
-    const split = advanceGame(advanceGame(initial, 5_000).state, 5_000).state;
-    expect(caughtUp.totalEnemiesDefeated).toBe(split.totalEnemiesDefeated);
-    expect(caughtUp.character.experience).toEqual(split.character.experience);
-    expect(caughtUp.credits).toEqual(split.credits);
-    expect(caughtUp.inventory).toEqual(split.inventory);
-    expect(caughtUp.combat.enemyId).toBe(split.combat.enemyId);
-    expect(toNumber(caughtUp.combat.playerHp)).toBeCloseTo(toNumber(split.combat.playerHp), 8);
-  });
-  it("applies equipped item bonuses and protects equipped items from dismantling", () => {
-    const initial=createInitialGameState(42);
-    const item={id:"gear-1",name:"Arme rare",slot:"mainHand" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(12),healthBonus:bigValue(8)};
-    const equipped=equipGameItem({...initial,inventory:[item]},item.id);
-    expect(equipped.equipment.mainHand).toBe(item.id);
-    expect(equipped.combat.playerDamage).toEqual(bigValue(54));
-    expect(dismantleGameItem(equipped,item.id)).toBe(equipped);
-    const advanced = advanceGame(equipped, 5_000).state;
-    expect(toNumber(advanced.combat.playerHp)).toBeGreaterThan(toNumber(getPlayerStats(advanced.character.level).maxHealth));
-    expect(advanced.combat.playerMaxHp).toEqual(bigValue(158));
-  });
-  it("replaces equipment without losing the previous item and supports unequipping", () => {
-    const initial = createInitialGameState(42);
-    const first = { id: "gear-1", name: "Première arme", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: bigValue(12), healthBonus: bigValue(0) };
-    const second = { ...first, id: "gear-2", name: "Seconde arme", attackBonus: bigValue(5) };
-    const withFirst = equipGameItem({ ...initial, inventory: [first, second] }, first.id);
-    const withSecond = equipGameItem(withFirst, second.id);
-    expect(withSecond.equipment.mainHand).toBe(second.id);
-    expect(withSecond.inventory).toHaveLength(2);
-    expect(withSecond.combat.playerDamage).toEqual(bigValue(47));
-    const withoutWeapon = unequipGameItem(withSecond, "mainHand");
-    expect(withoutWeapon.equipment.mainHand).toBeUndefined();
-    expect(withoutWeapon.combat.playerDamage).toEqual(bigValue(42));
-  });
-
-  it("dismantles unequipped loot into materials", () => {
-    const initial=createInitialGameState(42);
-    const item={id:"gear-2",name:"Armure rare",slot:"chest" as const,rarity:"rare" as const,itemLevel:1,attackBonus:bigValue(1),healthBonus:bigValue(10)};
-    const result=dismantleGameItem({...initial,inventory:[item]},item.id);
-    expect(result.inventory).toEqual([]);
-    expect(result.materials).toEqual({scrap:2,arcaneDust:1,primalCore:0});
-  });
-
-
+describe("application game progression", () => {
   it("starts a turn-based encounter with the current enemy and starter invocation", () => {
     const initial = createInitialGameState(42);
     const encounter = startTurnBasedEncounter(initial);
+
     expect(encounter.player.id).toBe("player");
     expect(encounter.summons.map(summon => summon.id)).toEqual(["ember-wisp"]);
     expect(encounter.enemies.map(target => target.id)).toEqual([initial.combat.enemyId]);
     expect(encounter.status).toBe("player-turn");
   });
-
-
-  it("rejects projecting a multi-enemy encounter into the single-enemy save schema", () => {
-    const initial = createInitialGameState(42);
-    const enemy = getCurrentEnemy(initial.world);
-    const player: CombatUnit = {
-      id: "player",
-      name: "Voyageur",
-      health: initial.combat.playerHp,
-      maxHealth: initial.combat.playerMaxHp,
-      attackDamage: initial.combat.playerDamage
-    };
-    const first = { id: enemy.id, name: enemy.name, health: enemy.health, maxHealth: enemy.health, attackDamage: enemy.damage };
-    const second = { ...first, id: "second-enemy", name: "Deuxième créature" };
-    const battle = createTurnBasedCombat(player, [], [first, second]);
-    expect(() => syncTurnBasedCombatState(initial, battle)).toThrow("exactly one enemy");
-  });
-
 
   it("resolves a turn through the application use case and commits rewards atomically", () => {
     const initial = createInitialGameState(42);
@@ -115,43 +43,43 @@ describe("application game loop", () => {
     expect(result.outcome).toBe("victory");
     expect(result.battle).toBeNull();
     expect(result.game.totalEnemiesDefeated).toBe(1);
+    expect(result.game.character.experience).toEqual(getCurrentEnemy(initial.world).experienceReward);
+    expect(result.game.credits).toEqual(getCurrentEnemy(initial.world).creditsReward);
+    expect(result.game.combat.enemyId).not.toBe(initial.combat.enemyId);
     expect(result.events[result.events.length - 1]?.type).toBe("victory");
   });
 
-  it("persists turn-based combat health and grants victory rewards exactly once", () => {
+  it("grants deterministic loot once and rejects duplicate reward attribution", () => {
     const initial = createInitialGameState(42);
-    const enemy = getCurrentEnemy(initial.world);
-    const player: CombatUnit = {
-      id: "player",
-      name: "Voyageur",
-      health: initial.combat.playerHp,
-      maxHealth: initial.combat.playerMaxHp,
-      attackDamage: initial.combat.playerDamage
-    };
-    const target: CombatUnit = {
-      id: enemy.id,
-      name: enemy.name,
-      health: bigValue(1),
-      maxHealth: bigValue(1),
-      attackDamage: enemy.damage
-    };
-    const battle = createTurnBasedCombat(player, [], [target]);
-    const victory = resolvePlayerTurn(battle, { type: "attack", targetId: enemy.id }).state;
+    const battle = startTurnBasedEncounter(initial);
+    const target = { ...battle.enemies[0], health: bigValue(1), maxHealth: bigValue(1) };
+    const victory = resolvePlayerTurn({ ...battle, enemies: [target] }, { type: "attack", targetId: target.id }).state;
     const persisted = syncTurnBasedCombatState(initial, victory);
 
     expect(persisted.combat.enemyDefeated).toBe(true);
     expect(() => rewardTurnBasedVictory(initial)).toThrow("confirmed");
+
     const rewarded = rewardTurnBasedVictory(persisted);
     expect(rewarded.totalEnemiesDefeated).toBe(1);
-    expect(rewarded.character.experience).toEqual(enemy.experienceReward);
-    expect(rewarded.credits).toEqual(enemy.creditsReward);
-    expect(rewarded.combat.enemyId).not.toBe(enemy.id);
     expect(rewarded.inventory).toHaveLength(1);
+    expect(rewarded.inventory[0].id).toBe("item-1");
     expect(rewarded.nextItemId).toBe(2);
     expect(() => rewardTurnBasedVictory(rewarded)).toThrow("confirmed");
   });
 
-  it("persists a turn-based defeat without removing permanent progress", () => {
+  it("persists turn-based player and enemy health after each completed turn", () => {
+    const initial = createInitialGameState(42);
+    const battle = startTurnBasedEncounter(initial);
+    const result = resolvePlayerTurn(battle, { type: "attack", targetId: battle.enemies[0].id });
+    const persisted = syncTurnBasedCombatState(initial, result.state);
+
+    expect(persisted.combat.playerHp).toEqual(result.state.player.health);
+    expect(persisted.combat.enemyHp).toEqual(result.state.enemies[0].health);
+    expect(persisted.combat.playerDefeated).toBe(false);
+    expect(persisted.combat.enemyDefeated).toBe(false);
+  });
+
+  it("persists defeat without removing permanent progression", () => {
     const initial = createInitialGameState(42);
     const enemy = getCurrentEnemy(initial.world);
     const player: CombatUnit = {
@@ -177,26 +105,87 @@ describe("application game loop", () => {
     expect(persisted.inventory).toEqual(initial.inventory);
   });
 
+  it("rejects projecting a multi-enemy encounter into the single-enemy save schema", () => {
+    const initial = createInitialGameState(42);
+    const enemy = getCurrentEnemy(initial.world);
+    const player: CombatUnit = {
+      id: "player",
+      name: "Voyageur",
+      health: initial.combat.playerHp,
+      maxHealth: initial.combat.playerMaxHp,
+      attackDamage: initial.combat.playerDamage
+    };
+    const first = { id: enemy.id, name: enemy.name, health: enemy.health, maxHealth: enemy.health, attackDamage: enemy.damage };
+    const second = { ...first, id: "second-enemy", name: "Deuxième créature" };
+    const battle = createTurnBasedCombat(player, [], [first, second]);
+
+    expect(() => syncTurnBasedCombatState(initial, battle)).toThrow("exactly one enemy");
+  });
+
+  it("applies equipped item bonuses and protects equipped items from dismantling", () => {
+    const initial = createInitialGameState(42);
+    const item = { id: "gear-1", name: "Arme rare", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: bigValue(12), healthBonus: bigValue(8) };
+    const equipped = equipGameItem({ ...initial, inventory: [item] }, item.id);
+
+    expect(equipped.equipment.mainHand).toBe(item.id);
+    expect(equipped.combat.playerDamage).toEqual(bigValue(54));
+    expect(equipped.combat.playerMaxHp).toEqual(bigValue(158));
+    expect(dismantleGameItem(equipped, item.id)).toBe(equipped);
+
+    const battle = startTurnBasedEncounter(equipped);
+    const target = { ...battle.enemies[0], health: bigValue(1), maxHealth: bigValue(1) };
+    const result = resolveGameTurn(equipped, { ...battle, enemies: [target] }, { type: "attack", targetId: target.id });
+    expect(toNumber(result.game.combat.playerHp)).toBeGreaterThan(toNumber(getPlayerStats(result.game.character.level).maxHealth));
+    expect(result.game.combat.playerMaxHp).toEqual(bigValue(158));
+  });
+
+  it("replaces equipment without losing the previous item and supports unequipping", () => {
+    const initial = createInitialGameState(42);
+    const first = { id: "gear-1", name: "Première arme", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: bigValue(12), healthBonus: bigValue(0) };
+    const second = { ...first, id: "gear-2", name: "Seconde arme", attackBonus: bigValue(5) };
+    const withFirst = equipGameItem({ ...initial, inventory: [first, second] }, first.id);
+    const withSecond = equipGameItem(withFirst, second.id);
+
+    expect(withSecond.equipment.mainHand).toBe(second.id);
+    expect(withSecond.inventory).toHaveLength(2);
+    expect(withSecond.combat.playerDamage).toEqual(bigValue(47));
+
+    const withoutWeapon = unequipGameItem(withSecond, "mainHand");
+    expect(withoutWeapon.equipment.mainHand).toBeUndefined();
+    expect(withoutWeapon.combat.playerDamage).toEqual(bigValue(42));
+  });
+
+  it("dismantles unequipped loot into materials", () => {
+    const initial = createInitialGameState(42);
+    const item = { id: "gear-2", name: "Armure rare", slot: "chest" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: bigValue(1), healthBonus: bigValue(10) };
+    const result = dismantleGameItem({ ...initial, inventory: [item] }, item.id);
+
+    expect(result.inventory).toEqual([]);
+    expect(result.materials).toEqual({ scrap: 2, arcaneDust: 1, primalCore: 0 });
+  });
+
   it("requires the correct level for zones and world tiers", () => {
     const initial = createInitialGameState(42);
     expect(() => selectGameZone(initial, "fractured-gardens")).toThrow("locked");
     expect(() => selectGameWorldTier(initial, 2)).toThrow("locked");
+
     const character = grantSharedExperience(createCharacterState(), experienceRequiredForLevel(11));
     const unlockedWorld = unlockAvailableZones(initial.world, character.level);
     const levelled = { ...initial, character, world: unlockedWorld, combat: createCombatState(character, getCurrentEnemy(unlockedWorld)) };
+
     expect(maximumWorldTier(levelled)).toBe(2);
     expect(selectGameWorldTier(levelled, 2).world.worldTier).toBe(2);
     expect(selectGameZone(levelled, "fractured-gardens").world.activeZoneId).toBe("fractured-gardens");
   });
+
   it("allows a defeated character to revive without losing progression", () => {
     const initial = createInitialGameState(42);
-    const defeated = {
+    const dead = {
       ...initial,
-      combat: { ...initial.combat, enemyHp: bigValue(10_000), enemyDamage: bigValue(10_000), nextEnemyAttackAtMs: 800 }
+      combat: { ...initial.combat, playerHp: bigValue(0), playerDefeated: true }
     };
-    const dead = advanceGame(defeated, 800).state;
-    expect(dead.combat.playerDefeated).toBe(true);
     const revived = reviveGame(dead);
+
     expect(revived.combat.playerDefeated).toBe(false);
     expect(revived.combat.playerHp).toEqual(revived.combat.playerMaxHp);
     expect(revived.totalEnemiesDefeated).toBe(0);
