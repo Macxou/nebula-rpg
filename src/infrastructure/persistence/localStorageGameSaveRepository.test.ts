@@ -110,7 +110,11 @@ describe("LocalStorageGameSaveRepository", () => {
     expect(loaded.kind).toBe("loaded");
     if (loaded.kind === "loaded") {
       expect(loaded.save.version).toBe(4);
-      expect(loaded.save.game.exploration).toEqual({ areaId: "brumeterre", position: { x: 930, y: 665 } });
+      expect(loaded.save.game.exploration).toEqual({
+        areaId: "brumeterre",
+        position: { x: 930, y: 665 },
+        positions: { brumeterre: { x: 930, y: 665 }, "wild-marches": { x: 120, y: 610 } }
+      });
     }
   });
 
