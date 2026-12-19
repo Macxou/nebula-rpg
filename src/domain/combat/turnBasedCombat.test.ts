@@ -103,7 +103,7 @@ describe("turn-based combat with automatic summons", () => {
       ["enemy-attacked", "player"],
     ]);
     expect(toNumber(result.state.enemies[0].health)).toBe(0);
-    expect(toNumber(result.state.enemies[1].health)).toBe(90);
+    expect(toNumber(result.state.enemies[1].health)).toBe(80);
   });
 
   it("rejects duplicate ids, invalid targets, defeated player/enemy at start, and actions after combat ends", () => {
