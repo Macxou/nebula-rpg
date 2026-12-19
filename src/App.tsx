@@ -16,7 +16,25 @@ function eventDescription(type: string, enemyName: string, damage: string) {
   }
 }
 
-function equipmentSlotLabel(slot: string) {\n  const labels: Record<string, string> = { mainHand: "Main principale", offHand: "Main secondaire", head: "Tête", chest: "Torse", gloves: "Gants", legs: "Jambières", boots: "Bottes", amulet: "Amulette", ring1: "Anneau 1", ring2: "Anneau 2", artifact: "Artefact", relic: "Relique" };\n  return labels[slot] ?? slot;\n}\n\nfunction eventTime(atMs: number) {
+function equipmentSlotLabel(slot: string) {
+  const labels: Record<string, string> = {
+    mainHand: "Main principale",
+    offHand: "Main secondaire",
+    head: "Tête",
+    chest: "Torse",
+    gloves: "Gants",
+    legs: "Jambières",
+    boots: "Bottes",
+    amulet: "Amulette",
+    ring1: "Anneau 1",
+    ring2: "Anneau 2",
+    artifact: "Artefact",
+    relic: "Relique"
+  };
+  return labels[slot] ?? slot;
+}
+
+function eventTime(atMs: number) {
   const seconds = Math.floor(atMs / 1000);
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
