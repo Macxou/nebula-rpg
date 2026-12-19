@@ -102,6 +102,7 @@ export default function App() {
   const resolveAction = useCallback((action: GameCombatAction) => {
     if (!battle || battle.status !== "player-turn") return;
     const result = resolveGameTurn(gameRef.current, battle, action);
+    gameRef.current = result.game;
     updateGame(() => result.game);
     setCombatEvents((current) => [...result.events, ...current].slice(0, 12));
     setBattle(result.battle);
@@ -114,7 +115,7 @@ export default function App() {
   }, [battle, updateGame]);
 
   const handleRevive = useCallback(() => {
-    revive();
+    gameRef.current = revive();
     setBattle(null);
     setCombatEvents([]);
     setMessage("Vous avez repris des forces. La rencontre peut être recommencée.");
