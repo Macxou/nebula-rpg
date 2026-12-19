@@ -7,7 +7,7 @@ import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world"
 import {
   advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
   selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem,
-  syncTurnBasedCombatState, rewardTurnBasedVictory
+  syncTurnBasedCombatState, rewardTurnBasedVictory, startTurnBasedEncounter
 } from "./game";
 
 describe("application game loop", () => {
@@ -72,6 +72,16 @@ describe("application game loop", () => {
     const result=dismantleGameItem({...initial,inventory:[item]},item.id);
     expect(result.inventory).toEqual([]);
     expect(result.materials).toEqual({scrap:2,arcaneDust:1,primalCore:0});
+  });
+
+
+  it("starts a turn-based encounter with the current enemy and starter invocation", () => {
+    const initial = createInitialGameState(42);
+    const encounter = startTurnBasedEncounter(initial);
+    expect(encounter.player.id).toBe("player");
+    expect(encounter.summons.map(summon => summon.id)).toEqual(["ember-wisp"]);
+    expect(encounter.enemies.map(target => target.id)).toEqual([initial.combat.enemyId]);
+    expect(encounter.status).toBe("player-turn");
   });
 
   it("persists turn-based combat health and grants victory rewards exactly once", () => {
