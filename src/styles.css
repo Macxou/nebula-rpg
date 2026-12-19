@@ -376,3 +376,14 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   object-fit: contain;
   filter: drop-shadow(0 0 12px rgb(255 164 93 / 24%));
 }
+
+.exploration-loading {
+  display: grid;
+  min-height: 360px;
+  place-items: center;
+  border: 1px solid rgb(177 190 151 / 23%);
+  border-radius: 8px;
+  background: #14251f;
+  color: #b7c8b7;
+  font: 500 13px Manrope, sans-serif;
+}
