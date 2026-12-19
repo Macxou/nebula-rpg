@@ -53,7 +53,7 @@ function eventTimeLabel(round: number): string {
 }
 
 export default function App() {
-  const { game, updateGame, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
+  const { game, updateGame, updateGameTransient, revive, equip, unequip, dismantle, saveStatus, saveMessage, ready } = useGameSession();
   const [activePage, setActivePage] = useState<Page>("exploration");
   const [sceneReady, setSceneReady] = useState(false);
   const [explorationPosition, setExplorationPosition] = useState<WorldPosition>({ x: 930, y: 665 });
