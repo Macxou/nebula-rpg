@@ -360,6 +360,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.lastInteractionAt = now;
     this.statusText.setText(place.title.toLocaleUpperCase("fr-FR"));
     this.promptText.setText(place.detail);
+    this.game.events.emit("nebula-player-position", { x: Math.round(this.player.x), y: Math.round(this.player.y) });
     this.game.events.emit("nebula-poi-interact", { id: place.id, title: place.title, detail: place.detail });
   }
 }
