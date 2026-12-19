@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+export interface WorldPosition { x: number; y: number }
+
 export interface ExplorationInteraction {
   id: string;
   title: string;
@@ -10,10 +12,13 @@ interface GameViewportProps {
   onReady?: () => void;
   onError?: () => void;
   onInteract?: (interaction: ExplorationInteraction) => void;
+  initialPosition?: WorldPosition;
+  onPositionChange?: (position: WorldPosition) => void;
 }
 
-export function GameViewport({ onReady, onError, onInteract }: GameViewportProps) {
+export function GameViewport({ onReady, onError, onInteract, initialPosition, onPositionChange }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const initialPositionRef = useRef<WorldPosition>(initialPosition ?? { x: 930, y: 665 });
 
   useEffect(() => {
     const host = hostRef.current;
@@ -47,6 +52,7 @@ export function GameViewport({ onReady, onError, onInteract }: GameViewportProps
         audio: { noAudio: true },
       });
 
+      game.registry.set("nebula.startPosition", initialPositionRef.current);
       game.events.once("nebula-exploration-ready", () => {
         if (!disposed) onReady?.();
       });
@@ -55,6 +61,9 @@ export function GameViewport({ onReady, onError, onInteract }: GameViewportProps
       });
       game.events.on("nebula-poi-interact", (interaction: ExplorationInteraction) => {
         if (!disposed) onInteract?.(interaction);
+      });
+      game.events.on("nebula-player-position", (position: WorldPosition) => {
+        if (!disposed) onPositionChange?.(position);
       });
     }).catch((error: unknown) => {
       console.error("Unable to initialize the NÉBULA exploration scene.", error);
@@ -65,7 +74,7 @@ export function GameViewport({ onReady, onError, onInteract }: GameViewportProps
       disposed = true;
       game?.destroy(true);
     };
-  }, [onReady, onError, onInteract]);
+  }, [onReady, onError, onInteract, onPositionChange]);
 
   return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
 }
