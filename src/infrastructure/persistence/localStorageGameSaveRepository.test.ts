@@ -64,7 +64,7 @@ describe("LocalStorageGameSaveRepository", () => {
     const item = { id: "item-1", name: "Arme rare", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: { mantissa: 12, exponent: 0 }, healthBonus: { mantissa: 8, exponent: 0 } };
     const equipped = { ...game, inventory: [item], nextItemId: 2, equipment: { mainHand: item.id }, materials: { scrap: 3, arcaneDust: 1, primalCore: 0 } };
     repository.save(equipped, 200);
-    expect(repository.load()).toEqual({ kind: "loaded", save: { version: 3, savedAt: 200, game: equipped } });
+    expect(repository.load()).toEqual({ kind: "loaded", save: { version: 4, savedAt: 200, game: equipped } });
   });
 
   it("reports an empty storage without creating a save", () => {
@@ -98,7 +98,7 @@ describe("LocalStorageGameSaveRepository", () => {
     storage.seed(GAME_SAVE_STORAGE_KEY,JSON.stringify({version:2,savedAt:456,game:legacyGame}));
     const loaded=new LocalStorageGameSaveRepository(storage).load();
     expect(loaded.kind).toBe("loaded");
-    if(loaded.kind==="loaded"){expect(loaded.save.version).toBe(3);expect(loaded.save.game.equipment).toEqual({});expect(loaded.save.game.materials.scrap).toBe(0);}
+    if(loaded.kind==="loaded"){expect(loaded.save.version).toBe(4);expect(loaded.save.game.equipment).toEqual({});expect(loaded.save.game.materials.scrap).toBe(0);}
   });
   it("migrates version 3 saves by adding the initial exploration state", () => {
     const storage = new MemoryStorage();
