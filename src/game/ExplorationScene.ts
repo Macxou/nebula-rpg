@@ -55,12 +55,14 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   create() {
-    if (this.loadFailed) {
-      this.game.events.emit("nebula-exploration-error");
-      return;
-    }
+    try {
+      if (this.loadFailed) {
+        this.game.events.emit("nebula-exploration-error");
+        this.scene.stop();
+        return;
+      }
 
-    this.drawWorld();
+      this.drawWorld();
     this.createPlaces();
     this.createPlayer();
     this.createPlayerAnimations();
@@ -103,7 +105,12 @@ export class ExplorationScene extends Phaser.Scene {
       this.input.off("pointerupoutside", this.handlePointerUp, this);
     });
 
-    this.game.events.emit("nebula-exploration-ready");
+      this.game.events.emit("nebula-exploration-ready");
+    } catch (error) {
+      console.error("Unable to create the NÉBULA exploration scene.", error);
+      this.game.events.emit("nebula-exploration-error");
+      this.scene.stop();
+    }
   }
 
   update(_time: number, delta: number) {
