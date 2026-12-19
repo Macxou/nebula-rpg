@@ -19,7 +19,25 @@ import {
   resolveGameTurn
 } from "./game";
 
-describe("application game progression", () => {
+describe("application game progression", () => {\n  it("transitions between the village and the wilderness with deterministic entry points", () => {
+    const initial = createInitialGameState(42);
+    const wild = transitionGameExplorationArea(initial, "wild-marches");
+
+    expect(wild.exploration).toEqual({ areaId: "wild-marches", position: { x: 120, y: 610 } });
+    expect(transitionGameExplorationArea(wild, "brumeterre").exploration)
+      .toEqual({ areaId: "brumeterre", position: { x: 930, y: 665 } });
+    expect(initial.exploration.areaId).toBe("brumeterre");
+  });
+
+  it("updates and validates the persisted exploration position", () => {
+    const initial = createInitialGameState(42);
+    const moved = updateGameExplorationPosition(initial, { x: 123.7, y: 456.2 });
+
+    expect(moved.exploration.position).toEqual({ x: 124, y: 456 });
+    expect(() => updateGameExplorationPosition(initial, { x: Number.NaN, y: 0 })).toThrow("finite");
+  });
+
+
   it("starts a turn-based encounter with the current enemy and starter invocation", () => {
     const initial = createInitialGameState(42);
     const encounter = startTurnBasedEncounter(initial);
