@@ -615,3 +615,37 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .alpha-sidebar .portrait { width: 72px; height: 72px; border-radius: 9px; }
   .alpha-sidebar .portrait img { height: 130%; }
 }
+
+
+/* Living battle scene: restrained motion keeps the arena readable on mobile. */
+.combat-arena-backdrop::before {
+  position: absolute;
+  z-index: 1;
+  inset: -35%;
+  background: conic-gradient(from 0deg at 50% 50%, transparent 0 23%, rgb(216 190 130 / 10%) 29%, transparent 36% 61%, rgb(119 206 177 / 9%) 68%, transparent 75%);
+  animation: arena-ward-turn 34s linear infinite;
+  content: "";
+  pointer-events: none;
+}
+.combat-arena-backdrop img { position: relative; z-index: 0; }
+.combat-unit-art img {
+  animation: combat-idle-drift 3.8s ease-in-out infinite;
+  transform-origin: 50% 80%;
+}
+.summon-art .summon-portrait { animation-duration: 2.7s; }
+.enemy-portrait { animation: enemy-ward-pulse 3.4s ease-in-out infinite; }
+.enemy-target.selected .enemy-portrait { animation-duration: 1.8s; }
+@keyframes arena-ward-turn {
+  to { transform: rotate(360deg); }
+}
+@keyframes combat-idle-drift {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.015); }
+}
+@keyframes enemy-ward-pulse {
+  0%, 100% { filter: drop-shadow(0 5px 10px rgb(0 0 0 / 35%)) drop-shadow(0 0 8px rgb(107 220 208 / 14%)); }
+  50% { filter: drop-shadow(0 5px 10px rgb(0 0 0 / 35%)) drop-shadow(0 0 17px rgb(107 220 208 / 34%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .combat-arena-backdrop::before, .combat-unit-art img, .enemy-portrait { animation: none; }
+}
