@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 
 interface GameViewportProps {
   onReady?: () => void;
+  onError?: () => void;
 }
 
-export function GameViewport({ onReady }: GameViewportProps) {
+export function GameViewport({ onReady, onError }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -14,45 +15,47 @@ export function GameViewport({ onReady }: GameViewportProps) {
     let disposed = false;
     let game: import("phaser").Game | undefined;
 
-    // Phaser inspects browser globals at module initialization, so it must
-    // only be imported after the component has mounted in the browser.
     void Promise.all([
       import("phaser"),
-      import("../game/NebulaScene"),
-    ]).then(([phaserModule, { NebulaScene }]) => {
+      import("../game/ExplorationScene"),
+    ]).then(([phaserModule, { ExplorationScene }]) => {
       if (disposed || !hostRef.current) return;
-
       const Phaser = phaserModule.default;
       game = new Phaser.Game({
         type: Phaser.CANVAS,
         parent: host,
-        backgroundColor: "#101b2c",
-        scene: [NebulaScene],
+        backgroundColor: "#182e2b",
+        scene: [ExplorationScene],
         scale: {
           mode: Phaser.Scale.RESIZE,
           width: "100%",
           height: "100%",
         },
         render: {
-          antialias: true,
-          pixelArt: false,
-          roundPixels: false,
+          antialias: false,
+          pixelArt: true,
+          roundPixels: true,
         },
+        input: { activePointers: 3 },
         audio: { noAudio: true },
       });
 
-      game.events.once(Phaser.Core.Events.READY, () => {
+      game.events.once("nebula-exploration-ready", () => {
         if (!disposed) onReady?.();
       });
+      game.events.once("nebula-exploration-error", () => {
+        if (!disposed) onError?.();
+      });
     }).catch((error: unknown) => {
-      console.error("Unable to initialize the NÉBULA game scene.", error);
+      console.error("Unable to initialize the NÉBULA exploration scene.", error);
+      if (!disposed) onError?.();
     });
 
     return () => {
       disposed = true;
       game?.destroy(true);
     };
-  }, [onReady]);
+  }, [onReady, onError]);
 
-  return <div className="game-viewport" ref={hostRef} aria-label="Champ de bataille de NÉBULA" />;
+  return <div className="game-viewport exploration-viewport" ref={hostRef} aria-label="Village de Brumeterre : exploration libre" />;
 }
