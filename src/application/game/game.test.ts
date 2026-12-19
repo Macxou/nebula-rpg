@@ -102,7 +102,9 @@ describe("application game loop", () => {
     expect(rewarded.character.experience).toEqual(enemy.experienceReward);
     expect(rewarded.credits).toEqual(enemy.creditsReward);
     expect(rewarded.combat.enemyId).not.toBe(enemy.id);
-    expect(rewarded.inventory.length).toBeGreaterThanOrEqual(0);
+    expect(rewarded.inventory).toHaveLength(1);
+    expect(rewarded.nextItemId).toBe(2);
+    expect(() => rewardTurnBasedVictory(rewarded)).toThrow("confirmed");
   });
 
   it("persists a turn-based defeat without removing permanent progress", () => {
