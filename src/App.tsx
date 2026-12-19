@@ -4,16 +4,14 @@ import { useGameSession } from "./hooks/useGameSession";
 import { formatBigValue, toNumber } from "./domain/shared/bigValue";
 import { rarityLabel, type LootItem, type EquipmentSlot } from "./domain/equipment/loot";
 import {
-  rewardTurnBasedVictory,
+  resolveGameTurn,
   startTurnBasedEncounter,
-  syncTurnBasedCombatState,
+  type GameCombatAction,
   type GameState
 } from "./application/game/game";
-import {
-  resolvePlayerTurn,
-  type PlayerCombatAction,
-  type TurnBasedCombatEvent,
-  type TurnBasedCombatState
+import type {
+  TurnBasedCombatEvent,
+  TurnBasedCombatState
 } from "./domain/combat/turnBasedCombat";
 import { getCurrentEnemy, getZone } from "./domain/world/world";
 
@@ -100,21 +98,16 @@ export default function App() {
     setMessage(`${interaction.title} — ${interaction.detail}`);
   }, []);
 
-  const resolveAction = useCallback((action: PlayerCombatAction) => {
+  const resolveAction = useCallback((action: GameCombatAction) => {
     if (!battle || battle.status !== "player-turn") return;
-    const result = resolvePlayerTurn(battle, action);
+    const result = resolveGameTurn(gameRef.current, battle, action);
+    updateGame(() => result.game);
     setCombatEvents((current) => [...result.events, ...current].slice(0, 12));
+    setBattle(result.battle);
 
-    if (result.state.status === "victory") {
-      updateGame((current) => rewardTurnBasedVictory(syncTurnBasedCombatState(current, result.state)));
-      setBattle(null);
+    if (result.outcome === "victory") {
       setMessage("Victoire. Expérience, crédits et butin ont été ajoutés à votre sauvegarde.");
-      return;
-    }
-
-    updateGame((current) => syncTurnBasedCombatState(current, result.state));
-    setBattle(result.state);
-    if (result.state.status === "defeat") {
+    } else if (result.outcome === "defeat") {
       setMessage("Vous avez été vaincu. Aucun objet ni aucune progression permanente n'est perdu.");
     }
   }, [battle, updateGame]);
