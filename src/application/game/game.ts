@@ -223,7 +223,13 @@ export function maximumWorldTier(state: GameState): number {
 
 /** Changes the active exploration map and places the player at its authored entry point. */
 export function transitionGameExplorationArea(state: GameState, areaId: ExplorationAreaId): GameState {
-  return { ...state, exploration: transitionExplorationArea(state.exploration, areaId) };
+  const combatZoneId = areaId === "wild-marches" ? "wild-marches" : "forgotten-sanctuary";
+  const world = selectZone(state.world, combatZoneId, state.character);
+  const next = { ...state, world, exploration: transitionExplorationArea(state.exploration, areaId) };
+  return {
+    ...next,
+    combat: createEquippedCombat(next, state.character, getCurrentEnemy(world), state.combat.playerHp)
+  };
 }
 
 /** Stores the latest world position without changing combat or progression state. */
