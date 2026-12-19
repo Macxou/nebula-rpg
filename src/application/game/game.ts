@@ -111,6 +111,9 @@ export function startTurnBasedEncounter(state: GameState): TurnBasedCombatState 
 
 /** Copies the authoritative turn-based combat result into the persisted game state. */
 export function syncTurnBasedCombatState(state: GameState, battle: TurnBasedCombatState): GameState {
+  if (battle.enemies.length !== 1) {
+    throw new Error("Persisted turn-based encounters currently support exactly one enemy");
+  }
   const primaryEnemy = battle.enemies[0];
   if (!primaryEnemy) throw new Error("A persisted encounter must contain a primary enemy");
   return {
