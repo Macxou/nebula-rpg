@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { findPath, resolveAxisPosition } from "./movement";
+import { findPath, resolveAxisPosition, type Position } from "./movement";
 import { createBrumeterreTerrain, MAP_COLUMNS, MAP_ROWS, TILE_SIZE } from "./terrain";
 
 type Obstacle = { x: number; y: number; width: number; height: number };
@@ -65,6 +65,8 @@ export class ExplorationScene extends Phaser.Scene {
   private lastInteractionAt = 0;
   private facingFrame = 1;
   private loadFailed = false;
+  private lastPositionReportAt = 0;
+  private lastReportedPosition: Position = { x: 930, y: 665 };
 
   preload() {
     this.load.on("loaderror", () => {
@@ -198,6 +200,19 @@ export class ExplorationScene extends Phaser.Scene {
     }
 
     this.drawJoystick();
+  }
+
+
+  private reportPlayerPosition() {
+    if (!this.player || this.time.now - this.lastPositionReportAt < 250) return;
+    if (Phaser.Math.Distance.Between(
+      this.player.x, this.player.y,
+      this.lastReportedPosition.x, this.lastReportedPosition.y
+    ) < 18) return;
+
+    this.lastPositionReportAt = this.time.now;
+    this.lastReportedPosition = { x: Math.round(this.player.x), y: Math.round(this.player.y) };
+    this.game.events.emit("nebula-player-position", this.lastReportedPosition);
   }
 
   private drawWorld() {
