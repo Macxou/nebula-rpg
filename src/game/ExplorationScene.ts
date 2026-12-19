@@ -91,6 +91,7 @@ export class ExplorationScene extends Phaser.Scene {
     });
     this.load.spritesheet("terrain-tiles", "/assets/world/terrain-tiles.svg", { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     this.load.image("brumeterre-props", "/assets/world/brumeterre-map.svg");
+    this.load.image("wild-marches-props", "/assets/world/wild-marches-props.svg");
     this.load.spritesheet("adventurer", "/assets/world/adventurer.svg", { frameWidth: 48, frameHeight: 64 });
     this.load.image("village-emissary", "/assets/world/village-emissary.svg");
   }
@@ -266,19 +267,11 @@ export class ExplorationScene extends Phaser.Scene {
     });
 
     ground.setDepth(-20);
-    if (this.areaId === "brumeterre") {
-      this.add.image(0, 0, "brumeterre-props").setOrigin(0).setDepth(-10);
-    } else {
-      WILD_OBSTACLES.forEach((obstacle, index) => {
-        const x = obstacle.x + obstacle.width / 2;
-        const y = obstacle.y + obstacle.height / 2;
-        const radius = Math.max(24, Math.min(42, obstacle.width / 2));
-        const tree = this.add.graphics().setDepth(y - 5);
-        tree.fillStyle(0x513b2c, 1).fillRect(x - 6, y + 8, 12, 27);
-        tree.fillStyle(index % 2 ? 0x315b3c : 0x426b43, 1).fillCircle(x, y, radius);
-        tree.lineStyle(2, 0x203e2d, 0.8).strokeCircle(x, y, radius);
-      });
-    }
+    this.add.image(
+      0,
+      0,
+      this.areaId === "brumeterre" ? "brumeterre-props" : "wild-marches-props"
+    ).setOrigin(0).setDepth(-10);
   }
 
   private createPlaces() {
