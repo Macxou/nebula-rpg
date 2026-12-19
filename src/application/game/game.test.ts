@@ -7,7 +7,7 @@ import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world"
 import {
   advanceGame, advanceGameForDuration, createInitialGameState, maximumWorldTier, reviveGame,
   selectGameWorldTier, selectGameZone, equipGameItem, unequipGameItem, dismantleGameItem,
-  syncTurnBasedCombatState, rewardTurnBasedVictory, startTurnBasedEncounter
+  syncTurnBasedCombatState, rewardTurnBasedVictory, startTurnBasedEncounter, resolveGameTurn
 } from "./game";
 
 describe("application game loop", () => {
@@ -99,6 +99,23 @@ describe("application game loop", () => {
     const second = { ...first, id: "second-enemy", name: "Deuxième créature" };
     const battle = createTurnBasedCombat(player, [], [first, second]);
     expect(() => syncTurnBasedCombatState(initial, battle)).toThrow("exactly one enemy");
+  });
+
+
+  it("resolves a turn through the application use case and commits rewards atomically", () => {
+    const initial = createInitialGameState(42);
+    const battle = startTurnBasedEncounter(initial);
+    const target = { ...battle.enemies[0], health: bigValue(1), maxHealth: bigValue(1) };
+    const result = resolveGameTurn(
+      initial,
+      { ...battle, enemies: [target] },
+      { type: "attack", targetId: target.id }
+    );
+
+    expect(result.outcome).toBe("victory");
+    expect(result.battle).toBeNull();
+    expect(result.game.totalEnemiesDefeated).toBe(1);
+    expect(result.events[result.events.length - 1]?.type).toBe("victory");
   });
 
   it("persists turn-based combat health and grants victory rewards exactly once", () => {
