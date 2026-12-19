@@ -50,9 +50,12 @@ export function GameViewport({ onReady, onError, onInteract, initialPosition, on
         },
         input: { activePointers: 3 },
         audio: { noAudio: true },
+        callbacks: {
+          preBoot: (instance) => {
+            instance.registry.set("nebula.startPosition", initialPositionRef.current);
+          },
+        },
       });
-
-      game.registry.set("nebula.startPosition", initialPositionRef.current);
       game.events.once("nebula-exploration-ready", () => {
         if (!disposed) onReady?.();
       });
