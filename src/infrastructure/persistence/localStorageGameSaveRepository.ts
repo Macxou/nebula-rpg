@@ -55,7 +55,8 @@ function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
   if (version === 2) return true;
   const slots=["mainHand","offHand","head","chest","gloves","legs","boots","amulet","ring1","ring2","artifact","relic"];
   if (!isRecord(value.equipment) || !Object.entries(value.equipment).every(([slot,id])=>slots.includes(slot)&&typeof id==="string"&&Array.isArray(value.inventory)&&value.inventory.some(item=>isRecord(item)&&item.id===id))) return false;
-  return isRecord(value.materials) && ["scrap","arcaneDust","primalCore"].every(key=>Number.isSafeInteger(value.materials[key])&&(value.materials[key] as number)>=0);
+  const materials = value.materials;
+  return isRecord(materials) && ["scrap","arcaneDust","primalCore"].every(key=>Number.isSafeInteger(materials[key])&&(materials[key] as number)>=0);
 }
 
 export class LocalStorageGameSaveRepository implements GameSaveRepository {

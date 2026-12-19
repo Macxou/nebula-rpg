@@ -118,7 +118,7 @@ export function selectGameZone(state: GameState, zoneId: string): GameState {
 }
 export function selectGameWorldTier(state: GameState, worldTier: number): GameState {
   const world = selectWorldTier(state.world, worldTier, state.character.level);
-  return { ...state, world, combat: createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp) };
+  return { ...state, world, combat: applyEquipment(state, createCombatState(state.character, getCurrentEnemy(world), state.combat.playerHp)) };
 }
 export function reviveGame(state: GameState): GameState {
   if (!state.combat.playerDefeated) return state;
