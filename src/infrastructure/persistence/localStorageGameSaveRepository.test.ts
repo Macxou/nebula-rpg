@@ -108,6 +108,17 @@ describe("LocalStorageGameSaveRepository", () => {
     }
   });
 
+  it("rejects a version 2 save whose next item identifier would overwrite existing loot", () => {
+    const storage = new MemoryStorage();
+    const game = { ...createInitialGameState(42), inventory: [
+      { id: "item-4", name: "Arme", slot: "mainHand", rarity: "rare", itemLevel: 1, attackBonus: { mantissa: 1, exponent: 0 }, healthBonus: { mantissa: 1, exponent: 0 } }
+    ], nextItemId: 4 };
+    delete (game as Partial<typeof game>).equipment;
+    delete (game as Partial<typeof game>).materials;
+    storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 2, savedAt: 100, game }));
+    expect(new LocalStorageGameSaveRepository(storage).load().kind).toBe("invalid");
+  });
+
   it("rejects negative save timestamps", () => {
     const storage = new MemoryStorage();
     storage.seed(GAME_SAVE_STORAGE_KEY, JSON.stringify({ version: 3, savedAt: -1, game: createInitialGameState(42) }));

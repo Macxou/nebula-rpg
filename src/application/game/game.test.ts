@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigValue, toNumber } from "../../domain/shared/bigValue";
-import { getPlayerStats } from "../../domain/character/character";
-import { createCharacterState, experienceRequiredForLevel, grantSharedExperience } from "../../domain/character/character";
+import { createCharacterState, experienceRequiredForLevel, getPlayerStats, grantSharedExperience } from "../../domain/character/character";
 import { createCombatState } from "../../domain/combat/combat";
 import { getCurrentEnemy, unlockAvailableZones } from "../../domain/world/world";
 import {

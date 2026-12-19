@@ -22,7 +22,7 @@ function isLootItem(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring1", "ring2", "artifact", "relic"];
   const rarities = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"];
-  return typeof value.id === "string" && typeof value.name === "string"
+  return typeof value.id === "string" && value.id.length > 0 && typeof value.name === "string" && value.name.length > 0
     && slots.includes(String(value.slot)) && rarities.includes(String(value.rarity))
     && Number.isSafeInteger(value.itemLevel) && (value.itemLevel as number) >= 1
     && isBigValue(value.attackBonus) && isBigValue(value.healthBonus);
@@ -56,10 +56,13 @@ function isGameState(value: unknown, version: 1 | 2 | 3): value is GameState {
     && Number.isSafeInteger(value.nextItemId)
     && (value.nextItemId as number) >= 1;
   if (!hasInventory) return false;
+  const inventory = value.inventory as Array<{ id: string; slot: string }>;
+  const generatedIds = inventory.map(item => /^item-(\\d+)$/.exec(item.id)).filter((match): match is RegExpExecArray => match !== null);
+  const highestGeneratedId = generatedIds.reduce((highest, match) => Math.max(highest, Number(match[1])), 0);
+  if ((value.nextItemId as number) <= highestGeneratedId) return false;
   if (version === 2) return true;
 
   const slots = ["mainHand", "offHand", "head", "chest", "gloves", "legs", "boots", "amulet", "ring1", "ring2", "artifact", "relic"];
-  const inventory = value.inventory as Array<{ id: string; slot: string }>;
   const equipment = value.equipment;
   if (!isRecord(equipment)) return false;
   const equippedIds = Object.values(equipment);
