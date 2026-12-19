@@ -64,19 +64,26 @@ function createEquippedCombat(
     playerHp: currentPlayerHp ?? combat.playerHp
   });
 }
-export function equipGameItem(state:GameState,itemId:string):GameState {
- const result=equipInventoryItem(state.inventory,state.equipment,itemId);
- if(result.kind!=="success") return state;
- const next={...state,equipment:result.value.loadout}; return {...next,combat:applyEquipment(next,state.combat)};
+export function equipGameItem(state: GameState, itemId: string): GameState {
+  const result = equipInventoryItem(state.inventory, state.equipment, itemId);
+  if (result.kind !== "success") return state;
+  const next = { ...state, equipment: result.value.loadout };
+  return { ...next, combat: applyEquipment(next, state.combat) };
 }
-export function unequipGameItem(state:GameState,slot:EquipmentSlot):GameState {
- if(!state.equipment[slot]) return state;
- const equipment={...state.equipment}; delete equipment[slot];
- const next={...state,equipment}; return {...next,combat:applyEquipment(next,state.combat)};
+
+export function unequipGameItem(state: GameState, slot: EquipmentSlot): GameState {
+  if (!state.equipment[slot]) return state;
+  const equipment = { ...state.equipment };
+  delete equipment[slot];
+  const next = { ...state, equipment };
+  return { ...next, combat: applyEquipment(next, state.combat) };
 }
-export function dismantleGameItem(state:GameState,itemId:string):GameState {
- const result=dismantleInventoryItem(state.inventory,state.equipment,state.materials,itemId);
- return result.kind==="success"?{...state,inventory:result.value.inventory,materials:result.value.materials}:state;
+
+export function dismantleGameItem(state: GameState, itemId: string): GameState {
+  const result = dismantleInventoryItem(state.inventory, state.equipment, state.materials, itemId);
+  return result.kind === "success"
+    ? { ...state, inventory: result.value.inventory, materials: result.value.materials }
+    : state;
 }
 export function advanceGame(state: GameState, elapsedMs: number): GameStepResult {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new RangeError("Game elapsed time must be non-negative");

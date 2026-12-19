@@ -35,6 +35,16 @@ describe("LocalStorageGameSaveRepository", () => {
     });
   });
 
+  it("round-trips an equipped item and its material inventory", () => {
+    const storage = new MemoryStorage();
+    const repository = new LocalStorageGameSaveRepository(storage);
+    const game = createInitialGameState(42);
+    const item = { id: "item-1", name: "Arme rare", slot: "mainHand" as const, rarity: "rare" as const, itemLevel: 1, attackBonus: { mantissa: 12, exponent: 0 }, healthBonus: { mantissa: 8, exponent: 0 } };
+    const equipped = { ...game, inventory: [item], nextItemId: 2, equipment: { mainHand: item.id }, materials: { scrap: 3, arcaneDust: 1, primalCore: 0 } };
+    repository.save(equipped, 200);
+    expect(repository.load()).toEqual({ kind: "loaded", save: { version: 3, savedAt: 200, game: equipped } });
+  });
+
   it("reports an empty storage without creating a save", () => {
     const repository = new LocalStorageGameSaveRepository(new MemoryStorage());
 
