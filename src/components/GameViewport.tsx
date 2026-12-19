@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 export interface ExplorationInteraction {
+  id: string;
   title: string;
   detail: string;
 }
